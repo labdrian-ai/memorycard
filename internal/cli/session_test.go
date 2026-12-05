@@ -169,6 +169,36 @@ func fixture(t *testing.T, name string) string {
 	return string(b)
 }
 
+func TestSessionIngestSavesALongSummaryInPartsNotTruncated(t *testing.T) {
+	db := newDB(t)
+	long := strings.Repeat("A fix detail that keeps the summary growing past the cap.\n", 1500) // ~88 KB
+	summary := "1. Primary Request and Intent:\n   Do the thing.\n\n4. Errors and fixes:\n" + long + "   LASTLINE-MARK\n\n8. Current Work:\n   END-MARK\n"
+	code, _, errOut := ingest(t, db, nil, hook(t, map[string]any{"compact_summary": summary}))
+	if code != 0 || errOut != "" {
+		t.Fatalf("ingest: code=%d err=%q", code, errOut)
+	}
+	rows := memRows(t, db)
+	if len(rows) < 2 {
+		t.Fatalf("want the summary saved in parts, got %d memories", len(rows))
+	}
+	var all strings.Builder
+	for i, r := range rows {
+		want := "session/s1"
+		if i > 0 {
+			want = fmt.Sprintf("session/s1/part-%d", i+1)
+		}
+		if r.TopicKey != want || !strings.Contains(r.Title, fmt.Sprintf("(part %d/%d)", i+1, len(rows))) {
+			t.Errorf("part %d: topic_key=%q title=%q, want %q and (part %d/%d)", i+1, r.TopicKey, r.Title, want, i+1, len(rows))
+		}
+		all.WriteString(r.Body)
+	}
+	for _, mark := range []string{"LASTLINE-MARK", "END-MARK"} {
+		if !strings.Contains(all.String(), mark) {
+			t.Errorf("parts lost %s: the summary was truncated", mark)
+		}
+	}
+}
+
 func TestSessionIngestKeepsTheEpisodicSections(t *testing.T) {
 	for _, name := range []string{"plain.md", "bold.md", "hashes.md", "lowercase.md"} {
 		db := newDB(t)
