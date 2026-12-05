@@ -1,0 +1,49 @@
+# mcp-spec-2026-07-28
+
+## What and why
+
+memorycard's MCP server must comply with the current MCP specification, version 2026-07-28, while clients still on older versions keep working (mcp-spec-2026-07-28-3). go-sdk v1.8.0 already negotiates 2026-07-28; this work raises it to v1.9.0, which fixes server-side compliance, and proves compliance with tests at the wire level instead of trusting the SDK (mcp-spec-2026-07-28-2). For v0.5.
+
+Every requirement below is quoted from the official specification at https://modelcontextprotocol.io/ (mcp-spec-2026-07-28-1), read on 2026-12-05.
+
+## Requirements the server must meet
+
+From https://modelcontextprotocol.io/specification/2026-07-28 (pages named by path):
+
+- `server/discover`: "Servers **MUST** implement it." The result holds `resultType`, `supportedVersions`, `capabilities`, `ttlMs`, `cacheScope`; servers "**SHOULD** include" `io.modelcontextprotocol/serverInfo` in `_meta` (server/discover, schema).
+- Versions: "Every request carries its protocol version, and the server accepts or rejects each request independently." For an unsupported version it "**MUST** respond with an UnsupportedProtocolVersionError listing the versions it does support" (code `-32022`). A server "**MAY** implement both behaviors", legacy `initialize` and modern (basic/versioning).
+- A request missing required `_meta` fields "is malformed; the server **MUST** reject it with JSON-RPC error code `-32602`" (basic).
+- `resultType`: "The `result` **MUST** include a `resultType` field"; memorycard only returns `"complete"` (basic).
+- `tools/list`: "Servers MUST include caching hints" (`ttlMs >= 0`, `cacheScope`); memorycard sends `0` and `"public"` (server/utilities/caching, mcp-spec-2026-07-28-4). "Servers **SHOULD** return tools in a deterministic order" (server/tools).
+- `tools/call`: errors from a tool are "reported in tool results with `isError: true`"; an unknown tool is a JSON-RPC error `-32602` (server/tools).
+- Tool names: 1 to 128 characters of `A-Z a-z 0-9 _ - .`; `inputSchema` "**MUST** be a valid JSON Schema object (not `null`)" with root `"type": "object"` (server/tools).
+- stdio: "The server **MUST NOT** write anything to its `stdout` that is not a valid MCP message"; messages "**MUST NOT** contain embedded newlines"; servers "**SHOULD** exit promptly when their standard input is closed"; after a cancellation the server "**MUST NOT** send any further messages for it" (basic/transports/stdio).
+- Logging is deprecated; the server "**MUST NOT** emit `notifications/message` for a request that does not include" `io.modelcontextprotocol/logLevel` (server/utilities/logging). memorycard emits none.
+
+Facts about go-sdk, checked in its source on 2026-12-05: v1.8.0 and v1.9.0 negotiate 2024-11-05 to 2026-07-28 (`mcp/shared.go`); a tool handler's Go error becomes a `CallToolResult` with `isError: true` (`mcp/server.go`); v1.9.0's release notes list no change to `NewServer`, `AddTool`, or receiving middleware (https://github.com/modelcontextprotocol/go-sdk/releases/tag/v1.9.0).
+
+## Out of scope
+
+- Streamable HTTP, sessions, `subscriptions/listen`: memorycard serves stdio only.
+- MRTR (`input_required`), sampling, elicitation, roots, resources, prompts: memorycard uses none.
+- A long cache TTL (mcp-spec-2026-07-28-4) and narrowing the accepted versions (mcp-spec-2026-07-28-3).
+
+## Technology and skills
+
+- go-sdk v1.8.0 → v1.9.0; `technology.md` updated in the same commit. No new dependency.
+- Skills: none needed.
+
+## Units
+
+| Unit | What | Check | State |
+|------|------|-------|-------|
+| U1 | Raise `github.com/modelcontextprotocol/go-sdk` to v1.9.0 (`go get`, `go mod tidy`); update the go-sdk row of `technology.md`. | CI passes (`go vet ./...`, `go test ./...`, `CGO_ENABLED=0 go build ./cmd/memorycard`). | Pending |
+| U2 | Wire-level tests in `internal/mcpserver`: the server built by `newServer`, driven by raw JSON-RPC lines over an in-memory or pipe transport, for each requirement above under 2026-07-28 (`server/discover`; `tools/list` with `resultType`, `ttlMs: 0`, `cacheScope: "public"`, six tools in the same order on two calls, valid names and object `inputSchema`; `tools/call` success with `resultType: "complete"`, a handler error as `isError: true`, an unknown tool as `-32602`; an unsupported version as `-32022` listing supported versions; a request without required `_meta` as `-32602`; the update notice still appended) and under 2025-11-25 (`initialize`, then `tools/list` and `tools/call`). Fix in memorycard what fails; a failure that lies in go-sdk is reported to the owner, not patched. | The new tests pass in CI; each test names the spec page it checks. Live: Claude Code with the plugin shows the server connected and its six tools in `/mcp`. | Pending |
+
+U2 builds on U1.
+
+## Check
+
+The work is done when U1 and U2 pass their checks and `technology.md` says go-sdk v1.9.0.
+
+Delivery: one branch and one pull request per work (audit-2026-12-04-4): branch `feat/mcp-spec-2026-07-28`, cut from `feat/claude-code-plugin` while v0.4.0 is not on `main`, and rebased onto `main` after it merges.

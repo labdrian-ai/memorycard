@@ -1,0 +1,9 @@
+# Decisions of mcp-spec-2026-07-28
+
+| ID | Date | Decision | Who decided | Their words |
+|----|------|----------|-------------|-------------|
+| mcp-spec-2026-07-28-1 | 2026-12-05 | Every statement about MCP in this work is checked against the official MCP documentation at https://modelcontextprotocol.io/; SDK release notes and recalled knowledge are not enough on their own. | Andres Frei | "todo hay que corroborar con documentacion oficila de MCP, la doc oficial debe ser http://modelcontextprotocol.io/" |
+| mcp-spec-2026-07-28-2 | 2026-12-05 | Scope: raise go-sdk from v1.8.0 to v1.9.0, add tests that drive the server under protocol 2026-07-28 and 2025-11-25, and fix what they find. Chosen over verifying on v1.8.0 alone and over a compliance report with no code. | Andres Frei | Chose "Verificar + v1.9.0 (Recomendado)" |
+| mcp-spec-2026-07-28-3 | 2026-12-05 | The server keeps accepting every protocol version go-sdk supports (2024-11-05 to 2026-07-28), legacy `initialize` included, so clients still on older versions keep working; the spec allows a server to "implement both behaviors" (basic/versioning). Chosen over 2026-07-28 only and over 2025-11-25 onward. | Andres Frei | Chose "Todas las del SDK (Recomendado)" |
+| mcp-spec-2026-07-28-4 | 2026-12-05 | `tools/list` and `server/discover` carry go-sdk's default caching hints, `ttlMs: 0` and `cacheScope: "public"`, with no `SetCacheable`. Chosen over a long TTL. | Andres Frei | Chose "Default: 0 y public (Recomendado)" |
+| mcp-spec-2026-07-28-5 | 2026-12-05 | The spec is accepted as written in `spec.md`: requirements quoted from the 2026-07-28 specification, U1 (go-sdk v1.9.0), U2 (wire-level tests under 2026-07-28 and 2025-11-25, fixes in memorycard, SDK faults reported), branch `feat/mcp-spec-2026-07-28` cut from `feat/claude-code-plugin`. | Andres Frei | Chose "Acepto (Recomendado)" |
