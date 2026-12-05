@@ -1,0 +1,8 @@
+blank_issues_enabled: false
+contact_links:
+  - name: Report a security vulnerability
+    url: https://github.com/labdrian-ai/memorycard/security/advisories/new
+    about: Report security problems privately, never in a public issue.
+  - name: Contributing guide
+    url: https://github.com/labdrian-ai/memorycard/blob/main/CONTRIBUTING.md
+    about: How to set up the project, run the checks and open a pull request.
