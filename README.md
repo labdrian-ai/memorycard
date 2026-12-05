@@ -225,7 +225,7 @@ ignored. Only a bad `--from` or a missing verb exits 2.
   characters, the list to 1500 bytes). Key Technical Concepts, Files and Code and
   Optional Next Step are dropped. Headings may read `1. X`, `1. **X**`, `## 1. X`
   or lowercase. A summary without those sections is kept as its first 4096 bytes.
-  The body is capped at 16 KB so it stays one memory.
+  A body over 64 KB is saved in parts of at most 48 KB, never cut.
 - Title: `Session YYYY-MM-DD · <project> · <first line of the primary request>`
   (80 characters). The first body line is `Date: <ISO start> · cwd: <cwd> ·
   transcript: <path>`; the date is the timestamp of the transcript's first line,
