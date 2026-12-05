@@ -19,6 +19,7 @@ var scripts = []struct {
 	{"post-compact.sh", "session ingest --from claude-postcompact", `{"session_id":"s1"}`},
 	{"session-start-context.sh", "context", ""},
 	{"session-start-embed.sh", "embed", ""},
+	{"subagent-capture.sh", "capture --from claude-subagent", `{"hook_event_name":"SubagentStop"}`},
 }
 
 func runScript(t *testing.T, name, path, stdin string, env ...string) (string, int) {
@@ -44,6 +45,12 @@ func runScript(t *testing.T, name, path, stdin string, env ...string) (string, i
 
 func TestScriptsDoNothingWithoutBinary(t *testing.T) {
 	empty := t.TempDir()
+	for _, name := range []string{"subagent-start.sh"} {
+		out, code := runScript(t, name, empty, "")
+		if code != 0 || out != "" {
+			t.Errorf("%s: exit %d, output %q; want 0 and nothing", name, code, out)
+		}
+	}
 	for _, s := range scripts {
 		out, code := runScript(t, s.name, empty, s.stdin)
 		if code != 0 || out != "" {
@@ -93,6 +100,32 @@ func TestScriptsCallExpectedVerb(t *testing.T) {
 	}
 }
 
+func TestSubagentStartPrintsInstruction(t *testing.T) {
+	bin := t.TempDir()
+	if err := os.WriteFile(filepath.Join(bin, "memorycard"), []byte("#!/bin/sh\nexit 0\n"), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	out, code := runScript(t, "subagent-start.sh", bin+":/usr/bin:/bin", "")
+	if code != 0 {
+		t.Fatalf("exit %d", code)
+	}
+	var got struct {
+		Hook struct {
+			Event   string `json:"hookEventName"`
+			Context string `json:"additionalContext"`
+		} `json:"hookSpecificOutput"`
+	}
+	if err := json.Unmarshal([]byte(out), &got); err != nil {
+		t.Fatalf("output does not parse: %v\n%s", err, out)
+	}
+	if got.Hook.Event != "SubagentStart" || !strings.Contains(got.Hook.Context, "## Key Learnings") {
+		t.Errorf("unexpected output: %+v", got)
+	}
+	if strings.Count(strings.TrimSpace(out), "\n") != 0 {
+		t.Errorf("want one JSON object on one line, got %q", out)
+	}
+}
+
 func readJSON(t *testing.T, rel string, v any) {
 	t.Helper()
 	raw, err := os.ReadFile(filepath.Join(root, rel))
@@ -127,7 +160,8 @@ func TestManifests(t *testing.T) {
 	readJSON(t, filepath.Join(mp.Plugins[0].Source, ".mcp.json"), &mcp)
 	var hooks struct {
 		Hooks map[string][]struct {
-			Hooks []struct {
+			Matcher string `json:"matcher"`
+			Hooks   []struct {
 				Type    string `json:"type"`
 				Command string `json:"command"`
 				Async   bool   `json:"async"`
@@ -135,25 +169,32 @@ func TestManifests(t *testing.T) {
 		} `json:"hooks"`
 	}
 	readJSON(t, filepath.Join(mp.Plugins[0].Source, "hooks", "hooks.json"), &hooks)
-	// Each event runs its script; only the embed hook runs in the background.
-	want := map[string]map[string]bool{
-		"PostCompact":  {"post-compact.sh": false},
-		"SessionStart": {"session-start-context.sh": false, "session-start-embed.sh": true},
+	// Each event runs its script; the embed and capture hooks run in the background.
+	type hookWant struct {
+		matcher string
+		async   bool
+	}
+	want := map[string]map[string]hookWant{
+		"PostCompact":   {"post-compact.sh": {}},
+		"SessionStart":  {"session-start-context.sh": {}, "session-start-embed.sh": {async: true}},
+		"SubagentStart": {"subagent-start.sh": {}},
+		"SubagentStop":  {"subagent-capture.sh": {async: true}},
+		"PostToolUse":   {"subagent-capture.sh": {matcher: "SubagentHandback", async: true}},
 	}
 	for event, scripts := range want {
-		got := map[string]bool{}
+		got := map[string]hookWant{}
 		for _, m := range hooks.Hooks[event] {
 			for _, h := range m.Hooks {
 				name := filepath.Base(strings.Trim(strings.TrimPrefix(h.Command, "sh "), `"`))
-				got[name] = h.Async
+				got[name] = hookWant{m.Matcher, h.Async}
 				if _, err := os.Stat(filepath.Join(root, mp.Plugins[0].Source, "hooks", name)); err != nil {
 					t.Errorf("%s: script %s: %v", event, name, err)
 				}
 			}
 		}
-		for name, async := range scripts {
-			if a, ok := got[name]; !ok || a != async {
-				t.Errorf("%s: %s present=%v async=%v, want async=%v", event, name, ok, a, async)
+		for name, w := range scripts {
+			if g, ok := got[name]; !ok || g != w {
+				t.Errorf("%s: %s present=%v got %+v, want %+v", event, name, ok, g, w)
 			}
 		}
 	}

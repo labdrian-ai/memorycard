@@ -285,6 +285,7 @@ Claude Code, with the plugin (this repository is its marketplace):
 It sets up the MCP server, a session summary on each compaction, background
 `memorycard embed` at session start, and the project digest at session start.
 The `memorycard` binary must be on `PATH`; without it the hooks do nothing.
+The plugin also asks subagents to end their report with a Key Learnings section and saves it.
 
 Claude Code, MCP server only:
 

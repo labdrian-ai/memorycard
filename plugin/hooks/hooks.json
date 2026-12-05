@@ -7,11 +7,33 @@
         ]
       }
     ],
+    "PostToolUse": [
+      {
+        "matcher": "SubagentHandback",
+        "hooks": [
+          { "type": "command", "command": "sh \"${CLAUDE_PLUGIN_ROOT}/hooks/subagent-capture.sh\"", "async": true }
+        ]
+      }
+    ],
     "SessionStart": [
       {
         "hooks": [
           { "type": "command", "command": "sh \"${CLAUDE_PLUGIN_ROOT}/hooks/session-start-context.sh\"" },
           { "type": "command", "command": "sh \"${CLAUDE_PLUGIN_ROOT}/hooks/session-start-embed.sh\"", "async": true }
+        ]
+      }
+    ],
+    "SubagentStart": [
+      {
+        "hooks": [
+          { "type": "command", "command": "sh \"${CLAUDE_PLUGIN_ROOT}/hooks/subagent-start.sh\"" }
+        ]
+      }
+    ],
+    "SubagentStop": [
+      {
+        "hooks": [
+          { "type": "command", "command": "sh \"${CLAUDE_PLUGIN_ROOT}/hooks/subagent-capture.sh\"", "async": true }
         ]
       }
     ]
