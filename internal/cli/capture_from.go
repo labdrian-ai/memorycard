@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"io"
 	"os"
+	"path/filepath"
 	"strings"
 
 	"github.com/labdrian-ai/memorycard/internal/project"
@@ -30,11 +31,30 @@ type subagentEvent struct {
 	Event               string `json:"hook_event_name"`
 	CWD                 string `json:"cwd"`
 	AgentTranscriptPath string `json:"agent_transcript_path"`
+	TranscriptPath      string `json:"transcript_path"`
+	AgentID             string `json:"agent_id"`
 	LastAssistantMsg    string `json:"last_assistant_message"`
 	ToolName            string `json:"tool_name"`
 	ToolInput           struct {
 		Message string `json:"message"`
 	} `json:"tool_input"`
+}
+
+// subagentTranscript is the subagent's own transcript. SubagentStop names it;
+// PostToolUse(SubagentHandback) names only the parent's transcript and the
+// agent_id, and Claude Code keeps the subagent's next to it, in
+// <parent without .jsonl>/subagents/agent-<agent_id>.jsonl. That layout is
+// observed, not documented: the path is used only when the file exists.
+func (ev subagentEvent) subagentTranscript() string {
+	if ev.AgentTranscriptPath != "" || ev.TranscriptPath == "" || ev.AgentID == "" ||
+		strings.ContainsAny(ev.AgentID, `/\`) {
+		return ev.AgentTranscriptPath
+	}
+	p := filepath.Join(strings.TrimSuffix(ev.TranscriptPath, ".jsonl"), "subagents", "agent-"+ev.AgentID+".jsonl")
+	if _, err := os.Stat(p); err != nil {
+		return ""
+	}
+	return p
 }
 
 // text is the subagent's report the event carries, or why it carries none.
@@ -120,5 +140,5 @@ func (a *app) captureEvent(ctx context.Context) int {
 			wd = d
 		}
 	}
-	return a.saveLearnings(ctx, svc, items, a.captureProjectAt(proj, wd, ev.AgentTranscriptPath))
+	return a.saveLearnings(ctx, svc, items, a.captureProjectAt(proj, wd, ev.subagentTranscript()))
 }

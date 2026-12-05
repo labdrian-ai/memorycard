@@ -28,6 +28,7 @@ Checked on 2026-12-04 in the current Claude Code docs:
 - A plugin declares MCP servers in `.mcp.json` at its root or in `plugin.json`. A plugin's server that runs the same command as a server the user added (`claude mcp add`) counts as a duplicate, and the user's wins. https://code.claude.com/docs/en/mcp.md
 - A marketplace's plugin `source` is a path relative to the folder holding `.claude-plugin/`. A `version` in the plugin's manifest keeps users on it until it changes; without one, every commit is a new version. https://code.claude.com/docs/en/plugins/create-marketplace.md, https://code.claude.com/docs/en/plugins/loading.md
 - PostCompact receives `compact_summary`. SessionStart stdout reaches Claude, capped at 10,000 characters. SubagentStart can inject `additionalContext` into the subagent. SubagentStop receives `last_assistant_message`, which since v2.1.271 is not the report a `SubagentHandback` delivers. `"async": true` runs a command hook in the background. https://code.claude.com/docs/en/hooks.md
+- Observed live on 2026-12-05 (Claude Code, interactive session): a subagent that hands back fires PostToolUse(`SubagentHandback`) with `tool_input.message`, `agent_id`, `agent_type`, `cwd`, and the parent's `transcript_path`, but no `agent_transcript_path`; its SubagentStop then carries no `last_assistant_message`, so the report is captured once. The subagent's transcript sits at `<parent transcript without .jsonl>/subagents/agent-<agent_id>.jsonl`; this layout is not documented, so `capture` uses it only when the file exists (claude-code-plugin-6).
 - `${CLAUDE_PLUGIN_ROOT}` resolves in hook commands and in a stdio MCP server's config. https://code.claude.com/docs/en/plugins/manifest-reference.md
 
 ## Out of scope
@@ -61,9 +62,9 @@ The work is done when:
 
 | # | Unit | Check | State |
 |---|------|-------|-------|
-| U1 | Marketplace and plugin manifests, the MCP server, and the hooks for pieces 2, 3 and 4, each guarded by `command -v memorycard`; README section | `claude plugin validate`; offline hook tests; live: `/mcp` connected, digest at start, `/compact` saves a summary | Built; live check pending |
+| U1 | Marketplace and plugin manifests, the MCP server, and the hooks for pieces 2, 3 and 4, each guarded by `command -v memorycard`; README section | `claude plugin validate`; offline hook tests; live: `/mcp` connected, digest at start, `/compact` saves a summary | Done |
 | U2 | `memorycard capture --from claude-subagent`: reads a SubagentStop or a PostToolUse(`SubagentHandback`) event on stdin and captures its text | `go test ./internal/cli/...` with both event shapes, an event with no block, malformed JSON (exit 0, reason on stderr), and the project taken from `cwd` | Done |
 | U2b | One project resolution: the CLI's `a.project()` and the MCP server use `project.ResolveMain` (claude-code-plugin-7) | `go test ./...` with a worktree with no `origin`: `project`, `save`, `context`, and the MCP server resolve the main checkout's name | Done |
-| U3 | Piece 5 wiring: SubagentStart instruction, SubagentStop and PostToolUse(`SubagentHandback`) hooks calling U2; version in `plugin.json` | Offline hook tests; live: a subagent run leaves `learning` memories, and one report seen by both hooks is saved once; check which fields PostToolUse(`SubagentHandback`) carries inside a subagent and route its project by the subagent's transcript when it can (claude-code-plugin-6) | Built; live check pending |
+| U3 | Piece 5 wiring: SubagentStart instruction, SubagentStop and PostToolUse(`SubagentHandback`) hooks calling U2; version in `plugin.json` | Offline hook tests; live: a subagent run leaves `learning` memories, and one report seen by both hooks is saved once; check which fields PostToolUse(`SubagentHandback`) carries inside a subagent and route its project by the subagent's transcript when it can (claude-code-plugin-6) | Done |
 
 Delivery: one branch and one pull request per work (audit-2026-12-04-4).

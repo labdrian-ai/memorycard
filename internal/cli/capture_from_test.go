@@ -158,3 +158,46 @@ func TestCaptureFromUnopenableStoreExitsZero(t *testing.T) {
 		t.Errorf("code=%d err=%q", code, errOut)
 	}
 }
+
+// A handback event names only the parent's transcript and the agent_id; the
+// subagent's transcript next to it routes the project.
+func TestCaptureFromHandbackFindsTheSubagentTranscript(t *testing.T) {
+	other := otherRepo(t)
+	cwd := t.TempDir()
+	if err := os.WriteFile(filepath.Join(cwd, project.ConfigFile), []byte("from-cwd\n"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	raw, err := os.ReadFile(transcript(t, other, other, here(t)))
+	if err != nil {
+		t.Fatal(err)
+	}
+	parent := filepath.Join(t.TempDir(), "session.jsonl")
+	dir := filepath.Join(filepath.Dir(parent), "session", "subagents")
+	if err := os.MkdirAll(dir, 0o755); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(dir, "agent-a1.jsonl"), raw, 0o644); err != nil {
+		t.Fatal(err)
+	}
+	for _, c := range []struct {
+		name, agentID string
+		wantCwd       bool
+	}{
+		{"found", "a1", false},
+		{"missing", "a2", true},
+		{"path in id", "../a1", true},
+	} {
+		t.Run(c.name, func(t *testing.T) {
+			db := newDB(t)
+			captureFrom(t, db, unpinned, handbackEvent(t, "SubagentHandback", learnings,
+				map[string]any{"cwd": cwd, "transcript_path": parent, "agent_id": c.agentID}))
+			rows := memRows(t, db)
+			if len(rows) != 3 {
+				t.Fatalf("rows = %d, want 3", len(rows))
+			}
+			if got := rows[0].Project == "from-cwd"; got != c.wantCwd {
+				t.Errorf("project = %q, want from-cwd: %v", rows[0].Project, c.wantCwd)
+			}
+		})
+	}
+}
