@@ -15,7 +15,7 @@ memory they can save to and search by meaning, across sessions and across
 agents, without a service or a cloud account. It speaks MCP, so it works with
 Claude Code, Codex, OpenCode, Pi and any other MCP client.
 
-Status: v0.3.0, episodic memory (decisions, fixes, discoveries, session summaries).
+Status: v0.3.1, episodic memory (decisions, fixes, discoveries, session summaries).
 
 ## Why
 
@@ -369,8 +369,8 @@ Default search ranks by meaning (dense cosine), multiplies each score by
 1 + 0.3 × the share of query words found in the title and the best
 1500-character window of the body, then fuses the top 10 BM25 results at half
 weight, never moving the dense winner. Choices were made on a private set of
-190 mostly Spanish questions, where it lifts hit@1 on all three splits (see
-`odd/tasks/longmemeval-benchmark.md`). Per-question results:
+190 mostly Spanish questions, where it lifts hit@1 on all three splits.
+Per-question results:
 [`bench/results/longmemeval-s-hybrid-session.jsonl`](bench/results/longmemeval-s-hybrid-session.jsonl).
 CPU only, `bge-m3` through a local ollama, search p50 about 230 ms on a store
 of 3,600 memories, query embedding included.
@@ -484,7 +484,7 @@ go test ./...
 go run ./cmd/mc-accept -db memory.db -gold <dir> -k 5   # acceptance runner
 ```
 
-Design notes and the task log live in `odd/tasks/`.
+Decisions and open work live in [`docs/playbook/`](docs/playbook/README.md).
 
 ## License
 
