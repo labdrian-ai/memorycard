@@ -486,6 +486,15 @@ go run ./cmd/mc-accept -db memory.db -gold <dir> -k 5   # acceptance runner
 
 Design notes and the task log live in `odd/tasks/`.
 
+## Contributing
+
+Pull requests are welcome. [CONTRIBUTING.md](CONTRIBUTING.md) explains how to
+build, run the checks CI runs, write commits and scope a pull request. Bugs
+and ideas go through the
+[issue forms](https://github.com/labdrian-ai/memorycard/issues/new/choose).
+Everyone follows the [Code of Conduct](CODE_OF_CONDUCT.md). Report security
+problems privately, as [SECURITY.md](SECURITY.md) explains.
+
 ## License
 
 MIT. See [LICENSE](LICENSE). memorycard is an independent implementation; it
