@@ -15,7 +15,7 @@ memory they can save to and search by meaning, across sessions and across
 agents, without a service or a cloud account. It speaks MCP, so it works with
 Claude Code, Codex, OpenCode, Pi and any other MCP client.
 
-Status: v0.3.1, episodic memory (decisions, fixes, discoveries, session summaries).
+Status: v0.4.0, episodic memory (decisions, fixes, discoveries, session summaries).
 
 ## Why
 
@@ -53,7 +53,7 @@ two versions and `/mcp` to reconnect. A build from a checkout also lists the
 commits the new binary brings:
 
 ```sh
-go build -ldflags "-X github.com/labdrian-ai/memorycard/internal/mcpserver.Version=0.4.0-dev+$(git rev-parse --short HEAD) \
+go build -ldflags "-X github.com/labdrian-ai/memorycard/internal/mcpserver.Version=0.5.0-dev+$(git rev-parse --short HEAD) \
   -X github.com/labdrian-ai/memorycard/internal/mcpserver.SourceDir=$PWD" -o ~/.local/bin/memorycard ./cmd/memorycard
 ```
 
@@ -285,10 +285,8 @@ Claude Code, with the plugin (this repository is its marketplace):
 It sets up the MCP server, a session summary on each compaction, background
 `memorycard embed` at session start, and the project digest at session start.
 The `memorycard` binary must be on `PATH`; without it the hooks do nothing.
-The plugin also asks subagents to end their report with a Key Learnings section and saves it.
-Saving those learnings needs a binary newer than v0.3.1: until the next release,
-install it from `main` (`go install github.com/labdrian-ai/memorycard/cmd/memorycard@main`);
-with v0.3.1 the subagents are asked for the section but nothing is saved.
+The plugin also asks subagents to end their report with a Key Learnings section and saves it;
+saving those learnings needs memorycard v0.4.0 or newer.
 
 Claude Code, MCP server only:
 
