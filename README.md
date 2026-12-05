@@ -286,6 +286,9 @@ It sets up the MCP server, a session summary on each compaction, background
 `memorycard embed` at session start, and the project digest at session start.
 The `memorycard` binary must be on `PATH`; without it the hooks do nothing.
 The plugin also asks subagents to end their report with a Key Learnings section and saves it.
+Saving those learnings needs a binary newer than v0.3.1: until the next release,
+install it from `main` (`go install github.com/labdrian-ai/memorycard/cmd/memorycard@main`);
+with v0.3.1 the subagents are asked for the section but nothing is saved.
 
 Claude Code, MCP server only:
 

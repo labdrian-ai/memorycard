@@ -12,7 +12,7 @@ memorycard is a local-first persistent memory for coding agents: one Go binary a
 
 ## Open work
 
-[claude-code-plugin](works/claude-code-plugin/spec.md): memorycard's own Claude Code plugin. All units Done; next: close.
+None.
 
 Last audit: 2026-12-04, after work none (adoption). Contradictions: 1 found, 1 resolved.
 
