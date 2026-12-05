@@ -4,6 +4,7 @@ import (
 	"context"
 	"encoding/json"
 	"os"
+	"os/exec"
 	"path/filepath"
 	"sort"
 	"strings"
@@ -319,5 +320,32 @@ func TestSessionActions(t *testing.T) {
 	}
 	if out, isErr := call(t, cs, "mem_session", map[string]any{"action": "bogus", "id": "s1"}); !isErr || !strings.Contains(out, "start, end or summary") {
 		t.Errorf("bad action: %q (error=%v)", out, isErr)
+	}
+}
+
+func TestCwdInAWorktreeResolvesToTheMainCheckout(t *testing.T) {
+	root := t.TempDir()
+	main, tree := filepath.Join(root, "mainproj"), filepath.Join(root, "feature-wt")
+	if err := os.Mkdir(main, 0o755); err != nil {
+		t.Fatal(err)
+	}
+	for _, args := range [][]string{
+		{"init", "-q"},
+		{"-c", "user.email=t@t", "-c", "user.name=t", "commit", "-q", "--allow-empty", "-m", "init"},
+		{"worktree", "add", "-q", tree, "-b", "feature"},
+	} {
+		if out, err := exec.Command("git", append([]string{"-C", main}, args...)...).CombinedOutput(); err != nil {
+			t.Fatalf("git %v: %v\n%s", args, err, out)
+		}
+	}
+	cs := connect(t, "dflt")
+	if out, isErr := call(t, cs, "mem_save", map[string]any{"title": "from tree", "body": "b", "cwd": tree}); isErr {
+		t.Fatalf("save: %q", out)
+	}
+	if out, _ := call(t, cs, "mem_context", map[string]any{"cwd": main}); !strings.Contains(out, "from tree") {
+		t.Errorf("main checkout context = %q, want the worktree save", out)
+	}
+	if out, _ := call(t, cs, "mem_context", map[string]any{"project": "feature-wt"}); strings.Contains(out, "from tree") {
+		t.Errorf("save landed under the worktree folder: %q", out)
 	}
 }

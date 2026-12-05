@@ -132,7 +132,12 @@ func (a *app) capture(ctx context.Context, svc *memory.Service, args []string) i
 	if len(items) == 0 {
 		return 0
 	}
-	proj := a.captureProject(*transcript)
+	return a.saveLearnings(ctx, svc, items, a.captureProject(*transcript))
+}
+
+// saveLearnings saves items as learnings of proj, embeds them together and
+// prints each result and the counts line.
+func (a *app) saveLearnings(ctx context.Context, svc *memory.Service, items []string, proj string) int {
 	skipped := map[string]int{}
 	// Output keeps item order. A save result is rendered only after the batch
 	// embed has set its duplicate hint and neighbours.

@@ -27,13 +27,18 @@ var absPath = regexp.MustCompile(`(?:^|[\s"'=(:])(/[\w.@+\-]+(?:/[\w.@+\-]+)*)`)
 // the working directory's project. A missing or unreadable transcript is
 // ignored, since capture runs from a hook that must never fail.
 func (a *app) captureProject(transcript string) string {
-	cwdProject := a.project()
+	wd, _ := os.Getwd()
+	return a.captureProjectAt(a.project(), wd, transcript)
+}
+
+// captureProjectAt is captureProject for a working directory wd whose own
+// project is cwdProject.
+func (a *app) captureProjectAt(cwdProject, wd, transcript string) string {
 	if transcript == "" || strings.TrimSpace(a.getenv("MEMORYCARD_PROJECT")) != "" {
 		return cwdProject
 	}
 	counts := repoMentions(transcript, a.getenv("HOME"))
-	wd, err := os.Getwd()
-	if err != nil {
+	if wd == "" {
 		return cwdProject
 	}
 	cwdRoot := gitRoot(wd, map[string]string{})
@@ -46,7 +51,7 @@ func (a *app) captureProject(transcript string) string {
 	if best == "" || best == cwdRoot || n <= counts[cwdRoot] {
 		return cwdProject
 	}
-	return project.Resolve(best, "")
+	return project.ResolveMain(best, "")
 }
 
 // repoMentions counts, per git repository root, the absolute paths in the

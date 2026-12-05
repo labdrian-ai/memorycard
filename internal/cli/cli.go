@@ -70,7 +70,10 @@ commands:
                            items under 60 characters or with a probe marker are
                            skipped; no block or no items saves nothing;
                            --transcript FILE files them under the repository
-                           the subagent's transcript names most
+                           the subagent's transcript names most;
+                           --from claude-subagent reads a SubagentStop or
+                           PostToolUse(SubagentHandback) hook event instead
+                           and always exits 0
   session ingest --from claude-postcompact
                            read a PostCompact hook event on stdin and keep one
                            session_summary memory per session (topic_key
@@ -119,6 +122,9 @@ func Run(args []string, in io.Reader, out, errOut io.Writer, getenv func(string)
 		return 2
 	}
 	cmd, rest := args[0], args[1:]
+	if cmd == "capture" && hasFromFlag(rest) {
+		return a.captureFrom(rest) // a hook: opens the store itself, so a failure there exits 0
+	}
 	switch cmd {
 	case "help", "-h", "--help":
 		fmt.Fprint(out, usage)
@@ -184,7 +190,7 @@ func (a *app) project() string {
 	if err != nil {
 		return a.getenv("MEMORYCARD_PROJECT")
 	}
-	return project.Resolve(wd, a.getenv("MEMORYCARD_PROJECT"))
+	return project.ResolveMain(wd, a.getenv("MEMORYCARD_PROJECT"))
 }
 
 func (a *app) dbPath() string {

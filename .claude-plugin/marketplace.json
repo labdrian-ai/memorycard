@@ -1,0 +1,12 @@
+{
+  "name": "memorycard",
+  "owner": { "name": "Andres Frei" },
+  "metadata": { "description": "memorycard: local-first memory for coding agents." },
+  "plugins": [
+    {
+      "name": "memorycard",
+      "source": "./plugin",
+      "description": "Local-first memory for coding agents: MCP tools, session summaries, embeddings and a project digest."
+    }
+  ]
+}

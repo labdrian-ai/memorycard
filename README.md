@@ -194,6 +194,17 @@ at most 16 texts; if one fails they stay pending for `memorycard embed`. Each it
 single save gives, compared only with memories saved before it. A last line
 reports the counts: `captured: 3 saved, 2 skipped (1 too short, 1 duplicate)`.
 
+`capture --from claude-subagent` is the form for a Claude Code hook: it reads
+the hook event on stdin instead of plain text. A `SubagentStop` event gives its
+`last_assistant_message`; a `PostToolUse` event of the `SubagentHandback` tool
+gives `tool_input.message` (a subagent that hands back with that tool delivers
+its report there). The text then goes through the rules above, so the same
+report arriving through both events is saved once. The project comes from the
+event's `cwd` (a worktree files under its main checkout; `MEMORYCARD_PROJECT`
+wins), and `agent_transcript_path` works like `--transcript`. Any other event,
+empty text or unreadable input saves nothing, says why on stderr and exits 0: a
+hook never fails the session. An unknown `--from` value exits 2.
+
 `save --defer-embed` stores the memory without calling the embedder (no vector,
 no similar-memory hints); `memorycard stats` counts it under `without
 embedding` until `memorycard embed` indexes it.
@@ -264,7 +275,18 @@ CPU-only ollama). The database migrates to schema v4, which adds a
 
 memorycard serves its tools over stdio with `memorycard mcp`.
 
-Claude Code:
+Claude Code, with the plugin (this repository is its marketplace):
+
+```sh
+/plugin marketplace add labdrian-ai/memorycard
+/plugin install memorycard@memorycard
+```
+
+It sets up the MCP server, a session summary on each compaction, background
+`memorycard embed` at session start, and the project digest at session start.
+The `memorycard` binary must be on `PATH`; without it the hooks do nothing.
+
+Claude Code, MCP server only:
 
 ```sh
 claude mcp add --scope user memorycard -- memorycard mcp
@@ -318,7 +340,7 @@ your agent instructions (`CLAUDE.md`, `AGENTS.md`) is enough to start:
 | Variable | Meaning |
 |---|---|
 | `MEMORYCARD_DB` | database path |
-| `MEMORYCARD_PROJECT` | project name; if unset it is resolved as: a `.memorycard` file (first line) in the directory or above, the git `origin` remote name, the git root name, the directory name. Every agent started inside the same repository, worktrees included, shares one project |
+| `MEMORYCARD_PROJECT` | project name; if unset it is resolved as: a `.memorycard` file (first line) in the directory or above, the git `origin` remote name, the git root name, the directory name; a linked worktree resolves as its main checkout. Every agent started inside the same repository, worktrees included, shares one project |
 | `MEMORYCARD_EMBED=off` | disable the embedder (lexical only) |
 | `MEMORYCARD_OLLAMA_URL` | ollama endpoint |
 | `MEMORYCARD_EMBED_MODEL` | embedding model (default `bge-m3`) |

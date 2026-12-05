@@ -1,0 +1,9 @@
+{
+  "mcpServers": {
+    "memorycard": {
+      "type": "stdio",
+      "command": "memorycard",
+      "args": ["mcp"]
+    }
+  }
+}

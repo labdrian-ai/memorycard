@@ -90,7 +90,7 @@ func (h *handlers) projIn(p, cwd, directory string) (string, error) {
 	if fi, err := os.Stat(cwd); err != nil || !fi.IsDir() {
 		return "", fmt.Errorf("cwd %q is not an existing directory", cwd)
 	}
-	return project.Resolve(cwd, ""), nil
+	return project.ResolveMain(cwd, ""), nil
 }
 
 type saveArgs struct {
