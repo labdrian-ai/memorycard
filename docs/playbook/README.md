@@ -14,7 +14,7 @@ memorycard is a local-first persistent memory for coding agents: one Go binary a
 
 None.
 
-Last audit: 2026-12-04, after work none (adoption). Contradictions: 1 found, 1 resolved.
+Last audit: 2026-12-05, after work claude-code-plugin. Contradictions: 1 found, 1 resolved.
 
 ## Pages
 
