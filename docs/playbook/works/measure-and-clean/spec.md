@@ -1,6 +1,6 @@
 # measure-and-clean
 
-Status: Accepted on 2026-12-07 ([measure-and-clean-6](decisions.md)); U1 done on 2026-12-07, next unit U2. Branch: `feat/measure-and-clean`. Delivery: one branch and one pull request per work ([audit-2026-12-06-4](../audit-2026-12-06/decisions.md)).
+Status: Accepted on 2026-12-07 ([measure-and-clean-6](decisions.md)); U1 and U2 done on 2026-12-07, next unit U3. Branch: `feat/measure-and-clean`. Delivery: one branch and one pull request per work ([audit-2026-12-06-4](../audit-2026-12-06/decisions.md)).
 
 ## What and why
 
@@ -61,3 +61,9 @@ Each fits one short session. U3 and U4 depend on U1; U4 uses the threshold U3 me
   - The log write waits at most one second for the store's write lock, so a long write by another process cannot hold up a search or a context.
   - A `<private>` block in a query is redacted in the log, as `save` does.
   - `mem_search` and `mem_context` stay declared read-only to clients although they now write the log.
+- **U2: done, 2026-12-07.** `memorycard usage [--project P] [--since D] [--until D] [--limit N]`. `go vet ./...`, `go test ./...` and `CGO_ENABLED=0 go build ./cmd/memorycard` pass. Run on a `.backup` copy of the store it added no event and left `use_count` as it was. The reviewer found no counting error and three omissions that could mislead an archive decision; all three were fixed. Proposed choices the owner may change (not Decided):
+  - "Returned" is a search result or a context query hit, never a digest line.
+  - `--project` selects memories by their own project, so a search over every project counts for them; the events per tool are those made for the project.
+  - "Never returned" covers the active learnings created by the end of the period. A line is marked `opened N`, `pinned` or `not embedded` when it is so; none of these removes it from the list.
+  - Each list shows 20 lines by default, `--limit 0` shows all.
+  - On that copy, 79 active learnings had no vector: a search by meaning cannot reach them until `memorycard embed` runs on the store, which no unit does.

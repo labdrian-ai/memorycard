@@ -59,6 +59,12 @@ commands:
                            key in the order given, --json prints {"source",
                            "ids": [{key, memory_id}]} with memory_id null for
                            an unknown key; read-only
+  usage  [--project P] [--since YYYY-MM-DD] [--until YYYY-MM-DD] [--limit N]
+                           summarise the log of searches, contexts and gets:
+                           events per tool, times each memory was returned or
+                           opened, and the active learnings no search returned in
+                           the period; --project "" covers every project, each
+                           list shows N lines (default 20, 0 for all); read-only
   context [--project P] [--query Q | <query>]
                            print the project digest: pinned, up to 3 stale
                            decisions, then recent memories, one line per
@@ -131,7 +137,7 @@ func Run(args []string, in io.Reader, out, errOut io.Writer, getenv func(string)
 		return 0
 	case "session":
 		return a.session(rest)
-	case "mcp", "save", "search", "get", "list", "resolve", "context", "stats", "embed", "import", "capture":
+	case "mcp", "save", "search", "get", "list", "resolve", "context", "usage", "stats", "embed", "import", "capture":
 	default:
 		fmt.Fprintf(errOut, "unknown command %q\n%s", cmd, usage)
 		return 2
@@ -162,6 +168,8 @@ func Run(args []string, in io.Reader, out, errOut io.Writer, getenv func(string)
 		return a.resolve(ctx, svc, rest)
 	case "context":
 		return a.context(ctx, svc, rest)
+	case "usage":
+		return a.usageReport(ctx, svc, rest)
 	case "stats":
 		return a.stats(ctx, svc, emb)
 	case "import":
@@ -416,6 +424,34 @@ func (a *app) context(ctx context.Context, svc *memory.Service, args []string) i
 	}
 	a.record(ctx, svc, d.Event(*proj, *query))
 	fmt.Fprint(a.out, d.Text)
+	return 0
+}
+
+func (a *app) usageReport(ctx context.Context, svc *memory.Service, args []string) int {
+	const usage = "usage: memorycard usage [--project P] [--since YYYY-MM-DD] [--until YYYY-MM-DD] [--limit N]"
+	fs := a.flags("usage")
+	in := memory.UsageInput{Project: a.project()}
+	fs.StringVar(&in.Project, "project", in.Project, "project")
+	fs.StringVar(&in.Since, "since", "", "first UTC day, YYYY-MM-DD")
+	fs.StringVar(&in.Until, "until", "", "last UTC day, YYYY-MM-DD")
+	limit := fs.Int("limit", 20, "lines per list, 0 for all")
+	if fs.Parse(args) != nil {
+		return 2
+	}
+	if fs.NArg() > 0 || *limit < 0 {
+		fmt.Fprintln(a.err, usage)
+		return 2
+	}
+	r, err := svc.Usage(ctx, in)
+	var de *memory.DateError
+	if errors.As(err, &de) {
+		fmt.Fprintf(a.err, "invalid --%s date %q (want YYYY-MM-DD)\n", de.Field, de.Value)
+		return 2
+	}
+	if err != nil {
+		return a.fail(err)
+	}
+	fmt.Fprint(a.out, render.Usage(in.Project, r, *limit))
 	return 0
 }
 

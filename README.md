@@ -162,6 +162,30 @@ observation id. It is for tools that hold ids recorded before the import.
   `--source`, no `--key`, an empty `--key` or a positional argument exits 2
   with the usage line.
 
+### Usage (`memorycard usage`)
+
+`search`, `context` and `get`, from the CLI or MCP, each add one event to a log
+kept in the same database: the time, the project, the query text (with
+`<private>` blocks redacted) and the ids returned or opened. A failed log write
+never fails the call. `memorycard usage [--project P] [--since YYYY-MM-DD]
+[--until YYYY-MM-DD] [--limit N]` summarises it: the events per tool, the number
+of queries that could return a memory, how often each memory was returned and
+opened, and the active learnings that no search returned in the period.
+
+- Returned means a search result or a hit for a context query. A line of the
+  context digest is not one: it is shown whatever the question was.
+- `--project` defaults to the project the other commands resolve; `""` covers
+  every project. The events counted are those made for the project; the figures
+  per memory are for its memories, whichever project asked.
+- A learning is considered if it was created by the end of the period, so read
+  the `log:` and `queries` lines first: after a few days of log, most learnings
+  are listed. A context without a query returns nothing, so it is no query.
+- A never-returned line ends with what argues against archiving it: `opened N`
+  (opened without being returned), `pinned`, or `not embedded` (a search by
+  meaning cannot reach it; run `memorycard embed`).
+- Each of the two lists shows 20 lines; `--limit 0` shows them whole.
+- Read-only: it adds no event and leaves `use_count` as it is.
+
 ### Get (`memorycard get`, `mem_get`)
 
 `memorycard get [--history] <id>` prints the current version only, ending with
