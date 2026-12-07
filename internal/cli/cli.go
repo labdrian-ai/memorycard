@@ -275,8 +275,17 @@ func (a *app) search(ctx context.Context, svc *memory.Service, args []string) in
 	if err != nil {
 		return a.fail(err)
 	}
+	a.record(ctx, svc, memory.Event{Tool: memory.EventSearch, Project: in.Project, Query: in.Query, IDs: r.IDs()})
 	fmt.Fprint(a.out, render.Search(r))
 	return 0
+}
+
+// record writes an event to the usage log. A failed write is reported on
+// stderr and never fails the command.
+func (a *app) record(ctx context.Context, svc *memory.Service, e memory.Event) {
+	if err := svc.LogEvent(ctx, e); err != nil {
+		fmt.Fprintln(a.err, "memorycard: usage log:", err)
+	}
 }
 
 // repeatedFlag collects every value of a repeatable flag (--topic-prefix,
@@ -386,6 +395,7 @@ func (a *app) get(ctx context.Context, svc *memory.Service, args []string) int {
 	if err != nil {
 		return a.fail(err)
 	}
+	a.record(ctx, svc, memory.Event{Tool: memory.EventGet, Project: m.Project, IDs: []int64{m.ID}})
 	fmt.Fprint(a.out, render.Memory(m, history, "--history"))
 	return 0
 }
@@ -400,11 +410,12 @@ func (a *app) context(ctx context.Context, svc *memory.Service, args []string) i
 	if *query == "" {
 		*query = strings.Join(fs.Args(), " ")
 	}
-	text, err := mcpserver.DigestText(ctx, svc, *proj, *query)
+	d, err := mcpserver.DigestText(ctx, svc, *proj, *query)
 	if err != nil {
 		return a.fail(err)
 	}
-	fmt.Fprint(a.out, text)
+	a.record(ctx, svc, d.Event(*proj, *query))
+	fmt.Fprint(a.out, d.Text)
 	return 0
 }
 

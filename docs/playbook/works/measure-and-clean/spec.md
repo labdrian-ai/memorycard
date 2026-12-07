@@ -1,6 +1,6 @@
 # measure-and-clean
 
-Status: Accepted on 2026-12-07 ([measure-and-clean-6](decisions.md)); next unit U1. Branch: `feat/measure-and-clean`. Delivery: one branch and one pull request per work ([audit-2026-12-06-4](../audit-2026-12-06/decisions.md)).
+Status: Accepted on 2026-12-07 ([measure-and-clean-6](decisions.md)); U1 done on 2026-12-07, next unit U2. Branch: `feat/measure-and-clean`. Delivery: one branch and one pull request per work ([audit-2026-12-06-4](../audit-2026-12-06/decisions.md)).
 
 ## What and why
 
@@ -52,3 +52,12 @@ Each fits one short session. U3 and U4 depend on U1; U4 uses the threshold U3 me
 | U2 | `usage`, read-only: events per tool, returned against opened per memory, and the learnings never returned in a period. | Tests on a fixture store. The verb writes no row and does not touch `use_count`. |
 | U3 | `duplicates`, read-only: groups of active learnings at or above a similarity; and the threshold the gate will use, chosen from the pairs of a store copy. | Tests on a fixture. The threshold is recorded as a decision with the numbers measured: pairs per band, and a sample of each band read by the owner. |
 | U4 | The gate in `capture`: skip a near-duplicate and print `skipped (near-duplicate of #N): <title>`; count it in the closing line; log the skip. | Tests: a near-duplicate is skipped and names its id; a distinct learning is saved; with no embedder the result equals today's. The existing `capture` tests pass unchanged. |
+
+## Progress
+
+- **U1: done, 2026-12-07.** `go vet ./...`, `go test ./...` and `CGO_ENABLED=0 go build ./cmd/memorycard` pass. On a `.backup` copy of the store (6281 memories) the migration from v4 to v5 kept every row and `search`, `get` and `context` each wrote one event. The reviewer read the change; its four findings were fixed. What U1 built, as Proposed choices the owner may change (not Decided):
+  - The table is `events(id, at, tool, project, query, ids, digest, score)`; `ids` is a JSON array in the order shown, and `score` is there for the skips of U4.
+  - A `context` call is one event: `ids` holds the digest lines, then the hits for the query, and `digest` counts the digest lines. A digest line is shown whether or not the query matches it, so U2 must not count it as a search finding the memory.
+  - The log write waits at most one second for the store's write lock, so a long write by another process cannot hold up a search or a context.
+  - A `<private>` block in a query is redacted in the log, as `save` does.
+  - `mem_search` and `mem_context` stay declared read-only to clients although they now write the log.

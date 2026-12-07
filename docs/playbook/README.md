@@ -5,7 +5,7 @@ Owner: Adrian Labrador (labdrian-ai).
 
 ## Open work
 
-[measure-and-clean](works/measure-and-clean/spec.md), the first axis of the audit ([audit-2026-12-06-1](works/audit-2026-12-06/decisions.md)): a log of what search returns and what the agent opens, and a gate in `capture` against near-duplicate learnings. Accepted 2026-12-07, nothing built yet. Next: unit U1, schema v5 and the writing of the log.
+[measure-and-clean](works/measure-and-clean/spec.md), the first axis of the audit ([audit-2026-12-06-1](works/audit-2026-12-06/decisions.md)): a log of what search returns and what the agent opens, and a gate in `capture` against near-duplicate learnings. Accepted 2026-12-07; U1 (schema v5 and the writing of the log) is done on branch `feat/measure-and-clean`. Next: unit U2, the read-only `usage` verb.
 
 ## Pages
 
