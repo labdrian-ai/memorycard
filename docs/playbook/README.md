@@ -13,7 +13,7 @@ memorycard is a local-first persistent memory for coding agents: one Go binary a
 ## Open work
 
 - Deliver v0.4.0: branch `feat/claude-code-plugin` and annotated tag `v0.4.0` (on `64f2f11`) exist only locally. The GitHub account `andresfrei` has no write access to `labdrian-ai/memorycard`, which another person administers, and `gh` is not installed. Next: the owner gets Write access or makes a fork, then push the branch and tag and open the pull request to `main`.
-- v0.5, work [mcp-spec-2026-07-28](works/mcp-spec-2026-07-28/spec.md): comply with MCP specification 2026-07-28. Spec accepted (mcp-spec-2026-07-28-5). Next: U1, raise go-sdk to v1.9.0, on branch `feat/mcp-spec-2026-07-28` cut from `feat/claude-code-plugin`.
+- v0.5, work [mcp-spec-2026-07-28](works/mcp-spec-2026-07-28/spec.md): comply with MCP specification 2026-07-28. Spec accepted (mcp-spec-2026-07-28-5). U1 done (go-sdk v1.9.0) on branch `feat/mcp-spec-2026-07-28`, cut from `feat/claude-code-plugin`. Next: U2, the wire-level tests and the three review findings.
 
 Last audit: 2026-12-05, after work claude-code-plugin. Contradictions: 1 found, 1 resolved.
 
