@@ -1,6 +1,6 @@
 # measure-and-clean
 
-Status: Accepted on 2026-12-07 ([measure-and-clean-6](decisions.md)); U1 and U2 done on 2026-12-07, next unit U3. Branch: `feat/measure-and-clean`. Delivery: one branch and one pull request per work ([audit-2026-12-06-4](../audit-2026-12-06/decisions.md)).
+Status: Accepted on 2026-12-07 ([measure-and-clean-6](decisions.md)); U1, U2 and U3 done on 2026-12-07, next unit U4. Branch: `feat/measure-and-clean`. Delivery: one branch and one pull request per work ([audit-2026-12-06-4](../audit-2026-12-06/decisions.md)).
 
 ## What and why
 
@@ -18,6 +18,7 @@ Why: today nothing says whether a memory is ever found. On a `.backup` copy of t
 - Near-duplicate: skip and name the matched memory. ([measure-and-clean-3](decisions.md))
 - Low value is measured, not guessed by text rules. ([measure-and-clean-4](decisions.md))
 - The work includes a read-only list of the near-duplicates already stored. ([measure-and-clean-5](decisions.md))
+- The threshold of the gate is a cosine of 0.89. ([measure-and-clean-7](decisions.md))
 
 ## Proposed
 
@@ -67,3 +68,26 @@ Each fits one short session. U3 and U4 depend on U1; U4 uses the threshold U3 me
   - "Never returned" covers the active learnings created by the end of the period. A line is marked `opened N`, `pinned` or `not embedded` when it is so; none of these removes it from the list.
   - Each list shows 20 lines by default, `--limit 0` shows all.
   - On that copy, 79 active learnings had no vector: a search by meaning cannot reach them until `memorycard embed` runs on the store, which no unit does.
+- **U3: done, 2026-12-07.** `memorycard duplicates [--project P] [--min C] [--limit N]`. `go vet ./...` and `go test ./...` pass. Proposed choices the owner may change (not Decided):
+  - Learnings are taken oldest first, and each repeats the first learning of an earlier group or starts its own, so a chain of small differences never joins two unlike learnings.
+  - The list compares learnings with learnings only; the gate of U4 compares with active memories of any type. On the copy no learning at 0.89 or above had a closest memory of another type.
+  - `duplicates` needs the embedder on, for the model name; it does not call it.
+  - `Save` keeps its own `possible duplicate` hint at 0.97.
+- **The threshold, measured on a `.backup` copy**, 1988 embedded active learnings (79 not embedded, and 142 other active memories without a vector, were left out). A pair is a learning and an older active memory of its project. At 0.89 `duplicates` lists 30 repeats in 24 groups; the count below is 32 because it compares with every older memory, not only with the first of a group. The owner was shown pairs at the borders of the options and the path of a local sample of every band; the sample holds private memory text, so it is not in the repository.
+
+  | Cosine | Pairs | Learnings whose closest older memory is in the band | Learnings skipped with the threshold at the band floor | Pairs read, as judged by Claude |
+  |---|---|---|---|---|
+  | 0.99 or more | 0 | 0 | 0 | none to read |
+  | 0.97 to 0.99 | 1 | 1 | 1 | all, same fact |
+  | 0.95 to 0.97 | 3 | 3 | 4 | all, same fact |
+  | 0.93 to 0.95 | 6 | 6 | 10 | all, same fact |
+  | 0.91 to 0.93 | 10 | 8 | 18 | all, same fact |
+  | 0.89 to 0.91 | 18 | 14 | 32 | all, same fact |
+  | 0.87 to 0.89 | 25 | 13 | 45 | 8, same fact, two with new information |
+  | 0.85 to 0.87 | 47 | 27 | 72 | 8, three state different facts |
+  | 0.83 to 0.85 | 63 | 32 | 104 | 8, two state different facts |
+  | 0.80 to 0.83 | 151 | 55 | 159 | 8, several state different facts |
+
+## Open
+
+- **A correction near the learning it corrects.** The cosine does not tell "the limit is 16 KB" from "the limit is 64 KB", so the gate of U4 can skip a correction and keep the stale learning. None of the 32 pairs at 0.89 or above was a correction, as read by Claude; the skip is logged with the item's text. Raised by the review of U3 on 2026-12-07; to decide before U4 is built.

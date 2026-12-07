@@ -24,7 +24,9 @@ import (
 	"github.com/labdrian-ai/memorycard/internal/store"
 )
 
-const usage = `usage: memorycard <command> [flags]
+var usage = fmt.Sprintf(usageText, memory.NearDuplicateCosine)
+
+const usageText = `usage: memorycard <command> [flags]
 
 commands:
   mcp                      serve the MCP tools over stdio
@@ -65,6 +67,13 @@ commands:
                            opened, and the active learnings no search returned in
                            the period; --project "" covers every project, each
                            list shows N lines (default 20, 0 for all); read-only
+  duplicates [--project P] [--min C] [--limit N]
+                           group the near-duplicate learnings of a project: each
+                           repeat has a cosine of C or more (default %g) to the
+                           older learning its group starts with; --project ""
+                           covers every project, N groups are shown (default 20,
+                           0 for all); read-only, needs the embedder's model,
+                           never calls it
   context [--project P] [--query Q | <query>]
                            print the project digest: pinned, up to 3 stale
                            decisions, then recent memories, one line per
@@ -137,7 +146,7 @@ func Run(args []string, in io.Reader, out, errOut io.Writer, getenv func(string)
 		return 0
 	case "session":
 		return a.session(rest)
-	case "mcp", "save", "search", "get", "list", "resolve", "context", "usage", "stats", "embed", "import", "capture":
+	case "mcp", "save", "search", "get", "list", "resolve", "context", "usage", "duplicates", "stats", "embed", "import", "capture":
 	default:
 		fmt.Fprintf(errOut, "unknown command %q\n%s", cmd, usage)
 		return 2
@@ -170,6 +179,8 @@ func Run(args []string, in io.Reader, out, errOut io.Writer, getenv func(string)
 		return a.context(ctx, svc, rest)
 	case "usage":
 		return a.usageReport(ctx, svc, rest)
+	case "duplicates":
+		return a.duplicates(ctx, svc, rest)
 	case "stats":
 		return a.stats(ctx, svc, emb)
 	case "import":
@@ -452,6 +463,29 @@ func (a *app) usageReport(ctx context.Context, svc *memory.Service, args []strin
 		return a.fail(err)
 	}
 	fmt.Fprint(a.out, render.Usage(in.Project, r, *limit))
+	return 0
+}
+
+func (a *app) duplicates(ctx context.Context, svc *memory.Service, args []string) int {
+	const usage = "usage: memorycard duplicates [--project P] [--min C] [--limit N]"
+	fs := a.flags("duplicates")
+	in := memory.DuplicatesInput{Project: a.project()}
+	fs.StringVar(&in.Project, "project", in.Project, "project")
+	fs.Float64Var(&in.Min, "min", memory.NearDuplicateCosine, "cosine from which a learning repeats an older one")
+	limit := fs.Int("limit", 20, "groups shown, 0 for all")
+	if fs.Parse(args) != nil {
+		return 2
+	}
+	// Written to reject NaN too.
+	if fs.NArg() > 0 || *limit < 0 || !(in.Min > 0 && in.Min <= 1) {
+		fmt.Fprintln(a.err, usage)
+		return 2
+	}
+	r, err := svc.Duplicates(ctx, in)
+	if err != nil {
+		return a.fail(err)
+	}
+	fmt.Fprint(a.out, render.Duplicates(in.Project, in.Min, r, *limit))
 	return 0
 }
 

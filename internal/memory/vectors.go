@@ -24,6 +24,11 @@ const (
 	// DuplicateHintCosine is the similarity at which Save hints at a duplicate.
 	// The starting value is calibrated later on held-out data.
 	DuplicateHintCosine = 0.97
+	// NearDuplicateCosine is the similarity from which a learning repeats an
+	// older one: the default of the duplicates list. Chosen on a store copy
+	// (2026-12-07): all 32 learnings with an older memory at this value or
+	// above stated the same fact; from 0.85 to 0.87 some stated different ones.
+	NearDuplicateCosine = 0.89
 )
 
 // Hint points at an existing memory that looks like the one just saved.

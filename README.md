@@ -186,6 +186,33 @@ opened, and the active learnings that no search returned in the period.
 - Each of the two lists shows 20 lines; `--limit 0` shows them whole.
 - Read-only: it adds no event and leaves `use_count` as it is.
 
+### Duplicates (`memorycard duplicates`)
+
+`memorycard duplicates [--project P] [--min C] [--limit N]` groups the
+near-duplicate active learnings by the cosine of their vectors, from `C`
+(default 0.89). Learnings are taken oldest first, and each one either repeats
+the first learning of an earlier group or starts its own. So every score shown
+is against the learning the group is listed under, and with every repeat
+archived no two embedded learnings left are `C` similar. The count of repeats is
+therefore not a count of all similar pairs: a learning like a repeat, but unlike
+the first of its group, is not listed. Learnings of different projects are never
+compared.
+
+Read both before archiving either: a high cosine does not say they agree, and
+the newer one may correct the older. The vectors compared cover the title and
+the first 1500 characters of the body.
+
+- `--project` defaults to the project the other commands resolve; `""` covers
+  every project. `--limit` shows 20 groups, the largest first; `0` shows all.
+- A pinned learning is marked `[pinned]`.
+- A learning with no vector of the configured model is left out and counted in
+  the header. If the count is nearly all of them, check
+  `MEMORYCARD_EMBED_MODEL` first: `memorycard embed` with another model replaces
+  the stored vectors.
+- Read-only: it archives nothing (that is `mem_update`), adds no event and does
+  not call the embedder. It needs the embedder on, because the configured model
+  says which vectors to compare.
+
 ### Get (`memorycard get`, `mem_get`)
 
 `memorycard get [--history] <id>` prints the current version only, ending with
