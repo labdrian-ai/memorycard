@@ -15,7 +15,7 @@ memory they can save to and search by meaning, across sessions and across
 agents, without a service or a cloud account. It speaks MCP, so it works with
 Claude Code, Codex, OpenCode, Pi and any other MCP client.
 
-Status: v0.3.0, episodic memory (decisions, fixes, discoveries, session summaries).
+Status: v0.4.0, episodic memory (decisions, fixes, discoveries, session summaries).
 
 ## Why
 
@@ -53,7 +53,7 @@ two versions and `/mcp` to reconnect. A build from a checkout also lists the
 commits the new binary brings:
 
 ```sh
-go build -ldflags "-X github.com/labdrian-ai/memorycard/internal/mcpserver.Version=0.4.0-dev+$(git rev-parse --short HEAD) \
+go build -ldflags "-X github.com/labdrian-ai/memorycard/internal/mcpserver.Version=0.5.0-dev+$(git rev-parse --short HEAD) \
   -X github.com/labdrian-ai/memorycard/internal/mcpserver.SourceDir=$PWD" -o ~/.local/bin/memorycard ./cmd/memorycard
 ```
 
