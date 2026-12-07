@@ -1,0 +1,54 @@
+# measure-and-clean
+
+Status: Accepted on 2026-12-07 ([measure-and-clean-6](decisions.md)); next unit U1. Branch: `feat/measure-and-clean`. Delivery: one branch and one pull request per work ([audit-2026-12-06-4](../audit-2026-12-06/decisions.md)).
+
+## What and why
+
+The first axis of the improvement of memorycard ([audit-2026-12-06-1](../audit-2026-12-06/decisions.md)), in two halves:
+
+1. **Measure.** A log of what `search` and `context` return and what the agent opens, so there is a yardstick for later changes.
+2. **Clean.** A gate in `capture` that skips a learning almost identical to one already stored, and a read-only list of the near-duplicates and never-returned learnings already there.
+
+Why: today nothing says whether a memory is ever found. On a `.backup` copy of the store (2026-12-07), 2025 of 2065 active learnings have `use_count = 0`, but that counts only `get`, and a learning averages 176 characters, so a search snippet often shows most of it and the agent has no reason to open it. For learnings the signal is "returned", not "opened", and nothing records it.
+
+## Decided
+
+- The log is a table in the same store, schema v5. ([measure-and-clean-1](decisions.md))
+- The log keeps the full query text. ([measure-and-clean-2](decisions.md))
+- Near-duplicate: skip and name the matched memory. ([measure-and-clean-3](decisions.md))
+- Low value is measured, not guessed by text rules. ([measure-and-clean-4](decisions.md))
+- The work includes a read-only list of the near-duplicates already stored. ([measure-and-clean-5](decisions.md))
+
+## Proposed
+
+Accepting the spec accepts these; each is a choice the owner has not been asked about.
+
+- **Who writes the log.** The entry points (the MCP handlers and the CLI verbs `search`, `context`, `get`), not `memory.Service`, so `mc-bench`, `mc-accept` and the tests do not fill it.
+- **An event** holds the time, the tool, the project, the query text, and either the returned ids with their rank or the opened id. A failed log write never fails the call.
+- **Capture skips are logged** in the same table (item text, matched id, score), so the gate can be audited; without that a skipped item is gone.
+- **The gate** compares against active memories of the same project, of any type. Without an embedder it does only the exact-content check it does today.
+- **Two new CLI verbs, no new MCP tool.** The six MCP tools stay as they are: each definition costs context in every agent session. Provisional names: `usage` (the log summary and the learnings never returned) and `duplicates` (groups of near-duplicates already stored).
+- **No retention** in this work. An estimate, not a measurement: 100 events a day at about 300 bytes is about 11 MB a year.
+
+## Out of scope
+
+The other two axes of the audit (the playbook work as an episode, the episode per session); archiving anything automatically; text rules for low value; an LLM judge in `capture`; changes to search ranking; a new MCP tool; pruning the log.
+
+## Technology and skills
+
+Same stack, no new dependency ([technology](../../technology.md)). No new skill.
+
+## Done when
+
+Every unit's check passes, and on a copy of the store `mc-accept` on the gold sets gives the same metrics as the base build, because logging must not change retrieval. `go vet ./...`, `go test ./...` and `CGO_ENABLED=0 go build ./cmd/memorycard` pass. No check touches `~/.memorycard/memory.db`; they work on a `.backup` copy ([audit-2026-12-06-5](../audit-2026-12-06/decisions.md)).
+
+## Units
+
+Each fits one short session. U3 and U4 depend on U1; U4 uses the threshold U3 measures; U2 can come any time after U1.
+
+| Unit | What | Check |
+|---|---|---|
+| U1 | Schema v5 with the events table; the entry points write an event for `search`, `context` and `get`. | A migration test from v4 keeps every row. A test per tool: one event with project, query, returned ids with rank (or the opened id). A failing log write does not fail the call. `mc-bench` and `mc-accept` write no event. |
+| U2 | `usage`, read-only: events per tool, returned against opened per memory, and the learnings never returned in a period. | Tests on a fixture store. The verb writes no row and does not touch `use_count`. |
+| U3 | `duplicates`, read-only: groups of active learnings at or above a similarity; and the threshold the gate will use, chosen from the pairs of a store copy. | Tests on a fixture. The threshold is recorded as a decision with the numbers measured: pairs per band, and a sample of each band read by the owner. |
+| U4 | The gate in `capture`: skip a near-duplicate and print `skipped (near-duplicate of #N): <title>`; count it in the closing line; log the skip. | Tests: a near-duplicate is skipped and names its id; a distinct learning is saved; with no embedder the result equals today's. The existing `capture` tests pass unchanged. |
