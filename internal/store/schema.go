@@ -1,7 +1,7 @@
 package store
 
 // SchemaVersion is the number of entries in migrations.
-const SchemaVersion = 4
+const SchemaVersion = 5
 
 // migrations[i] upgrades a database from version i to i+1.
 var migrations = [...]string{
@@ -110,5 +110,25 @@ create table if not exists vector_chunks (
 	vec       blob    not null,
 	primary key (memory_id, chunk)
 ) without rowid;
+`,
+	// v5: a log of what the entry points showed an agent and what it opened.
+	// ids is a JSON array of memory ids: for search the ids returned, in rank
+	// order; for context the digest lines, then the hits for the query, with
+	// digest counting the lines; for get the id opened; for a skipped capture
+	// item the id it matched. Not a foreign key: the log keeps its rows if a
+	// memory is ever deleted. Additive and reversible: "drop table
+	// events; pragma user_version = 4" returns the database to v4.
+	`
+create table if not exists events (
+	id      integer primary key autoincrement,
+	at      text    not null,
+	tool    text    not null,
+	project text    not null,
+	query   text    not null default '',
+	ids     text    not null default '[]',
+	digest  integer not null default 0,
+	score   real
+);
+create index if not exists idx_events_at on events(at);
 `,
 }

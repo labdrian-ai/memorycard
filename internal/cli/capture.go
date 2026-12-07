@@ -6,6 +6,7 @@ import (
 	"io"
 	"regexp"
 	"strings"
+	"time"
 	"unicode/utf8"
 
 	"github.com/labdrian-ai/memorycard/internal/memory"
@@ -21,11 +22,18 @@ const (
 	captureMinRunes = 60
 )
 
+// captureEmbedTimeout bounds how long capture waits for the embedder. Nothing
+// is saved before it answers, and the hook that runs capture kills it after
+// 20 s, so the wait has to end well before that. A variable so tests can
+// shorten it.
+var captureEmbedTimeout = 10 * time.Second
+
 // Reasons capture gives for not saving an item.
 const (
 	skipShort     = "too short"
 	skipProbe     = "probe marker"
 	skipDuplicate = "duplicate"
+	skipNear      = "near-duplicate"
 )
 
 var (
@@ -112,8 +120,11 @@ func skipReason(item string) string {
 // capture saves each Key Learnings item read from stdin as one memory, through
 // the same Save every other command uses, so redaction, caps and dedup by
 // content are the save's own. Short items and probe markers are skipped. The
-// saved items are embedded together in one embedder call at the end, and a
-// last line counts what was saved and skipped, and why.
+// items are embedded together before they are saved, so that one an active
+// memory of the project already says is skipped, named and logged; without an
+// embedder, or when it fails or takes longer than captureEmbedTimeout, only
+// identical content is skipped. A last line
+// counts what was saved and skipped, and why.
 //
 // With --transcript, the memories go to the project of the repository the
 // subagent's transcript names most, when that is not the working directory's
@@ -151,6 +162,21 @@ func (a *app) capture(ctx context.Context, svc *memory.Service, args []string) i
 			}
 		}
 	}
+	var inputs []memory.SaveInput // of the items worth saving, in order
+	for _, item := range items {
+		if skipReason(item) != "" {
+			continue
+		}
+		title := captureTitle(item)
+		inputs = append(inputs, memory.SaveInput{
+			Project: proj, Scope: "project", Type: "learning",
+			Title: title, Body: item, TopicKey: learningTopic(title, item),
+			KeepExisting: true, DeferEmbed: true, SkipNearDuplicate: true,
+		})
+	}
+	embedCtx, cancel := context.WithTimeout(ctx, captureEmbedTimeout)
+	defer cancel()
+	gateErr := svc.EmbedInputs(embedCtx, inputs)
 	nSaved := 0
 	for _, item := range items {
 		title := captureTitle(item)
@@ -159,10 +185,23 @@ func (a *app) capture(ctx context.Context, svc *memory.Service, args []string) i
 			lines = append(lines, line{text: fmt.Sprintf("skipped (%s): %s\n", why, title)})
 			continue
 		}
-		r, err := svc.Save(ctx, memory.SaveInput{
-			Project: proj, Scope: "project", Type: "learning",
-			Title: title, Body: item, TopicKey: learningTopic(title, item), KeepExisting: true, DeferEmbed: true,
-		})
+		in := inputs[0]
+		inputs = inputs[1:]
+		r, err := svc.Save(ctx, in)
+		if err == nil && r.Action == memory.ActionNearDuplicate {
+			// The log row is the only copy of a skipped item, so when it
+			// cannot be written the item is saved instead.
+			logErr := svc.LogEvent(ctx, memory.Event{Tool: memory.EventCapture, Project: proj, Query: item,
+				IDs: []int64{r.ID}, Score: &r.Hint.Score})
+			if logErr == nil {
+				skipped[skipNear]++
+				lines = append(lines, line{text: fmt.Sprintf("skipped (near-duplicate of #%d): %s\n", r.ID, title)})
+				continue
+			}
+			fmt.Fprintln(a.err, "memorycard: usage log:", logErr)
+			in.SkipNearDuplicate = false
+			r, err = svc.Save(ctx, in)
+		}
 		if err != nil {
 			flush()
 			return a.fail(err)
@@ -176,20 +215,24 @@ func (a *app) capture(ctx context.Context, svc *memory.Service, args []string) i
 			skipped[skipDuplicate]++
 		}
 	}
-	embedErr := svc.FinishDeferred(ctx, results)
+	// Embeds whatever EmbedInputs did not, under the same deadline.
+	embedErr := svc.FinishDeferred(embedCtx, results)
 	flush()
+	if gateErr != nil {
+		fmt.Fprintf(a.out, "warning: near-duplicate check skipped: %v\n", gateErr)
+	}
 	if embedErr != nil {
 		fmt.Fprintf(a.out, "warning: embedding pending: %v\n", embedErr)
 	}
 	fmt.Fprintf(a.out, "captured: %d saved, %d skipped%s\n", nSaved,
-		skipped[skipShort]+skipped[skipProbe]+skipped[skipDuplicate], skipDetail(skipped))
+		len(items)-nSaved, skipDetail(skipped))
 	return 0
 }
 
 // skipDetail lists the skip reasons with their counts, in a fixed order.
 func skipDetail(skipped map[string]int) string {
 	var parts []string
-	for _, why := range []string{skipShort, skipProbe, skipDuplicate} {
+	for _, why := range []string{skipShort, skipProbe, skipDuplicate, skipNear} {
 		if n := skipped[why]; n > 0 {
 			parts = append(parts, fmt.Sprintf("%d %s", n, why))
 		}

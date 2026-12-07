@@ -24,7 +24,9 @@ import (
 	"github.com/labdrian-ai/memorycard/internal/store"
 )
 
-const usage = `usage: memorycard <command> [flags]
+var usage = fmt.Sprintf(usageText, memory.NearDuplicateCosine)
+
+const usageText = `usage: memorycard <command> [flags]
 
 commands:
   mcp                      serve the MCP tools over stdio
@@ -59,6 +61,19 @@ commands:
                            key in the order given, --json prints {"source",
                            "ids": [{key, memory_id}]} with memory_id null for
                            an unknown key; read-only
+  usage  [--project P] [--since YYYY-MM-DD] [--until YYYY-MM-DD] [--limit N]
+                           summarise the log of searches, contexts and gets:
+                           events per tool, times each memory was returned or
+                           opened, and the active learnings no search returned in
+                           the period; --project "" covers every project, each
+                           list shows N lines (default 20, 0 for all); read-only
+  duplicates [--project P] [--min C] [--limit N]
+                           group the near-duplicate learnings of a project: each
+                           repeat has a cosine of C or more (default %g) to the
+                           older learning its group starts with; --project ""
+                           covers every project, N groups are shown (default 20,
+                           0 for all); read-only, needs the embedder's model,
+                           never calls it
   context [--project P] [--query Q | <query>]
                            print the project digest: pinned, up to 3 stale
                            decisions, then recent memories, one line per
@@ -68,7 +83,10 @@ commands:
                            "## Key Learnings" block as a memory (type learning,
                            topic learning/<hash>);
                            items under 60 characters or with a probe marker are
-                           skipped; no block or no items saves nothing;
+                           skipped; with the embedder on, so is an item an
+                           active memory of the project already says (cosine
+                           0.89 or above and no new number), which is logged;
+                           no block or no items saves nothing;
                            --transcript FILE files them under the repository
                            the subagent's transcript names most
   session ingest --from claude-postcompact
@@ -131,7 +149,7 @@ func Run(args []string, in io.Reader, out, errOut io.Writer, getenv func(string)
 		return 0
 	case "session":
 		return a.session(rest)
-	case "mcp", "save", "search", "get", "list", "resolve", "context", "stats", "embed", "import", "capture":
+	case "mcp", "save", "search", "get", "list", "resolve", "context", "usage", "duplicates", "stats", "embed", "import", "capture":
 	default:
 		fmt.Fprintf(errOut, "unknown command %q\n%s", cmd, usage)
 		return 2
@@ -162,6 +180,10 @@ func Run(args []string, in io.Reader, out, errOut io.Writer, getenv func(string)
 		return a.resolve(ctx, svc, rest)
 	case "context":
 		return a.context(ctx, svc, rest)
+	case "usage":
+		return a.usageReport(ctx, svc, rest)
+	case "duplicates":
+		return a.duplicates(ctx, svc, rest)
 	case "stats":
 		return a.stats(ctx, svc, emb)
 	case "import":
@@ -275,8 +297,17 @@ func (a *app) search(ctx context.Context, svc *memory.Service, args []string) in
 	if err != nil {
 		return a.fail(err)
 	}
+	a.record(ctx, svc, memory.Event{Tool: memory.EventSearch, Project: in.Project, Query: in.Query, IDs: r.IDs()})
 	fmt.Fprint(a.out, render.Search(r))
 	return 0
+}
+
+// record writes an event to the usage log. A failed write is reported on
+// stderr and never fails the command.
+func (a *app) record(ctx context.Context, svc *memory.Service, e memory.Event) {
+	if err := svc.LogEvent(ctx, e); err != nil {
+		fmt.Fprintln(a.err, "memorycard: usage log:", err)
+	}
 }
 
 // repeatedFlag collects every value of a repeatable flag (--topic-prefix,
@@ -386,6 +417,7 @@ func (a *app) get(ctx context.Context, svc *memory.Service, args []string) int {
 	if err != nil {
 		return a.fail(err)
 	}
+	a.record(ctx, svc, memory.Event{Tool: memory.EventGet, Project: m.Project, IDs: []int64{m.ID}})
 	fmt.Fprint(a.out, render.Memory(m, history, "--history"))
 	return 0
 }
@@ -400,11 +432,63 @@ func (a *app) context(ctx context.Context, svc *memory.Service, args []string) i
 	if *query == "" {
 		*query = strings.Join(fs.Args(), " ")
 	}
-	text, err := mcpserver.DigestText(ctx, svc, *proj, *query)
+	d, err := mcpserver.DigestText(ctx, svc, *proj, *query)
 	if err != nil {
 		return a.fail(err)
 	}
-	fmt.Fprint(a.out, text)
+	a.record(ctx, svc, d.Event(*proj, *query))
+	fmt.Fprint(a.out, d.Text)
+	return 0
+}
+
+func (a *app) usageReport(ctx context.Context, svc *memory.Service, args []string) int {
+	const usage = "usage: memorycard usage [--project P] [--since YYYY-MM-DD] [--until YYYY-MM-DD] [--limit N]"
+	fs := a.flags("usage")
+	in := memory.UsageInput{Project: a.project()}
+	fs.StringVar(&in.Project, "project", in.Project, "project")
+	fs.StringVar(&in.Since, "since", "", "first UTC day, YYYY-MM-DD")
+	fs.StringVar(&in.Until, "until", "", "last UTC day, YYYY-MM-DD")
+	limit := fs.Int("limit", 20, "lines per list, 0 for all")
+	if fs.Parse(args) != nil {
+		return 2
+	}
+	if fs.NArg() > 0 || *limit < 0 {
+		fmt.Fprintln(a.err, usage)
+		return 2
+	}
+	r, err := svc.Usage(ctx, in)
+	var de *memory.DateError
+	if errors.As(err, &de) {
+		fmt.Fprintf(a.err, "invalid --%s date %q (want YYYY-MM-DD)\n", de.Field, de.Value)
+		return 2
+	}
+	if err != nil {
+		return a.fail(err)
+	}
+	fmt.Fprint(a.out, render.Usage(in.Project, r, *limit))
+	return 0
+}
+
+func (a *app) duplicates(ctx context.Context, svc *memory.Service, args []string) int {
+	const usage = "usage: memorycard duplicates [--project P] [--min C] [--limit N]"
+	fs := a.flags("duplicates")
+	in := memory.DuplicatesInput{Project: a.project()}
+	fs.StringVar(&in.Project, "project", in.Project, "project")
+	fs.Float64Var(&in.Min, "min", memory.NearDuplicateCosine, "cosine from which a learning repeats an older one")
+	limit := fs.Int("limit", 20, "groups shown, 0 for all")
+	if fs.Parse(args) != nil {
+		return 2
+	}
+	// Written to reject NaN too.
+	if fs.NArg() > 0 || *limit < 0 || !(in.Min > 0 && in.Min <= 1) {
+		fmt.Fprintln(a.err, usage)
+		return 2
+	}
+	r, err := svc.Duplicates(ctx, in)
+	if err != nil {
+		return a.fail(err)
+	}
+	fmt.Fprint(a.out, render.Duplicates(in.Project, in.Min, r, *limit))
 	return 0
 }
 

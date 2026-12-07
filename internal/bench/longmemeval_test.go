@@ -10,6 +10,7 @@ import (
 	"testing"
 
 	"github.com/labdrian-ai/memorycard/internal/embed"
+	"github.com/labdrian-ai/memorycard/internal/store"
 )
 
 // keywordEmbedder puts text on one axis per keyword, so rankings are predictable.
@@ -140,6 +141,27 @@ func TestLexicalRunWithoutEmbedder(t *testing.T) {
 	}
 	if r.Mode != "lexical" || r.Ranks[0] < 1 {
 		t.Fatalf("lexical run: %+v, want the answer found in lexical mode", r)
+	}
+}
+
+// A benchmark run must not fill the usage log of its throwaway database.
+func TestRunQuestionWritesNoUsageEvent(t *testing.T) {
+	qs, err := Load(fixture(t))
+	if err != nil {
+		t.Fatal(err)
+	}
+	dir := t.TempDir()
+	if _, err := RunQuestion(context.Background(), qs[0], Setup{Granularity: Round}, dir); err != nil {
+		t.Fatal(err)
+	}
+	db, err := store.Open(filepath.Join(dir, "memory.db"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer db.Close()
+	var n int
+	if err := db.SQL().QueryRow(`select count(*) from events`).Scan(&n); err != nil || n != 0 {
+		t.Errorf("benchmark run wrote %d events (%v), want none", n, err)
 	}
 }
 
