@@ -14,6 +14,7 @@ memorycard is a local-first persistent memory for coding agents: one Go binary a
 
 - Deliver v0.4.0: branch `feat/claude-code-plugin` and annotated tag `v0.4.0` (on `64f2f11`) exist only locally. The GitHub account `andresfrei` has no write access to `labdrian-ai/memorycard`, which another person administers, and `gh` is not installed. Next: the owner gets Write access or makes a fork, then push the branch and tag and open the pull request to `main`.
 - v0.5: work mcp-spec-2026-07-28 closed on 2026-12-07 on branch `feat/mcp-spec-2026-07-28`, cut from `feat/claude-code-plugin`; push and pull request are the owner's, after v0.4.0 reaches `main`. The owner opens the go-sdk issue for the missing-`_meta` fault (mcp-spec-2026-07-28-8).
+- Owner, in interactive menus: hide the 13 claude.ai-synced skills from this project in `/skills`, state `user-invocable-only` (audit-2026-12-04-8); turn on automatic update for the `playbook` marketplace in `/plugin`, Marketplaces tab (audit-2026-12-04-7). The audit of 2026-12-07 found both still pending.
 
 Last audit: 2026-12-07, after work mcp-spec-2026-07-28. Contradictions: 0 found, 0 resolved.
 
