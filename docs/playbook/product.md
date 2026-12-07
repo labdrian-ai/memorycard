@@ -10,7 +10,7 @@ Developers who use coding agents: Claude Code, Codex, OpenCode, Pi, and any othe
 
 ## Claude Code plugin
 
-Claude Code installs memorycard as a plugin from this repository, which is its own marketplace (claude-code-plugin-4). The plugin has no tie to playbook, and playbook stays tool-agnostic (claude-code-plugin-1). It brings the MCP server, a session summary on each compaction, background embedding at session start, and the project digest at session start (claude-code-plugin-2). It also asks each subagent to end with a `## Key Learnings` list, and saves those items as memories (claude-code-plugin-3). Each hook does nothing when the binary is missing (claude-code-plugin-2). The plugin ships no binary, and other agents keep their manual setup (claude-code-plugin-5). Whether the plugin supports Windows is Open.
+Claude Code installs memorycard as a plugin from this repository, which is its own marketplace (claude-code-plugin-4). The plugin has no tie to playbook, and playbook stays tool-agnostic (claude-code-plugin-1). It brings the MCP server, a session summary on each compaction, background embedding at session start, and the project digest at session start (claude-code-plugin-2). It also asks each subagent to end with a `## Key Learnings` list, and saves those items as memories (claude-code-plugin-3). Each hook does nothing when the binary is missing (claude-code-plugin-2). The plugin ships no binary, and other agents keep their manual setup (claude-code-plugin-5). The plugin is optional: automatic capture is Claude Code only for now, and nothing may restrict memorycard's use from other harnesses, which keep the MCP tools and the CLI (claude-code-plugin-9). Whether the plugin supports Windows is Open.
 
 ## Rules
 
