@@ -5,7 +5,7 @@ Owner: Adrian Labrador (labdrian-ai).
 
 ## Open work
 
-[measure-and-clean](works/measure-and-clean/spec.md), the first axis of the audit ([audit-2026-12-06-1](works/audit-2026-12-06/decisions.md)): a log of what search returns and what the agent opens, and a gate in `capture` against near-duplicate learnings. Accepted 2026-12-07; its four units are done on branch `feat/measure-and-clean`. Next: close the work, which includes its "Done when" check still not run: `mc-accept` on the gold sets, on a store copy, with the same metrics as the base build.
+None. [measure-and-clean](works/measure-and-clean/spec.md) closed on 2026-12-07 on branch `feat/measure-and-clean`; its pull request is the owner's decision.
 
 ## Pages
 

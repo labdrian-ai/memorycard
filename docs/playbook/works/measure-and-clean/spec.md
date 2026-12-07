@@ -1,6 +1,6 @@
 # measure-and-clean
 
-Status: Accepted on 2026-12-07 ([measure-and-clean-6](decisions.md)); all four units done on 2026-12-07, the work not closed. Branch: `feat/measure-and-clean`. Delivery: one branch and one pull request per work ([audit-2026-12-06-4](../audit-2026-12-06/decisions.md)).
+Status: Accepted on 2026-12-07 ([measure-and-clean-6](decisions.md)); all four units done and the work closed on 2026-12-07. Branch: `feat/measure-and-clean`. Delivery: one branch and one pull request per work ([audit-2026-12-06-4](../audit-2026-12-06/decisions.md)).
 
 ## What and why
 
