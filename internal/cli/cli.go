@@ -83,7 +83,10 @@ commands:
                            "## Key Learnings" block as a memory (type learning,
                            topic learning/<hash>);
                            items under 60 characters or with a probe marker are
-                           skipped; no block or no items saves nothing;
+                           skipped; with the embedder on, so is an item an
+                           active memory of the project already says (cosine
+                           0.89 or above and no new number), which is logged;
+                           no block or no items saves nothing;
                            --transcript FILE files them under the repository
                            the subagent's transcript names most
   session ingest --from claude-postcompact

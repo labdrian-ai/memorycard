@@ -40,6 +40,9 @@ const (
 	ActionUpdated   = "updated"
 	ActionUnchanged = "unchanged"
 	ActionDuplicate = "duplicate"
+	// ActionNearDuplicate is a save skipped by SkipNearDuplicate: the result's
+	// ID and Hint name the memory that already says it.
+	ActionNearDuplicate = "near-duplicate"
 )
 
 var (
@@ -86,6 +89,16 @@ type SaveInput struct {
 	// memory there, edited since or not, keeps its text. capture sets it, so
 	// capturing a learning again never overwrites an edit made to it.
 	KeepExisting bool
+
+	// SkipNearDuplicate makes a save that would create a memory a no-op
+	// (ActionNearDuplicate) when an active memory of the project already says
+	// it (see repeated). It needs the vectors of EmbedInputs; without them it
+	// has no effect. capture sets it.
+	SkipNearDuplicate bool
+
+	// vecs is set by EmbedInputs: chunk 0, then the others. A pointer keeps
+	// SaveInput comparable.
+	vecs *[][]float32
 }
 
 // SaveResult reports what Save did.
@@ -147,6 +160,10 @@ func (s *Service) Save(ctx context.Context, in SaveInput) (SaveResult, error) {
 	for i, p := range pieces {
 		var restored bool
 		if ids[i], actions[i], restored, err = s.write(ctx, tx, p, contentHash(p.Title, p.Body), stamp); err != nil {
+			var near *nearDuplicate
+			if errors.As(err, &near) {
+				return SaveResult{ID: near.match.ID, Action: ActionNearDuplicate, Hint: &near.match}, nil
+			}
 			return SaveResult{}, err
 		}
 		// A later part archived when the document shrank is restored silently:
@@ -192,6 +209,12 @@ func (s *Service) Save(ctx context.Context, in SaveInput) (SaveResult, error) {
 		res.Parts = ids
 	}
 	if in.DeferEmbed {
+		// Stored now, so the next save of a batch compares against this one.
+		if in.vecs != nil && res.Action == ActionCreated {
+			if err := s.putVectors(ctx, res.ID, in.Title, in.Body, (*in.vecs)[0], (*in.vecs)[1:]); err != nil {
+				res.Warnings = append(res.Warnings, fmt.Sprintf("embedding pending: %v", err))
+			}
+		}
 		return res, nil
 	}
 	for i, p := range pieces {
@@ -345,6 +368,16 @@ func (s *Service) write(ctx context.Context, tx *sql.Tx, in SaveInput, hash, sta
 			return 0, "", false, err
 		}
 		return same, ActionUpdated, true, nil
+	}
+
+	if in.SkipNearDuplicate && in.vecs != nil {
+		match, err := s.repeated(ctx, tx, in)
+		if err != nil {
+			return 0, "", false, err
+		}
+		if match != nil {
+			return 0, "", false, &nearDuplicate{*match}
+		}
 	}
 
 	var topic any

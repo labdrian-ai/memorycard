@@ -238,10 +238,21 @@ hints. Session summaries get no hints. The `possible duplicate of #N` line
 (cosine ≥ 0.97) stays as before.
 
 `capture` skips items shorter than 60 characters and items with a probe marker
-(a word ending in "probe" followed by digits, such as `codexprobe1730`). The
+(a word ending in "probe" followed by digits, such as `codexprobe1730`). With
+an embedder it also skips an item that an active memory of the project, of any
+type, already says: a cosine of 0.89 or above, and every number of the item
+also in that memory, so that "the limit is 64 KB" is not taken for a repeat of
+"the limit is 16 KB". A correction whose numbers that memory already holds is
+skipped too: one that changes none, swaps two, or uses a number found there for
+something else. The
+line names the memory (`skipped (near-duplicate of #N): <title>`) and the item's
+text is kept in the usage log (tool `capture`), its only copy; if the log
+cannot be written the item is saved instead. The
 title is the item's first sentence, cut at 100 characters on a word boundary.
-All saved items, every chunk included, are embedded together, in requests of
-at most 16 texts; if one fails they stay pending for `memorycard embed`. Each item then gets the same hints a
+The items, every chunk included, are embedded together before they are saved,
+in requests of at most 16 texts, waiting at most 10 seconds; if that fails,
+none is skipped as a near-duplicate, and what cannot be embedded stays pending
+for `memorycard embed`. Each item then gets the same hints a
 single save gives, compared only with memories saved before it. A last line
 reports the counts: `captured: 3 saved, 2 skipped (1 too short, 1 duplicate)`.
 

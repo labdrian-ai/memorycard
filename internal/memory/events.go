@@ -15,16 +15,20 @@ const (
 	EventSearch  = "search"
 	EventContext = "context"
 	EventGet     = "get"
+	EventCapture = "capture" // a learning capture skipped as a near-duplicate
 )
 
 // Event is one row of the usage log: what an entry point showed an agent
-// (EventSearch, EventContext) or what it opened (EventGet).
+// (EventSearch, EventContext), what it opened (EventGet), or what capture
+// did not save (EventCapture).
 type Event struct {
 	Tool    string
-	Project string // the project searched, "" for every project; the memory's own for EventGet
-	Query   string // the text asked, as given; empty for get and for a context without a query
+	Project string // the project searched, "" for every project; the memory's own for EventGet; where capture filed for EventCapture
+	// Query is the text asked, as given; empty for get and for a context
+	// without a query. For EventCapture it is the learning skipped.
+	Query string
 	// IDs are the memories returned, in the order shown, or the one memory
-	// opened. For EventContext they are the digest lines, then the hits for
+	// opened, or the memory a skipped learning repeats. For EventContext they are the digest lines, then the hits for
 	// Query in rank order.
 	IDs []int64
 	// Digest is how many of the first IDs are digest lines rather than hits

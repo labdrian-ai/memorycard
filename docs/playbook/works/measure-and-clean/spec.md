@@ -1,6 +1,6 @@
 # measure-and-clean
 
-Status: Accepted on 2026-12-07 ([measure-and-clean-6](decisions.md)); U1, U2 and U3 done on 2026-12-07, next unit U4. Branch: `feat/measure-and-clean`. Delivery: one branch and one pull request per work ([audit-2026-12-06-4](../audit-2026-12-06/decisions.md)).
+Status: Accepted on 2026-12-07 ([measure-and-clean-6](decisions.md)); all four units done on 2026-12-07, the work not closed. Branch: `feat/measure-and-clean`. Delivery: one branch and one pull request per work ([audit-2026-12-06-4](../audit-2026-12-06/decisions.md)).
 
 ## What and why
 
@@ -19,6 +19,7 @@ Why: today nothing says whether a memory is ever found. On a `.backup` copy of t
 - Low value is measured, not guessed by text rules. ([measure-and-clean-4](decisions.md))
 - The work includes a read-only list of the near-duplicates already stored. ([measure-and-clean-5](decisions.md))
 - The threshold of the gate is a cosine of 0.89. ([measure-and-clean-7](decisions.md))
+- A learning with a number the similar memory lacks is saved: it may be a correction. ([measure-and-clean-8](decisions.md))
 
 ## Proposed
 
@@ -52,7 +53,7 @@ Each fits one short session. U3 and U4 depend on U1; U4 uses the threshold U3 me
 | U1 | Schema v5 with the events table; the entry points write an event for `search`, `context` and `get`. | A migration test from v4 keeps every row. A test per tool: one event with project, query, returned ids with rank (or the opened id). A failing log write does not fail the call. `mc-bench` and `mc-accept` write no event. |
 | U2 | `usage`, read-only: events per tool, returned against opened per memory, and the learnings never returned in a period. | Tests on a fixture store. The verb writes no row and does not touch `use_count`. |
 | U3 | `duplicates`, read-only: groups of active learnings at or above a similarity; and the threshold the gate will use, chosen from the pairs of a store copy. | Tests on a fixture. The threshold is recorded as a decision with the numbers measured: pairs per band, and a sample of each band read by the owner. |
-| U4 | The gate in `capture`: skip a near-duplicate and print `skipped (near-duplicate of #N): <title>`; count it in the closing line; log the skip. | Tests: a near-duplicate is skipped and names its id; a distinct learning is saved; with no embedder the result equals today's. The existing `capture` tests pass unchanged. |
+| U4 | The gate in `capture`: skip a near-duplicate and print `skipped (near-duplicate of #N): <title>`; count it in the closing line; log the skip. | Tests: a near-duplicate is skipped and names its id; a distinct learning is saved; with no embedder the result equals today's. The existing `capture` tests pass unchanged, except two fixtures ([measure-and-clean-9](decisions.md)). |
 
 ## Progress
 
@@ -87,7 +88,8 @@ Each fits one short session. U3 and U4 depend on U1; U4 uses the threshold U3 me
   | 0.85 to 0.87 | 47 | 27 | 72 | 8, three state different facts |
   | 0.83 to 0.85 | 63 | 32 | 104 | 8, two state different facts |
   | 0.80 to 0.83 | 151 | 55 | 159 | 8, several state different facts |
-
-## Open
-
-- **A correction near the learning it corrects.** The cosine does not tell "the limit is 16 KB" from "the limit is 64 KB", so the gate of U4 can skip a correction and keep the stale learning. None of the 32 pairs at 0.89 or above was a correction, as read by Claude; the skip is logged with the item's text. Raised by the review of U3 on 2026-12-07; to decide before U4 is built.
+- **U4: done, 2026-12-07.** `go vet ./...`, `go test ./...` and `CGO_ENABLED=0 go build ./cmd/memorycard` pass. With the real embedder on a `.backup` copy, a rewording of a stored learning was skipped at 0.986 and logged, and the same text with a new number was saved. The reviewer found two ways to lose a learning (an embedder slower than the hook's 20 s, and a failed log write) and a difference when the embedder fails; the three were fixed. Proposed choices the owner may change (not Decided):
+  - `capture` waits at most 10 s for the embedder, then saves without the gate. Measured here with the model loaded: 0.5 s for 3 texts, 2 s for 16.
+  - A near-duplicate whose log row cannot be written is saved.
+  - Numbers are compared as a set over title and body. So a correction is still skipped when the older memory holds all its numbers: it changes none, swaps two, or uses a number found there for something else (the 5 of `v5`).
+  - The comparison is of the first 1500 characters of each text; the numbers are looked for in the whole memory.
