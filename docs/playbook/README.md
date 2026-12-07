@@ -5,7 +5,12 @@ Owner: Adrian Labrador (labdrian-ai).
 
 ## Open work
 
-None. [measure-and-clean](works/measure-and-clean/spec.md) closed on 2026-12-07 on branch `feat/measure-and-clean`; its pull request is the owner's decision.
+No work open. [measure-and-clean](works/measure-and-clean/spec.md) closed on 2026-12-07, merged in pull request #31 and tagged `v0.4.0`; that build was installed on the owner's machine the same day, so the usage log starts then.
+
+Next, in order:
+
+1. After one or two weeks of log (a proposed period, not decided), read `memorycard usage` and `memorycard duplicates`; archiving is the owner's call.
+2. Then define the next axis of the improvement, the playbook work as an episode or the episode per session ([audit-2026-12-06-1](works/audit-2026-12-06/decisions.md)).
 
 ## Pages
 

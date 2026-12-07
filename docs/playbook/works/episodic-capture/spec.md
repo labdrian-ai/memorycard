@@ -1,5 +1,7 @@
 # Episodic capture: search by date and a session ingest command
 
+Learned: 2026-12-07
+
 Objective: make session summaries findable by date and add a store-side command that turns a Claude PostCompact hook event into one session memory, without LLM tokens. Branch `feat/episodic-capture`. Delivery: `single-pr` (owner pushes and merges on request). Test runner: `go test ./...`; strict TDD (RED observed before each GREEN). Research behind it: memorycard #4201, #4202, #4214 (workflow wf_6cc9c55d-147).
 
 ## Specs

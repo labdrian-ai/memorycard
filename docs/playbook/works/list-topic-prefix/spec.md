@@ -1,4 +1,6 @@
 # memorycard list — read-only listing by topic prefix
+
+Learned: 2026-12-07
 Objective: a read-only `memorycard list --topic-prefix` verb so labdrian's procedural-candidate scan reads memorycard through its public CLI instead of its private SQLite schema.
 Branch: feat/list-topic-prefix (from main 89178c7) | Delivery: one PR, owner's standing merge ok | Test runner: `go test ./...`
 

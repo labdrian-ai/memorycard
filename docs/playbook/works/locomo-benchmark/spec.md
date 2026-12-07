@@ -1,5 +1,7 @@
 # LoCoMo benchmark
 
+Learned: 2026-12-07
+
 Objective: an independent held-out end-to-end QA benchmark (LoCoMo, `locomo10.json`) through the same pipeline as LongMemEval, so reader changes are not judged only on the questions they were tuned on.
 Branch: `feat/locomo-bench` (stacked on `feat/longmemeval-split`). Delivery: ask-on-risk. Test runner: `go test ./...`.
 

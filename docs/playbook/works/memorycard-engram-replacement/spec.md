@@ -1,5 +1,7 @@
 # memorycard replaces Engram
 
+Learned: 2026-12-07
+
 Objective: move every agent from Engram to memorycard in stages: dual write, validation, migration of the integrations, then Engram read-only.
 Branch: `main` for docs and agent-instruction changes; a feature branch for any code change. Delivery: ask-on-risk. Test runner: `go test ./...`.
 
