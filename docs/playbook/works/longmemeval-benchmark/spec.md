@@ -1,5 +1,7 @@
 # LongMemEval benchmark
 
+Learned: 2026-12-07
+
 Objective: a public, reproducible benchmark of memorycard on LongMemEval_S, starting with retrieval (recall@k) and later end-to-end QA.
 Branch: `feat/longmemeval-bench`. Delivery: ask-on-risk. Test runner: `go test ./...`.
 

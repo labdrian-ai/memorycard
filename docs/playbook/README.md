@@ -9,9 +9,8 @@ No work open. [measure-and-clean](works/measure-and-clean/spec.md) closed on 202
 
 Next, in order:
 
-1. Run `/playbook:audit-learning`: no work under [works](works/) has a `Learned:` line yet.
-2. After one or two weeks of log (a proposed period, not decided), read `memorycard usage` and `memorycard duplicates`; archiving is the owner's call.
-3. Then define the next axis of the improvement, the playbook work as an episode or the episode per session ([audit-2026-12-06-1](works/audit-2026-12-06/decisions.md)).
+1. After one or two weeks of log (a proposed period, not decided), read `memorycard usage` and `memorycard duplicates`; archiving is the owner's call.
+2. Then define the next axis of the improvement, the playbook work as an episode or the episode per session ([audit-2026-12-06-1](works/audit-2026-12-06/decisions.md)).
 
 ## Pages
 

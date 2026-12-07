@@ -1,4 +1,6 @@
 # memorycard v0 — episodic core (Go)
+
+Learned: 2026-12-07
 Objective: a local-first episodic memory engine for coding agents that retrieves better and costs fewer tokens than Engram. Clean-room: no Engram code copied.
 Branch: feat/v0-episodic | Delivery: ask-on-risk, local commits only (no remote yet) | Test runner: `go test ./...` | Forecast: ~2500 authored lines
 

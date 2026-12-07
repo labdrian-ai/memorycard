@@ -1,4 +1,6 @@
 # memorycard resolve — read-only lookup of import keys
+
+Learned: 2026-12-07
 Objective: a read-only `memorycard resolve --source S --key K` verb so labdrian counts one observation once when it is listed as `engram:<n>` and as `memorycard:<m>`, reading memorycard's `import_map` through its public CLI instead of its private SQLite schema.
 Branch: feat/resolve-import-key (from main 0f273c8, which holds the `list` verb) | Delivery: one PR under the owner's standing merge ok (2026-11-13, "ya te dije que el.ok es general"); the overlay's coordinating agent merges it once CI is green and `labdrian review check` is clear | Test runner: `go test ./...`
 

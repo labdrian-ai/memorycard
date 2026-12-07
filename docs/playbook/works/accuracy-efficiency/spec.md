@@ -1,5 +1,7 @@
 # Feature: memory accuracy and efficiency
 
+Learned: 2026-12-07
+
 Objective: apply every fix the 2026-11-04 audit found, in parallel. Branch `feat/accuracy-efficiency` from `main` d8692a3. Delivery: ask-on-risk. Runner: `go test ./... -count=1`; benchmark `cmd/mc-accept` on a copy of the live store, never the live store.
 
 ## Specs

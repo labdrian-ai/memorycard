@@ -1,5 +1,7 @@
 # Archive restore and mirrored deletes
 
+Learned: 2026-12-07
+
 Objective: close the gaps the owner found comparing Engram 3.6.1 with memorycard v0.2.0: saves that silently land on archived memories, Engram deletions that never reach memorycard, a dual-write check blind to both, and a project resolved only once per MCP server.
 Branch: `feat/archive-restore-and-deletes` (one branch, as the owner asked). Delivery: single-pr. Test runner: `go test ./...`.
 

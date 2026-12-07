@@ -11,9 +11,11 @@ Versions are those of `go.mod` on 2026-12-06.
 
 ## How a change is checked
 
-Checks: `go vet ./...`, `go test ./...` and `CGO_ENABLED=0 go build ./cmd/memorycard`, the three steps of `.github/workflows/ci.yml`. A change to retrieval is also measured with `cmd/mc-accept` against the gold sets, on a copy of the store. No test or measurement touches the real store `~/.memorycard/memory.db`; they work on a copy made with `.backup`. ([audit-2026-12-06-5](works/audit-2026-12-06/decisions.md))
+Checks: `go vet ./...`, `go test ./...` and `CGO_ENABLED=0 go build ./cmd/memorycard`, the three steps of `.github/workflows/ci.yml`. A change to retrieval is also measured with `cmd/mc-accept` on the gold sets `gold`, `gold2`, `gold3` and `gold5` in `~/memorycard-lab/`, with `-include-old=false -project @target -hybrid`: run the base build and the branch, each on its own copy of the store, and compare. ([audit-2026-12-07-1](works/audit-2026-12-07/decisions.md)) A change that must leave an existing command as it was is also checked by running that command with the base build and with the new one, each on a scratch store: stdout, stderr and exit code are identical. ([audit-2026-12-07-2](works/audit-2026-12-07/decisions.md)) No test or measurement touches the real store `~/.memorycard/memory.db`; they work on a copy made with `.backup`. ([audit-2026-12-06-5](works/audit-2026-12-06/decisions.md))
 
 ## Delivery and versions
+
+Tagging does not install. Installing a release on the owner's machine means: back up the store with `.backup` and the old binary under `~/.memorycard/`, build from the tagged checkout and replace `~/.local/bin/memorycard` with an atomic rename, then restart every agent, because a running MCP server keeps the old binary. If the Codex hooks changed, re-trust them. ([audit-2026-12-07-4](works/audit-2026-12-07/decisions.md))
 
 Delivery default: one branch and one pull request per work. ([audit-2026-12-06-4](works/audit-2026-12-06/decisions.md))
 
