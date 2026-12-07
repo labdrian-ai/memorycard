@@ -33,7 +33,11 @@ func New(svc *memory.Service, defaultProject string) *mcp.Server {
 
 func newServer(svc *memory.Service, defaultProject string, notice *updateNotice) *mcp.Server {
 	h := &handlers{svc: svc, project: defaultProject}
-	srv := mcp.NewServer(&mcp.Implementation{Name: "memorycard", Version: Version}, nil)
+	// Declare only tools. Logging is deprecated ("New implementations SHOULD
+	// NOT adopt it", server/utilities/logging) and the tool list never
+	// changes, so listChanged stays off.
+	opts := &mcp.ServerOptions{Capabilities: &mcp.ServerCapabilities{Tools: &mcp.ToolCapabilities{}}}
+	srv := mcp.NewServer(&mcp.Implementation{Name: "memorycard", Version: Version}, opts)
 	if notice != nil {
 		srv.AddReceivingMiddleware(notice.middleware)
 	}
