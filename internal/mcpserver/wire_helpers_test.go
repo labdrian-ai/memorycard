@@ -7,6 +7,7 @@ import (
 	"io"
 	"path/filepath"
 	"testing"
+	"time"
 
 	"github.com/modelcontextprotocol/go-sdk/mcp"
 
@@ -19,8 +20,33 @@ import (
 type wire struct {
 	t      *testing.T
 	in     io.Writer
-	out    *bufio.Reader
+	lines  chan string
 	nextID int
+}
+
+// readTimeout bounds every wait for a line, so a missing reply fails the test.
+const readTimeout = 5 * time.Second
+
+// quietWindow is how long assertSilent waits for a line that must not come.
+const quietWindow = 200 * time.Millisecond
+
+// pump reads r line by line into a channel and closes it at EOF or error.
+func pump(r io.Reader) chan string {
+	ch := make(chan string, 64)
+	go func() {
+		defer close(ch)
+		br := bufio.NewReader(r)
+		for {
+			l, err := br.ReadString('\n')
+			if l != "" {
+				ch <- l
+			}
+			if err != nil {
+				return
+			}
+		}
+	}()
+	return ch
 }
 
 // newWire starts a server on a temp store with the given update notice.
@@ -44,7 +70,7 @@ func newWire(t *testing.T, n *updateNotice) *wire {
 		cancel()
 		_ = ss.Close()
 	})
-	return &wire{t: t, in: cw, out: bufio.NewReader(cr)}
+	return &wire{t: t, in: cw, lines: pump(cr)}
 }
 
 // modernMeta is the _meta every 2026-07-28 request carries.
@@ -68,23 +94,65 @@ func (w *wire) do(method string, params map[string]any, meta map[string]any) map
 	if meta != nil {
 		p["_meta"] = meta
 	}
-	line, err := json.Marshal(map[string]any{"jsonrpc": "2.0", "id": w.nextID, "method": method, "params": p})
+	w.send(w.nextID, method, p)
+	return w.readResponse(method)
+}
+
+// readLine returns the next raw line from the server, failing the test if none
+// arrives within readTimeout or the stream ends.
+func (w *wire) readLine(what string) []byte {
+	w.t.Helper()
+	select {
+	case l, ok := <-w.lines:
+		if !ok {
+			w.t.Fatalf("stream ended while waiting for %s", what)
+		}
+		w.t.Logf("%s -> %s", what, l)
+		return []byte(l)
+	case <-time.After(readTimeout):
+		w.t.Fatalf("no line within %v while waiting for %s", readTimeout, what)
+	}
+	return nil
+}
+
+// readResponse reads one line and decodes it as a JSON object.
+func (w *wire) readResponse(what string) map[string]any {
+	w.t.Helper()
+	raw := w.readLine(what)
+	var resp map[string]any
+	if err := json.Unmarshal(raw, &resp); err != nil {
+		w.t.Fatalf("response to %s is not JSON: %v\n%s", what, err, raw)
+	}
+	return resp
+}
+
+// send writes a request line with the given id without reading a reply.
+func (w *wire) send(id any, method string, params map[string]any) {
+	w.t.Helper()
+	w.writeJSON(map[string]any{"jsonrpc": "2.0", "id": id, "method": method, "params": params})
+}
+
+func (w *wire) writeJSON(v map[string]any) {
+	w.t.Helper()
+	line, err := json.Marshal(v)
 	if err != nil {
 		w.t.Fatal(err)
 	}
 	if _, err := w.in.Write(append(line, '\n')); err != nil {
 		w.t.Fatal(err)
 	}
-	raw, err := w.out.ReadBytes('\n')
-	if err != nil {
-		w.t.Fatalf("read response to %s: %v", method, err)
+}
+
+// assertSilent fails if any line arrives within quietWindow.
+func (w *wire) assertSilent(what string) {
+	w.t.Helper()
+	select {
+	case l, ok := <-w.lines:
+		if ok {
+			w.t.Fatalf("unexpected line %s: %s", what, l)
+		}
+	case <-time.After(quietWindow):
 	}
-	var resp map[string]any
-	if err := json.Unmarshal(raw, &resp); err != nil {
-		w.t.Fatalf("response to %s is not JSON: %v\n%s", method, err, raw)
-	}
-	w.t.Logf("%s -> %s", method, raw)
-	return resp
 }
 
 // result returns the result object of a successful response.
