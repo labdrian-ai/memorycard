@@ -370,7 +370,7 @@ Default search ranks by meaning (dense cosine), multiplies each score by
 1500-character window of the body, then fuses the top 10 BM25 results at half
 weight, never moving the dense winner. Choices were made on a private set of
 190 mostly Spanish questions, where it lifts hit@1 on all three splits (see
-`odd/tasks/longmemeval-benchmark.md`). Per-question results:
+[the LongMemEval work](docs/playbook/works/longmemeval-benchmark/spec.md)). Per-question results:
 [`bench/results/longmemeval-s-hybrid-session.jsonl`](bench/results/longmemeval-s-hybrid-session.jsonl).
 CPU only, `bge-m3` through a local ollama, search p50 about 230 ms on a store
 of 3,600 memories, query embedding included.
@@ -484,7 +484,7 @@ go test ./...
 go run ./cmd/mc-accept -db memory.db -gold <dir> -k 5   # acceptance runner
 ```
 
-Design notes and the task log live in `odd/tasks/`.
+Design notes and the task log live in [`docs/playbook/works/`](docs/playbook/works/).
 
 ## Contributing
 
