@@ -194,6 +194,38 @@ func TestUsageSaysWhyANeverReturnedLearningMayStillMatter(t *testing.T) {
 	}
 }
 
+func TestUsageListsWhatCaptureSkippedNewestFirst(t *testing.T) {
+	s := newSvc(t)
+	low, high := 0.9, 0.99
+	at(s, time.November, 1)
+	logAll(t, s, Event{Tool: EventCapture, Project: "p", Query: "older", IDs: []int64{7}, Score: &low})
+	at(s, time.November, 2)
+	logAll(t, s,
+		Event{Tool: EventCapture, Project: "p", Query: "newer", IDs: []int64{8}, Score: &high},
+		Event{Tool: EventCapture, Project: "q", Query: "elsewhere", IDs: []int64{9}, Score: &high},
+		Event{Tool: EventSearch, Project: "p", Query: "a search"},
+	)
+	skips := func(in UsageInput) []Skip {
+		got := usageOf(t, s, in).Skipped
+		for i := range got {
+			got[i].At = got[i].At[:10]
+		}
+		return got
+	}
+
+	newer := Skip{At: "2026-11-02", Match: 8, Score: high, Text: "newer"}
+	older := Skip{At: "2026-11-01", Match: 7, Score: low, Text: "older"}
+	if got, want := skips(UsageInput{Project: "p"}), []Skip{newer, older}; !reflect.DeepEqual(got, want) {
+		t.Errorf("skipped = %+v, want %+v", got, want)
+	}
+	if got, want := skips(UsageInput{Project: "p", Until: "2026-11-01"}), []Skip{older}; !reflect.DeepEqual(got, want) {
+		t.Errorf("skipped until the 1st = %+v, want %+v", got, want)
+	}
+	if got := skips(UsageInput{}); len(got) != 3 {
+		t.Errorf("skipped in every project = %+v, want all 3", got)
+	}
+}
+
 // After a model change a search by meaning reads only the new model's vectors,
 // so a learning that holds an old one cannot be reached by it.
 func TestUsageCountsAVectorOfAnotherModelAsNotEmbedded(t *testing.T) {

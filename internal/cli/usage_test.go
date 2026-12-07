@@ -45,7 +45,8 @@ func TestUsageOfAnEmptyLog(t *testing.T) {
 	db := newDB(t)
 	code, out, errOut := run(t, db, "", "usage", "--project", "")
 	want := "every project\nlog: no events in the period\nevents: none\nqueries for the project or every project: 0\n\n" +
-		"memories returned or opened: 0\n\nlearnings never returned: 0 of 0 active\n"
+		"memories returned or opened: 0\n\nlearnings never returned: 0 of 0 active\n" +
+		"\nlearnings capture skipped: 0\n"
 	if code != 0 || out != want || errOut != "" {
 		t.Errorf("code=%d err=%q out=%q, want %q", code, errOut, out, want)
 	}

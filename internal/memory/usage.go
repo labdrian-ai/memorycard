@@ -37,6 +37,15 @@ type Unreturned struct {
 	NoVector  bool // no vector of the model, so a search by meaning cannot reach it
 }
 
+// Skip is a learning capture did not save as a near-duplicate. The log holds
+// the only copy of its Text.
+type Skip struct {
+	At    string
+	Match int64 // the memory it repeats
+	Score float64
+	Text  string
+}
+
 // UsageReport is the summary of the usage log.
 type UsageReport struct {
 	// First and Last are the times of the oldest and newest event in the
@@ -56,6 +65,9 @@ type UsageReport struct {
 	// active learnings considered: those created by the end of the period.
 	NeverReturned []Unreturned
 	Learnings     int
+	// Skipped are the learnings capture did not save for the project in the
+	// period, newest first.
+	Skipped []Skip
 }
 
 // eventRefs is one row per memory id named by an event of the period. hit is 1
@@ -171,5 +183,25 @@ func (s *Service) Usage(ctx context.Context, in UsageInput) (UsageReport, error)
 		m.Opened = opened[m.ID]
 		r.NeverReturned = append(r.NeverReturned, m)
 	}
-	return r, never.Err()
+	if err := never.Err(); err != nil {
+		return r, err
+	}
+
+	// By id, the order of writing: the stamps do not sort as text.
+	skipped, err := db.QueryContext(ctx,
+		`select at, coalesce(json_extract(ids, '$[0]'), 0), coalesce(score, 0), query from events
+		  where tool = ? and at >= ? and (? = '' or at < ?) and (? = '' or project = ?)
+		  order by id desc`, EventCapture, lo, hi, hi, in.Project, in.Project)
+	if err != nil {
+		return r, err
+	}
+	defer skipped.Close()
+	for skipped.Next() {
+		var k Skip
+		if err := skipped.Scan(&k.At, &k.Match, &k.Score, &k.Text); err != nil {
+			return r, err
+		}
+		r.Skipped = append(r.Skipped, k)
+	}
+	return r, skipped.Err()
 }

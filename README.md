@@ -170,8 +170,8 @@ kept in the same database: the time, the project, the query text (with
 never fails the call. `memorycard usage [--project P] [--since YYYY-MM-DD]
 [--until YYYY-MM-DD] [--limit N]` summarises it: the events per tool, the number
 of queries made for the project or for every project, how often each memory was
-returned and opened, and the active learnings that no search returned in the
-period.
+returned and opened, the active learnings that no search returned in the period,
+and the learnings `capture` skipped as near-duplicates.
 
 - Returned means a search result or a hit for a context query. A line of the
   context digest is not one: it is shown whatever the question was.
@@ -187,7 +187,10 @@ period.
   (opened without being returned), `pinned`, or `not embedded` (it has no vector
   of the configured model, so a search by meaning cannot reach it; check
   `MEMORYCARD_EMBED_MODEL`, then run `memorycard embed`).
-- Each of the two lists shows 20 lines; `--limit 0` shows them whole.
+- A skipped learning is listed newest first with its day, the memory it matched,
+  the cosine and its whole text, which is its only copy. Compare it with
+  `memorycard get <id>`; if it said something new, save it.
+- Each of the three lists shows 20 lines; `--limit 0` shows them whole.
 - Read-only: it adds no event and leaves `use_count` as it is.
 
 ### Duplicates (`memorycard duplicates`)
@@ -250,8 +253,9 @@ also in that memory, so that "the limit is 64 KB" is not taken for a repeat of
 skipped too: one that changes none, swaps two, or uses a number found there for
 something else. The
 line names the memory (`skipped (near-duplicate of #N): <title>`) and the item's
-text is kept in the usage log (tool `capture`), its only copy; if the log
-cannot be written the item is saved instead. The
+text is kept in the usage log (tool `capture`), its only copy, which
+`memorycard usage` lists; if the log cannot be written the item is saved
+instead. The
 title is the item's first sentence, cut at 100 characters on a word boundary.
 The items, every chunk included, are embedded together before they are saved,
 in requests of at most 16 texts, waiting at most 10 seconds; if that fails,

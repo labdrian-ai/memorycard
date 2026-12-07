@@ -74,9 +74,17 @@ func TestCaptureSkipsANearDuplicateNamesItAndLogsIt(t *testing.T) {
 	if err := s.SQL().QueryRow(`select score from events`).Scan(&score); err != nil || score < 0.999 {
 		t.Errorf("score = %v (err %v), want 1", score, err)
 	}
-	// A skip is neither a return nor an opening of the memory it names.
-	if _, usage, _ := runEnv(t, db, env, "", "usage"); !strings.Contains(usage, "memories returned or opened: 0\n") {
-		t.Errorf("usage = %q", usage)
+	// A skip is neither a return nor an opening of the memory it names, and
+	// usage lists it with its text, so the gate can be audited.
+	_, usage, _ := runEnv(t, db, env, "", "usage")
+	for _, want := range []string{
+		"memories returned or opened: 0\n",
+		"learnings capture skipped: 1\n",
+		" near-duplicate of #1 (1.00): " + limit16Again + "\n",
+	} {
+		if !strings.Contains(usage, want) {
+			t.Errorf("usage = %q, want it to hold %q", usage, want)
+		}
 	}
 }
 

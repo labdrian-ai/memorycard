@@ -7,8 +7,9 @@ import (
 	"github.com/labdrian-ai/memorycard/internal/memory"
 )
 
-// Usage formats a usage report. limit cuts each of the two memory lists to
-// that many lines; 0 prints them whole. The counts are of the whole lists.
+// Usage formats a usage report. limit cuts each of the three lists to that
+// many lines; 0 prints them whole. The counts are of the whole lists. A
+// skipped learning is printed whole: this is the only place to read it.
 func Usage(project string, r memory.UsageReport, limit int) string {
 	var b strings.Builder
 	if project == "" {
@@ -42,6 +43,13 @@ func Usage(project string, r memory.UsageReport, limit int) string {
 		len(r.NeverReturned), r.Learnings, cut("oldest", n, len(r.NeverReturned)))
 	for _, m := range r.NeverReturned[:n] {
 		fmt.Fprintf(&b, "#%d %s: %s%s\n", m.ID, day(m.CreatedAt), m.Title, marks(m))
+	}
+
+	n = shown(len(r.Skipped), limit)
+	fmt.Fprintf(&b, "\nlearnings capture skipped: %d%s\n", len(r.Skipped), cut("newest", n, len(r.Skipped)))
+	for _, k := range r.Skipped[:n] {
+		fmt.Fprintf(&b, "%s near-duplicate of #%d (%.2f): %s\n",
+			day(k.At), k.Match, k.Score, strings.Join(strings.Fields(k.Text), " "))
 	}
 	return b.String()
 }

@@ -20,6 +20,7 @@ Why: today nothing says whether a memory is ever found. On a `.backup` copy of t
 - The work includes a read-only list of the near-duplicates already stored. ([measure-and-clean-5](decisions.md))
 - The threshold of the gate is a cosine of 0.89. ([measure-and-clean-7](decisions.md))
 - A learning with a number the similar memory lacks is saved: it may be a correction. ([measure-and-clean-8](decisions.md))
+- `usage` lists the learnings the gate skipped. ([measure-and-clean-10](decisions.md))
 
 ## Proposed
 
@@ -93,3 +94,4 @@ Each fits one short session. U3 and U4 depend on U1; U4 uses the threshold U3 me
   - A near-duplicate whose log row cannot be written is saved.
   - Numbers are compared as a set over title and body. So a correction is still skipped when the older memory holds all its numbers: it changes none, swaps two, or uses a number found there for something else (the 5 of `v5`).
   - The comparison is of the first 1500 characters of each text; the numbers are looked for in the whole memory.
+- **Close, 2026-12-07.** `go vet ./...`, `go test ./...` and `CGO_ENABLED=0 go build ./cmd/memorycard` pass. `mc-accept` on `gold`, `gold2`, `gold3` and `gold5` (`-include-old=false -project @target -hybrid`), each build on its own `.backup` copy: the branch gives the same metrics as `main` at 771c6a1, latency aside. Both miss the same absolute thresholds of v0. The reviewer read the whole work and found no blocker; fixed from its findings: the README still described schema v4, the label of the `queries` line of `usage` claimed more than it counts, `usage` took a vector of another model as embedded, and nothing listed the skipped learnings ([measure-and-clean-10](decisions.md)).
