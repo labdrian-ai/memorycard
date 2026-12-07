@@ -277,7 +277,16 @@ func TestCaptureTitleIsTheFirstSentence(t *testing.T) {
 
 func TestCaptureEmbedsAllItemsInOneBatch(t *testing.T) {
 	db := newDB(t)
-	f := &fakeOllama{vec: func(string) []float32 { return []float32{1, 0, 0} }}
+	// Distinct vectors: identical ones would make the items near-duplicates.
+	f := &fakeOllama{vec: func(s string) []float32 {
+		switch {
+		case strings.Contains(s, "first learning"):
+			return []float32{1, 0, 0}
+		case strings.Contains(s, "second learning"):
+			return []float32{0, 1, 0}
+		}
+		return []float32{0, 0, 1}
+	}}
 	env := f.start(t)
 	code, out, errOut := runEnv(t, db, env, learnings, "capture")
 	if code != 0 || errOut != "" {
@@ -295,7 +304,8 @@ func TestCaptureEmbedsAllItemsInOneBatch(t *testing.T) {
 }
 
 // Regression: batch embedding must keep the "possible duplicate" hint that
-// capture printed when each item was embedded on save.
+// capture printed when each item was embedded on save. The second item's new
+// number is what gets it past the near-duplicate gate.
 func TestCaptureKeepsDuplicateHint(t *testing.T) {
 	db := newDB(t)
 	f := &fakeOllama{vec: func(s string) []float32 {
@@ -311,7 +321,7 @@ func TestCaptureKeepsDuplicateHint(t *testing.T) {
 		t.Fatalf("first capture: code=%d out=%q err=%q", code, out, errOut)
 	}
 	second := "## Key Learnings\n" +
-		"1. The memorycard capture hook batches every learning of one block into a single ollama embed request, which halves its wall time.\n" +
+		"1. The memorycard capture hook batches every learning of one block into a single ollama embed request, which cuts its wall time by 50 percent.\n" +
 		"2. An unrelated learning that is long enough to be kept and points elsewhere.\n"
 	code, out, errOut = runEnv(t, db, env, second, "capture")
 	want := "created #2\n" +

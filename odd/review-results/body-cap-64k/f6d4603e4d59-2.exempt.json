@@ -1,0 +1,40 @@
+{
+  "version": 1,
+  "binding": {
+    "base": "2a4b98042836ba1a9ba2e94550ea917271cba9bf",
+    "head": "f6d4603e4d5938b63627b4184194425f642e470e",
+    "diff_sha256": "3dbf989c0f770cad4e5f4d83331351a974b5f916d8bbfb880a4c103f95fce9f8",
+    "paths": [
+      "odd/review-results/body-cap-64k/2a4b98042836-1.sweep.json",
+      "odd/review-results/body-cap-64k/2a4b98042836-2.polisher.json",
+      "odd/review-results/body-cap-64k/2a4b98042836-3.polisher.json",
+      "odd/review-results/body-cap-64k/2a4b98042836-4.json",
+      "odd/review-results/body-cap-64k/2a4b98042836-4.verifier.json",
+      "odd/review-results/body-cap-64k/5251ba4a4125-1.sweep.json",
+      "odd/review-results/body-cap-64k/5251ba4a4125-2.polisher.json",
+      "odd/review-results/body-cap-64k/5251ba4a4125-3.polisher.json",
+      "odd/review-results/body-cap-64k/5251ba4a4125-4.json",
+      "odd/review-results/body-cap-64k/5251ba4a4125-4.verifier.json",
+      "odd/review-results/body-cap-64k/86612b4a9bd3-1.sweep.json",
+      "odd/review-results/body-cap-64k/86612b4a9bd3-2.polisher.json",
+      "odd/review-results/body-cap-64k/86612b4a9bd3-3.polisher.json",
+      "odd/review-results/body-cap-64k/86612b4a9bd3-4.json",
+      "odd/review-results/body-cap-64k/86612b4a9bd3-4.verifier.json",
+      "odd/review-results/body-cap-64k/d25aae22e4e9-1.sweep.json",
+      "odd/review-results/body-cap-64k/d25aae22e4e9-2.polisher.json",
+      "odd/review-results/body-cap-64k/d25aae22e4e9-3.polisher.json",
+      "odd/review-results/body-cap-64k/d25aae22e4e9-4.json",
+      "odd/review-results/body-cap-64k/d25aae22e4e9-4.verifier.json"
+    ]
+  },
+  "risk": "none",
+  "report": {
+    "checks": [
+      {
+        "command": "git show --stat HEAD",
+        "result": "pass",
+        "output": "only odd/review-results/body-cap-64k/*.json added"
+      }
+    ]
+  }
+}

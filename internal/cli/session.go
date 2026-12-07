@@ -298,8 +298,7 @@ func (a *app) ingest(ctx context.Context) error {
 		title += " · " + request
 	}
 	dateLine := fmt.Sprintf("Date: %s · cwd: %s · transcript: %s", start.Format(time.RFC3339), ev.CWD, ev.TranscriptPath)
-	// A body over the cap is saved in parts by Save, never cut.
-	body = memory.RedactSecrets(dateLine + "\n\n" + body)
+	body = cutBytes(memory.RedactSecrets(dateLine+"\n\n"+body), memory.HardCapBytes)
 
 	svc, _, closeDB, err := a.open()
 	if err != nil {

@@ -162,6 +162,64 @@ observation id. It is for tools that hold ids recorded before the import.
   `--source`, no `--key`, an empty `--key` or a positional argument exits 2
   with the usage line.
 
+### Usage (`memorycard usage`)
+
+`search`, `context` and `get`, from the CLI or MCP, each add one event to a log
+kept in the same database: the time, the project, the query text (with
+`<private>` blocks redacted) and the ids returned or opened. A failed log write
+never fails the call. `memorycard usage [--project P] [--since YYYY-MM-DD]
+[--until YYYY-MM-DD] [--limit N]` summarises it: the events per tool, the number
+of queries made for the project or for every project, how often each memory was
+returned and opened, the active learnings that no search returned in the period,
+and the learnings `capture` skipped as near-duplicates.
+
+- Returned means a search result or a hit for a context query. A line of the
+  context digest is not one: it is shown whatever the question was.
+- `--project` defaults to the project the other commands resolve; `""` covers
+  every project. The events counted are those made for the project; the figures
+  per memory are for its memories, whichever project asked. So a memory can be
+  returned by more than the `queries` line counts: a search of another project
+  reaches it when it has global scope or when that search widens.
+- A learning is considered if it was created by the end of the period, so read
+  the `log:` and `queries` lines first: after a few days of log, most learnings
+  are listed. A context without a query returns nothing, so it is no query.
+- A never-returned line ends with what argues against archiving it: `opened N`
+  (opened without being returned), `pinned`, or `not embedded` (it has no vector
+  of the configured model, so a search by meaning cannot reach it; check
+  `MEMORYCARD_EMBED_MODEL`, then run `memorycard embed`).
+- A skipped learning is listed newest first with its day, the memory it matched,
+  the cosine and its whole text, which is its only copy. Compare it with
+  `memorycard get <id>`; if it said something new, save it.
+- Each of the three lists shows 20 lines; `--limit 0` shows them whole.
+- Read-only: it adds no event and leaves `use_count` as it is.
+
+### Duplicates (`memorycard duplicates`)
+
+`memorycard duplicates [--project P] [--min C] [--limit N]` groups the
+near-duplicate active learnings by the cosine of their vectors, from `C`
+(default 0.89). Learnings are taken oldest first, and each one either repeats
+the first learning of an earlier group or starts its own. So every score shown
+is against the learning the group is listed under, and with every repeat
+archived no two embedded learnings left are `C` similar. The count of repeats is
+therefore not a count of all similar pairs: a learning like a repeat, but unlike
+the first of its group, is not listed. Learnings of different projects are never
+compared.
+
+Read both before archiving either: a high cosine does not say they agree, and
+the newer one may correct the older. The vectors compared cover the title and
+the first 1500 characters of the body.
+
+- `--project` defaults to the project the other commands resolve; `""` covers
+  every project. `--limit` shows 20 groups, the largest first; `0` shows all.
+- A pinned learning is marked `[pinned]`.
+- A learning with no vector of the configured model is left out and counted in
+  the header. If the count is nearly all of them, check
+  `MEMORYCARD_EMBED_MODEL` first: `memorycard embed` with another model replaces
+  the stored vectors.
+- Read-only: it archives nothing (that is `mem_update`), adds no event and does
+  not call the embedder. It needs the embedder on, because the configured model
+  says which vectors to compare.
+
 ### Get (`memorycard get`, `mem_get`)
 
 `memorycard get [--history] <id>` prints the current version only, ending with
@@ -187,10 +245,22 @@ hints. Session summaries get no hints. The `possible duplicate of #N` line
 (cosine ≥ 0.97) stays as before.
 
 `capture` skips items shorter than 60 characters and items with a probe marker
-(a word ending in "probe" followed by digits, such as `codexprobe1730`). The
+(a word ending in "probe" followed by digits, such as `codexprobe1730`). With
+an embedder it also skips an item that an active memory of the project, of any
+type, already says: a cosine of 0.89 or above, and every number of the item
+also in that memory, so that "the limit is 64 KB" is not taken for a repeat of
+"the limit is 16 KB". A correction whose numbers that memory already holds is
+skipped too: one that changes none, swaps two, or uses a number found there for
+something else. The
+line names the memory (`skipped (near-duplicate of #N): <title>`) and the item's
+text is kept in the usage log (tool `capture`), its only copy, which
+`memorycard usage` lists; if the log cannot be written the item is saved
+instead. The
 title is the item's first sentence, cut at 100 characters on a word boundary.
-All saved items, every chunk included, are embedded together, in requests of
-at most 16 texts; if one fails they stay pending for `memorycard embed`. Each item then gets the same hints a
+The items, every chunk included, are embedded together before they are saved,
+in requests of at most 16 texts, waiting at most 10 seconds; if that fails,
+none is skipped as a near-duplicate, and what cannot be embedded stays pending
+for `memorycard embed`. Each item then gets the same hints a
 single save gives, compared only with memories saved before it. A last line
 reports the counts: `captured: 3 saved, 2 skipped (1 too short, 1 duplicate)`.
 
@@ -225,7 +295,7 @@ ignored. Only a bad `--from` or a missing verb exits 2.
   characters, the list to 1500 bytes). Key Technical Concepts, Files and Code and
   Optional Next Step are dropped. Headings may read `1. X`, `1. **X**`, `## 1. X`
   or lowercase. A summary without those sections is kept as its first 4096 bytes.
-  A body over 64 KB is saved in parts of at most 48 KB, never cut.
+  The body is capped at 16 KB so it stays one memory.
 - Title: `Session YYYY-MM-DD · <project> · <first line of the primary request>`
   (80 characters). The first body line is `Date: <ISO start> · cwd: <cwd> ·
   transcript: <path>`; the date is the timestamp of the transcript's first line,
@@ -267,9 +337,19 @@ better as a whole. Saving or editing a memory replaces all of its chunks.
 
 Memories embedded before chunking keep their single vector and stay searchable;
 `memorycard embed` adds their missing chunks (about one chunk per second on a
-CPU-only ollama). The database migrates to schema v4, which adds a
-`vector_chunks` table. To return to v3:
-`sqlite3 memory.db "drop table vector_chunks; pragma user_version = 3"`.
+CPU-only ollama).
+
+### Database schema
+
+Opening the store migrates it, and an older build then refuses to open it. The
+last two migrations only add a table, so dropping it returns the database to
+the version before:
+
+- v5 added `events`, the usage log. To return to v4, which discards the log and
+  with it the only copy of the learnings `capture` skipped:
+  `sqlite3 memory.db "drop table events; pragma user_version = 4"`.
+- v4 added `vector_chunks`. To return from v4 to v3:
+  `sqlite3 memory.db "drop table vector_chunks; pragma user_version = 3"`.
 
 ## Connect your agent
 
@@ -286,7 +366,7 @@ It sets up the MCP server, a session summary on each compaction, background
 `memorycard embed` at session start, and the project digest at session start.
 The `memorycard` binary must be on `PATH`; without it the hooks do nothing.
 The plugin also asks subagents to end their report with a Key Learnings section and saves it;
-saving those learnings needs memorycard v0.4.0 or newer.
+saving those learnings needs memorycard v0.5.0 or newer.
 
 Claude Code, MCP server only:
 
@@ -393,8 +473,8 @@ Default search ranks by meaning (dense cosine), multiplies each score by
 1 + 0.3 × the share of query words found in the title and the best
 1500-character window of the body, then fuses the top 10 BM25 results at half
 weight, never moving the dense winner. Choices were made on a private set of
-190 mostly Spanish questions, where it lifts hit@1 on all three splits.
-Per-question results:
+190 mostly Spanish questions, where it lifts hit@1 on all three splits (see
+[the LongMemEval work](docs/playbook/works/longmemeval-benchmark/spec.md)). Per-question results:
 [`bench/results/longmemeval-s-hybrid-session.jsonl`](bench/results/longmemeval-s-hybrid-session.jsonl).
 CPU only, `bge-m3` through a local ollama, search p50 about 230 ms on a store
 of 3,600 memories, query embedding included.
@@ -508,7 +588,16 @@ go test ./...
 go run ./cmd/mc-accept -db memory.db -gold <dir> -k 5   # acceptance runner
 ```
 
-Decisions and open work live in [`docs/playbook/`](docs/playbook/README.md).
+Design notes and the task log live in [`docs/playbook/works/`](docs/playbook/works/).
+
+## Contributing
+
+Pull requests are welcome. [CONTRIBUTING.md](CONTRIBUTING.md) explains how to
+build, run the checks CI runs, write commits and scope a pull request. Bugs
+and ideas go through the
+[issue forms](https://github.com/labdrian-ai/memorycard/issues/new/choose).
+Everyone follows the [Code of Conduct](CODE_OF_CONDUCT.md). Report security
+problems privately, as [SECURITY.md](SECURITY.md) explains.
 
 ## License
 

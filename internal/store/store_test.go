@@ -247,3 +247,53 @@ func TestUpgradeToV4KeepsSingleVectorsAndAddsChunks(t *testing.T) {
 		t.Errorf("chunks left after their vector and memory were deleted = %d (%v), want 0", n, err)
 	}
 }
+
+// v5 adds the events table: a v4 database keeps every row it had, and the new
+// table accepts an event with and without a score.
+func TestUpgradeToV5KeepsRowsAndAddsEvents(t *testing.T) {
+	path := filepath.Join(t.TempDir(), "memory.db")
+	first, err := Open(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, q := range []string{
+		`insert into memories(project,title,body,content_hash,created_at,updated_at) values('p','a','b','h1','x','x')`,
+		`insert into memories(project,title,body,content_hash,created_at,updated_at) values('p','c','d','h2','x','x')`,
+		`insert into vectors(memory_id, model, dim, vec) values (1, 'm', 1, x'0000803f')`,
+		`insert into vector_chunks(memory_id, chunk, vec) values (1, 1, x'0000803f')`,
+		`insert into sessions(id, project, started_at) values ('s', 'p', 'x')`,
+		`drop table events`,
+		`pragma user_version = 4`, // what a database created by the v4 build looks like
+	} {
+		if _, err := first.SQL().Exec(q); err != nil {
+			t.Fatalf("%s: %v", q, err)
+		}
+	}
+	first.Close()
+
+	db, err := Open(path)
+	if err != nil {
+		t.Fatalf("upgrade: %v", err)
+	}
+	defer db.Close()
+	for table, want := range map[string]int{"memories": 2, "vectors": 1, "vector_chunks": 1, "sessions": 1, "events": 0} {
+		var n int
+		if err := db.SQL().QueryRow(`select count(*) from ` + table).Scan(&n); err != nil || n != want {
+			t.Errorf("%s rows after upgrade = %d (%v), want %d", table, n, err, want)
+		}
+	}
+	for _, q := range []string{
+		`insert into events(at, tool, project, query, ids) values ('x', 'search', 'p', 'canary', '[1,2]')`,
+		`insert into events(at, tool, project, ids, score) values ('x', 'capture_skip', 'p', '[2]', 0.97)`,
+	} {
+		if _, err := db.SQL().Exec(q); err != nil {
+			t.Fatalf("%s: %v", q, err)
+		}
+	}
+	var query, ids string
+	var digest int
+	if err := db.SQL().QueryRow(`select query, ids, digest from events where tool = 'capture_skip'`).Scan(&query, &ids, &digest); err != nil ||
+		query != "" || ids != "[2]" || digest != 0 {
+		t.Errorf("event defaults query=%q ids=%q digest=%d err=%v, want an empty query, [2] and digest 0", query, ids, digest, err)
+	}
+}

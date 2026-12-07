@@ -1,18 +1,23 @@
 # Technology
 
-| Technology | Version | Why |
-|------------|---------|-----|
-| Go | 1.27.3 (`go.mod`) | One static binary, no runtime to install (audit-2026-12-04-3) |
-| modernc.org/sqlite | 1.61.0 | Pure Go: one SQLite file and no cgo, so CI builds with `CGO_ENABLED=0` and releases cross-compile (audit-2026-12-04-3) |
-| modelcontextprotocol/go-sdk | 1.9.0 | Speaks MCP, so any MCP client uses it (audit-2026-12-04-3); v1.9.0 for its server-side compliance with MCP 2026-07-28 (mcp-spec-2026-07-28-2) |
-| ollama + `bge-m3` | optional, local | Dense retrieval across languages; without it, BM25 lexical search, reported as `mode: lexical` (audit-2026-12-04-3) |
-| Claude Code plugin format | `plugin/`, `.claude-plugin/marketplace.json` | One `/plugin install` sets up the MCP server and the hooks, instead of `claude mcp add` and hand-written hooks (claude-code-plugin-1, claude-code-plugin-4) |
-| goreleaser | v2, on a `v*` tag | Release archives per platform (audit-2026-12-04-3) |
+Versions are those of `go.mod` on 2026-12-07.
 
-## Checks
+## Stack
 
-A change passes what CI runs: `go vet ./...`, `go test ./...`, and `CGO_ENABLED=0 go build ./cmd/memorycard` (`.github/workflows/ci.yml`). Whether a change to retrieval must also be measured with the benchmarks is Open.
+- **Go 1.27.3, one binary, no cgo.** Pure-Go SQLite (`modernc.org/sqlite` v1.61.0) with FTS5, so the release is a single binary and CI builds with `CGO_ENABLED=0`. ([memorycard-v0-episodic-2](works/memorycard-v0-episodic/decisions.md))
+- **MCP server: the official `github.com/modelcontextprotocol/go-sdk` v1.9.0.** Open: no decision of the owner records why this SDK. v1.9.0 for its server-side compliance with MCP 2026-07-28. ([mcp-spec-2026-07-28-2](works/mcp-spec-2026-07-28/decisions.md))
+- **Claude Code plugin format.** `plugin/` and `.claude-plugin/marketplace.json`: one `/plugin install` sets up the MCP server and the hooks. ([claude-code-plugin-1](works/claude-code-plugin/decisions.md), [claude-code-plugin-4](works/claude-code-plugin/decisions.md))
+- **Embedder: a local ollama with `bge-m3`, optional.** Without it search falls back to BM25 and says `mode: lexical`. Open: no decision of the owner records the choice of `bge-m3`; `MEMORYCARD_EMBED_MODEL` changes it.
+- **Benchmarks.** LongMemEval_S runs through `cmd/mc-bench` (retrieval) and `cmd/mc-qa` (end-to-end); LoCoMo runs only through `cmd/mc-qa` with `-dataset locomo`. The end-to-end reader and judge is `gpt-6.1-sol` through the Codex CLI. ([longmemeval-benchmark-10](works/longmemeval-benchmark/decisions.md)) Benchmark embeddings are cached by content, in a decorator the production code does not use. ([longmemeval-benchmark-1](works/longmemeval-benchmark/decisions.md))
 
-Delivery default: one branch and one pull request per work (audit-2026-12-04-4).
+## How a change is checked
 
-Versioning: semver tags `v*`; the binary's version comes from the tag through `-ldflags`, and the tag triggers the release. A tag is made after several works together, when the owner asks (audit-2026-12-04-5). The plugin's `plugin.json` version equals the binary's tag and is raised in the release commit (claude-code-plugin-4); until then, the README says which binary the plugin on `main` needs (claude-code-plugin-8).
+Checks: `go vet ./...`, `go test ./...` and `CGO_ENABLED=0 go build ./cmd/memorycard`, the three steps of `.github/workflows/ci.yml`. A change to retrieval is also measured with `cmd/mc-accept` on the gold sets `gold`, `gold2`, `gold3` and `gold5` in `~/memorycard-lab/`, with `-include-old=false -project @target -hybrid`: run the base build and the branch, each on its own copy of the store, and compare. ([audit-2026-12-07-1](works/audit-2026-12-07/decisions.md)) A change that must leave an existing command as it was is also checked by running that command with the base build and with the new one, each on a scratch store: stdout, stderr and exit code are identical. ([audit-2026-12-07-2](works/audit-2026-12-07/decisions.md)) No test or measurement touches the real store `~/.memorycard/memory.db`; they work on a copy made with `.backup`. ([audit-2026-12-06-5](works/audit-2026-12-06/decisions.md))
+
+## Delivery and versions
+
+Tagging does not install. Installing a release on the owner's machine means: back up the store with `.backup` and the old binary under `~/.memorycard/`, build from the tagged checkout and replace `~/.local/bin/memorycard` with an atomic rename, then restart every agent, because a running MCP server keeps the old binary. If the Codex hooks changed, re-trust them. ([audit-2026-12-07-4](works/audit-2026-12-07/decisions.md))
+
+Delivery default: one branch and one pull request per work. ([audit-2026-12-06-4](works/audit-2026-12-06/decisions.md))
+
+Versioning: Open. The plugin's `plugin.json` version equals the binary's tag and is raised in the release commit. ([claude-code-plugin-4](works/claude-code-plugin/decisions.md)) What exists today: git tags `vX.Y.Z` on the repository root, and a push of a `v*` tag runs `.github/workflows/release.yml`, which runs the tests and `goreleaser`.

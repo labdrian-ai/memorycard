@@ -121,6 +121,16 @@ func TestRunRanksThroughTheImportMap(t *testing.T) {
 	}
 }
 
+// Logging must not change retrieval and the run must not fill the usage log.
+func TestRunWritesNoUsageEvent(t *testing.T) {
+	f := newFixture(t, true)
+	run(t, f, Gold{Queries: []Query{{ID: "10", Text: "how long does the cache keep entries", Lang: "en"}}}, Options{K: 10})
+	var n int
+	if err := f.db.SQL().QueryRow(`select count(*) from events`).Scan(&n); err != nil || n != 0 {
+		t.Errorf("acceptance run wrote %d events (%v), want none", n, err)
+	}
+}
+
 func TestRelevantListReplacesTheDefaultTarget(t *testing.T) {
 	f := newFixture(t, true)
 	g := Gold{Queries: []Query{{ID: "11", Text: "signed tokens for auth", Lang: "en"}}}

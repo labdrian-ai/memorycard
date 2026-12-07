@@ -41,7 +41,7 @@ Checked on 2026-12-04 in the current Claude Code docs:
 ## Technology and skills
 
 - The Claude Code plugin format (plugin manifest, marketplace manifest, hooks, MCP config). No new Go dependency.
-- Versioning: `plugin.json` carries a `version` equal to the binary's release tag, raised in the same commit that prepares a release, so installed users update with the binary (claude-code-plugin-4, audit-2026-12-04-5).
+- Versioning: `plugin.json` carries a `version` equal to the binary's release tag, raised in the same commit that prepares a release, so installed users update with the binary (claude-code-plugin-4).
 - Skills: none needed. The `claude-code-guide` agent answers questions on the docs while building.
 
 ## Check
@@ -67,4 +67,4 @@ The work is done when:
 | U2b | One project resolution: the CLI's `a.project()` and the MCP server use `project.ResolveMain` (claude-code-plugin-7) | `go test ./...` with a worktree with no `origin`: `project`, `save`, `context`, and the MCP server resolve the main checkout's name | Done |
 | U3 | Piece 5 wiring: SubagentStart instruction, SubagentStop and PostToolUse(`SubagentHandback`) hooks calling U2; version in `plugin.json` | Offline hook tests; live: a subagent run leaves `learning` memories, and one report seen by both hooks is saved once; check which fields PostToolUse(`SubagentHandback`) carries inside a subagent and route its project by the subagent's transcript when it can (claude-code-plugin-6) | Done |
 
-Delivery: one branch and one pull request per work (audit-2026-12-04-4).
+Delivery: one branch and one pull request per work (audit-2026-12-06-4).

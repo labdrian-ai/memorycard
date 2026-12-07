@@ -44,6 +44,9 @@ func newServer(svc *memory.Service, defaultProject string, notice *updateNotice)
 	// Clients decide whether to ask for approval from these hints: reads are
 	// declared read-only, writes are declared non-destructive (nothing is
 	// ever hard-deleted; old versions are kept and archiving is reversible).
+	// mem_search, mem_get and mem_context still write bookkeeping (the usage
+	// log, use_count), which never changes a memory, so they stay read-only
+	// here: a client asking approval for each search would defeat the tool.
 	read := &mcp.ToolAnnotations{ReadOnlyHint: true}
 	no := false
 	write := &mcp.ToolAnnotations{DestructiveHint: &no, OpenWorldHint: &no}
@@ -143,6 +146,7 @@ func (h *handlers) search(ctx context.Context, _ *mcp.CallToolRequest, a searchA
 	if err != nil {
 		return nil, nil, err
 	}
+	h.record(ctx, memory.Event{Tool: memory.EventSearch, Project: h.proj(a.Project), Query: a.Query, IDs: r.IDs()})
 	return text(render.Search(r)), nil, nil
 }
 
@@ -156,6 +160,7 @@ func (h *handlers) get(ctx context.Context, _ *mcp.CallToolRequest, a getArgs) (
 	if err != nil {
 		return nil, nil, fmt.Errorf("memory #%d: %w", a.ID, err)
 	}
+	h.record(ctx, memory.Event{Tool: memory.EventGet, Project: m.Project, IDs: []int64{m.ID}})
 	return text(render.Memory(m, a.History, "history=true")), nil, nil
 }
 
@@ -193,33 +198,62 @@ func (h *handlers) context(ctx context.Context, _ *mcp.CallToolRequest, a contex
 	if p == "" {
 		return nil, nil, memory.ErrNoProject
 	}
-	s, err := DigestText(ctx, h.svc, p, a.Query)
+	d, err := DigestText(ctx, h.svc, p, a.Query)
 	if err != nil {
 		return nil, nil, err
 	}
-	return text(s), nil, nil
+	h.record(ctx, d.Event(p, a.Query))
+	return text(d.Text), nil, nil
+}
+
+// record writes an event to the usage log. A failed write is reported on
+// stderr and never fails the tool call.
+func (h *handlers) record(ctx context.Context, e memory.Event) {
+	if err := h.svc.LogEvent(ctx, e); err != nil {
+		fmt.Fprintln(os.Stderr, "memorycard: usage log:", err)
+	}
+}
+
+// DigestResult is a rendered digest and the memories it names.
+type DigestResult struct {
+	Text  string
+	Lines []int64 // the digest lines, in the order shown
+	Hits  []int64 // the hits for the query, in rank order; none without a query
+}
+
+// Event is the usage-log event of the context call that produced d.
+func (d DigestResult) Event(project, query string) memory.Event {
+	ids := make([]int64, 0, len(d.Lines)+len(d.Hits))
+	ids = append(append(ids, d.Lines...), d.Hits...)
+	return memory.Event{Tool: memory.EventContext, Project: project, Query: strings.TrimSpace(query), IDs: ids, Digest: len(d.Lines)}
 }
 
 // DigestText renders a project's digest, then, when query is not blank, the
 // top memory.DigestHitsK search hits for it. The CLI context command and
-// mem_context share it, so both print the same text.
-func DigestText(ctx context.Context, svc *memory.Service, project, query string) (string, error) {
+// mem_context share it, so both print the same text. It also returns the ids
+// the text names: the digest lines, and the hits.
+func DigestText(ctx context.Context, svc *memory.Service, project, query string) (DigestResult, error) {
 	d, err := svc.Context(ctx, project, memory.ContextBudgetBytes)
 	if err != nil {
-		return "", err
+		return DigestResult{}, err
 	}
-	out := d.Text()
+	res := DigestResult{Text: d.Text()}
 	if len(d.Entries) == 0 {
-		out = "no memories yet\n"
+		res.Text = "no memories yet\n"
+	}
+	for _, e := range d.Entries {
+		res.Lines = append(res.Lines, e.ID)
 	}
 	if strings.TrimSpace(query) == "" {
-		return out, nil
+		return res, nil
 	}
 	r, err := svc.ContextSearch(ctx, project, query)
 	if err != nil {
-		return "", err
+		return DigestResult{}, err
 	}
-	return out + fmt.Sprintf("\ntop hits for %q:\n", strings.TrimSpace(query)) + render.Search(r), nil
+	res.Text += fmt.Sprintf("\ntop hits for %q:\n", strings.TrimSpace(query)) + render.Search(r)
+	res.Hits = r.IDs()
+	return res, nil
 }
 
 type sessionArgs struct {

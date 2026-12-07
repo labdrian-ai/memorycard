@@ -53,4 +53,4 @@ U2 builds on U1; U3 and U4 build on U2 and change different files, so they can b
 
 The work is done when U1 to U5 pass their checks and `technology.md` says go-sdk v1.9.0.
 
-Delivery: one branch and one pull request per work (audit-2026-12-04-4): branch `feat/mcp-spec-2026-07-28`, cut from `feat/claude-code-plugin` while v0.4.0 is not on `main`, and rebased onto `main` after it merges.
+Delivery: one branch and one pull request per work (audit-2026-12-06-4): branch `feat/mcp-spec-2026-07-28`, cut from `feat/claude-code-plugin` and merged with `origin/main` after its v0.4.0 (measure-and-clean); both works ship as v0.5.0.

@@ -1,0 +1,68 @@
+name: Bug report
+description: Something in memorycard does not work as documented.
+labels: ["bug"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Security problems go through [private reporting](https://github.com/labdrian-ai/memorycard/security/advisories/new), not here.
+  - type: textarea
+    id: what-happened
+    attributes:
+      label: What happened
+      description: What you saw, with the exact output or error.
+    validations:
+      required: true
+  - type: textarea
+    id: expected
+    attributes:
+      label: What you expected
+    validations:
+      required: true
+  - type: textarea
+    id: steps
+    attributes:
+      label: Steps to reproduce
+      description: The smallest set of commands or tool calls that shows the problem.
+      placeholder: |
+        1. MEMORYCARD_DB=/tmp/repro.db memorycard save --title "..." --body "..."
+        2. MEMORYCARD_DB=/tmp/repro.db memorycard search "..."
+    validations:
+      required: true
+  - type: input
+    id: version
+    attributes:
+      label: memorycard version
+      description: Output of `memorycard version`.
+    validations:
+      required: true
+  - type: input
+    id: os
+    attributes:
+      label: Operating system
+      placeholder: e.g. Ubuntu 24.04, macOS 15, Windows 11
+    validations:
+      required: true
+  - type: input
+    id: client
+    attributes:
+      label: MCP client
+      description: The agent you use memorycard with, if any.
+      placeholder: e.g. Claude Code, Codex, OpenCode, Pi, CLI only
+  - type: dropdown
+    id: embedder
+    attributes:
+      label: Embedder
+      options:
+        - ollama with bge-m3
+        - ollama with another model
+        - off (MEMORYCARD_EMBED=off or ollama not running)
+        - not sure
+    validations:
+      required: true
+  - type: textarea
+    id: logs
+    attributes:
+      label: Extra output
+      description: Anything else that helps. Remove private memory content first.
+      render: text
