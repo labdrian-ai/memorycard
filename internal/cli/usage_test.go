@@ -21,7 +21,7 @@ func TestUsageReportsTheLogAndWritesNoEvent(t *testing.T) {
 	for _, want := range []string{
 		"project: p\n",
 		"events: get 1, search 1\n",
-		"queries that could return a memory: 1\n",
+		"queries for the project or every project: 1\n",
 		"memories returned or opened: 1\n#1 learning: returned 1, opened 1: Rollout plan\n",
 		"learnings never returned: 2 of 3 active (oldest 1 shown)\n#2 ",
 		": Cache policy [not embedded]\n",
@@ -44,7 +44,7 @@ func TestUsageReportsTheLogAndWritesNoEvent(t *testing.T) {
 func TestUsageOfAnEmptyLog(t *testing.T) {
 	db := newDB(t)
 	code, out, errOut := run(t, db, "", "usage", "--project", "")
-	want := "every project\nlog: no events in the period\nevents: none\nqueries that could return a memory: 0\n\n" +
+	want := "every project\nlog: no events in the period\nevents: none\nqueries for the project or every project: 0\n\n" +
 		"memories returned or opened: 0\n\nlearnings never returned: 0 of 0 active\n"
 	if code != 0 || out != want || errOut != "" {
 		t.Errorf("code=%d err=%q out=%q, want %q", code, errOut, out, want)

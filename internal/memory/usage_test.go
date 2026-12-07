@@ -194,6 +194,27 @@ func TestUsageSaysWhyANeverReturnedLearningMayStillMatter(t *testing.T) {
 	}
 }
 
+// After a model change a search by meaning reads only the new model's vectors,
+// so a learning that holds an old one cannot be reached by it.
+func TestUsageCountsAVectorOfAnotherModelAsNotEmbedded(t *testing.T) {
+	s := newSvc(t)
+	old := learn(t, s, "p", "old model")
+	current := learn(t, s, "p", "current model")
+	s.SetEmbedder(&fakeEmbedder{})
+	if _, err := s.db.SQL().Exec(`insert into vectors(memory_id, model, dim, vec)
+		values (?, 'm', 1, x'00000000'), (?, 'fake', 1, x'00000000')`, old, current); err != nil {
+		t.Fatal(err)
+	}
+
+	got := map[int64]bool{}
+	for _, m := range usageOf(t, s, UsageInput{Project: "p"}).NeverReturned {
+		got[m.ID] = m.NoVector
+	}
+	if want := map[int64]bool{old: true, current: false}; !reflect.DeepEqual(got, want) {
+		t.Errorf("not embedded = %v, want %v", got, want)
+	}
+}
+
 func TestUsageWritesNothingAndRejectsABadDate(t *testing.T) {
 	s := newSvc(t)
 	id := learn(t, s, "p", "one")

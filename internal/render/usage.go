@@ -29,7 +29,7 @@ func Usage(project string, r memory.UsageReport, limit int) string {
 		tools = []string{"none"}
 	}
 	fmt.Fprintf(&b, "events: %s\n", strings.Join(tools, ", "))
-	fmt.Fprintf(&b, "queries that could return a memory: %d\n", r.Queries)
+	fmt.Fprintf(&b, "queries for the project or every project: %d\n", r.Queries)
 
 	n := shown(len(r.Memories), limit)
 	fmt.Fprintf(&b, "\nmemories returned or opened: %d%s\n", len(r.Memories), cut("most returned", n, len(r.Memories)))

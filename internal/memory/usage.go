@@ -34,7 +34,7 @@ type Unreturned struct {
 	Title     string
 	Opened    int  // times it was opened in the period
 	Pinned    bool // the context digest shows it whatever the question
-	NoVector  bool // not embedded, so a search by meaning cannot reach it
+	NoVector  bool // no vector of the model, so a search by meaning cannot reach it
 }
 
 // UsageReport is the summary of the usage log.
@@ -147,11 +147,18 @@ func (s *Service) Usage(ctx context.Context, in UsageInput) (UsageReport, error)
 		in.Project, in.Project, hi, hi).Scan(&r.Learnings); err != nil {
 		return r, err
 	}
+	// A search by meaning reads only the vectors of the configured model; with
+	// the embedder off no model is configured and any vector counts.
+	var model string
+	if s.embedder != nil {
+		model = s.embedder.Model()
+	}
 	never, err := db.QueryContext(ctx,
 		`select m.id, m.created_at, m.title, m.pinned,
-		        not exists (select 1 from vectors v where v.memory_id = m.id) `+learnings+`
+		        not exists (select 1 from vectors v
+		                     where v.memory_id = m.id and (? = '' or v.model = ?)) `+learnings+`
 		    and m.id not in (select id from (`+eventRefs+`) where hit)
-		  order by m.created_at, m.id`, in.Project, in.Project, hi, hi, lo, hi, hi)
+		  order by m.created_at, m.id`, model, model, in.Project, in.Project, hi, hi, lo, hi, hi)
 	if err != nil {
 		return r, err
 	}
