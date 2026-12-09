@@ -14,8 +14,8 @@ Next, in order:
 
 Also open, from Andres Frei's branch `feat/mcp-spec-2026-07-28`, merged with `main` after v0.4.0:
 
-- Works [claude-code-plugin](works/claude-code-plugin/spec.md) and [mcp-spec-2026-07-28](works/mcp-spec-2026-07-28/spec.md), closed and to be shipped as v0.5.0; the pull request to `main` and the tag are the owners' call.
-- Andres Frei opens the go-sdk issue for the missing-`_meta` fault. ([mcp-spec-2026-07-28-8](works/mcp-spec-2026-07-28/decisions.md))
+- Works [claude-code-plugin](works/claude-code-plugin/spec.md) and [mcp-spec-2026-07-28](works/mcp-spec-2026-07-28/spec.md), closed and to be shipped as v0.5.0, in pull request [#33](https://github.com/labdrian-ai/memorycard/pull/33); the merge and the tag are the owners' call.
+- The missing-`_meta` fault is go-sdk issue [#1583](https://github.com/modelcontextprotocol/go-sdk/issues/1583); when it is answered, unskip or drop `TestWireMissingMetaIsInvalidParams`. ([mcp-spec-2026-07-28-8](works/mcp-spec-2026-07-28/decisions.md))
 
 ## Pages
 
