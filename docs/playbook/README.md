@@ -12,9 +12,10 @@ Next, in order:
 1. After one or two weeks of log (a proposed period, not decided), read `memorycard usage` and `memorycard duplicates`; archiving is the owner's call.
 2. Then define the next axis of the improvement, the playbook work as an episode or the episode per session ([audit-2026-12-06-1](works/audit-2026-12-06/decisions.md)).
 
-Also open, from Andres Frei's branch `feat/mcp-spec-2026-07-28`, merged with `main` after v0.4.0:
+Also open, from Andres Frei's branch `feat/mcp-spec-2026-07-28`:
 
-- Works [claude-code-plugin](works/claude-code-plugin/spec.md) and [mcp-spec-2026-07-28](works/mcp-spec-2026-07-28/spec.md), closed and to be shipped as v0.5.0, in pull request [#33](https://github.com/labdrian-ai/memorycard/pull/33); the merge and the tag are the owners' call.
+- Works [claude-code-plugin](works/claude-code-plugin/spec.md) and [mcp-spec-2026-07-28](works/mcp-spec-2026-07-28/spec.md) are closed and merged into `main` in pull request [#33](https://github.com/labdrian-ai/memorycard/pull/33) on 2026-12-09 (merge commit `b76b188`), by the owner's order ([mcp-spec-2026-07-28-12](works/mcp-spec-2026-07-28/decisions.md)). The tag `v0.5.0` is not created: until it is, `plugin.json` says 0.5.0 while the installed binary is 0.4.0, and the plugin saves no subagent learnings, without any message. The tag and the install on the owner's machine are the owner's call.
+- Open: the hooks `SubagentStop` and `PostToolUse(SubagentHandback)` both run async, and the test that the same report arriving through both is saved once runs them one after the other. Whether two concurrent runs, with a slow embedder, save it twice was not measured.
 - The missing-`_meta` fault is go-sdk issue [#1583](https://github.com/modelcontextprotocol/go-sdk/issues/1583); when it is answered, unskip or drop `TestWireMissingMetaIsInvalidParams`. ([mcp-spec-2026-07-28-8](works/mcp-spec-2026-07-28/decisions.md))
 
 ## Pages
