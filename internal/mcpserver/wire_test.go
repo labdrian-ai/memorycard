@@ -1,6 +1,7 @@
 package mcpserver
 
 import (
+	"encoding/json"
 	"path/filepath"
 	"regexp"
 	"strings"
@@ -175,7 +176,7 @@ func TestWireUnsupportedVersion(t *testing.T) {
 // request missing its required _meta is malformed and gets -32602. Finding (a)
 // of mcp-spec-2026-07-28-6.
 func TestWireMissingMetaIsInvalidParams(t *testing.T) {
-	t.Skip("go-sdk v1.9.0: a tools/list with no _meta and no initialize gets -32600 (Invalid Request, \"method \\\"tools/list\\\" is invalid during session initialization\") from the legacy initialization gate in ServerSession.handle (mcp/server.go), and validateRequestMeta (mcp/shared.go) treats a missing _meta as a legacy request instead of rejecting it with -32602; see mcp-spec-2026-07-28 U2")
+	t.Skip("go-sdk v1.9.0 and v1.9.1: a tools/list with no _meta and no initialize gets -32600 (Invalid Request, \"method \\\"tools/list\\\" is invalid during session initialization\") from the legacy initialization gate in ServerSession.handle (mcp/server.go), and validateRequestMeta (mcp/shared.go) treats a missing _meta as a legacy request instead of rejecting it with -32602; see mcp-spec-2026-07-28 U2")
 	w := newWire(t, nil)
 	e := errorOf(t, w.do("tools/list", nil, nil))
 	if e["code"] != float64(-32602) {
@@ -215,5 +216,26 @@ func TestWireUpdateNoticeAppended(t *testing.T) {
 	fakeBinary(t, exe, "0.5.0", start.Add(time.Minute))
 	if out := call(); !strings.Contains(out, "a newer binary is installed (0.4.0 → 0.5.0)") {
 		t.Errorf("notice missing:\n%s", out)
+	}
+}
+
+// Checks https://modelcontextprotocol.io/specification/2026-07-28/server/tools:
+// a tool's input follows its inputSchema, where `id` is "type": "integer", and
+// JSON writes the integer 1 also as 1.0 or 1e0. go-sdk v1.9.0 accepted those in
+// validation and then failed to unmarshal them into int64 (fixed in v1.9.1).
+func TestWireIntegerArgumentInFractionalForm(t *testing.T) {
+	w := newWire(t, nil)
+	result(t, w.do("tools/call", map[string]any{
+		"name":      "mem_save",
+		"arguments": map[string]any{"title": "t", "body": "b"},
+	}, modernMeta(modern)))
+	for _, lit := range []string{"1.0", "1e0"} {
+		r := result(t, w.do("tools/call", map[string]any{
+			"name":      "mem_get",
+			"arguments": map[string]any{"id": json.Number(lit)},
+		}, modernMeta(modern)))
+		if r["isError"] == true {
+			t.Errorf("mem_get with id %s: isError true: %v", lit, r)
+		}
 	}
 }

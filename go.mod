@@ -3,7 +3,7 @@ module github.com/labdrian-ai/memorycard
 go 1.27.3
 
 require (
-	github.com/modelcontextprotocol/go-sdk v1.9.0
+	github.com/modelcontextprotocol/go-sdk v1.9.1
 	modernc.org/sqlite v1.61.0
 )
 

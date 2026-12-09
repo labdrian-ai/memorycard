@@ -49,8 +49,10 @@ Finding (a) on go-sdk v1.9.0: a `tools/list` with no `_meta` and no `initialize`
 
 U2 builds on U1; U3 and U4 build on U2 and change different files, so they can be built at the same time (mcp-spec-2026-07-28-7).
 
+After close, go-sdk was raised to v1.9.1 (mcp-spec-2026-07-28-11): it fixes a v1.9.0 regression where an integer tool argument written as `1.0` or `1e0` passed schema validation and then failed to unmarshal into `int64` (`mem_get`'s `id`); `TestWireIntegerArgumentInFractionalForm` checks it. Finding (a) is unchanged in v1.9.1 (`mcp/shared.go:646-648`, `mcp/server.go:2281-2289`).
+
 ## Check
 
-The work is done when U1 to U5 pass their checks and `technology.md` says go-sdk v1.9.0.
+The work is done when U1 to U5 pass their checks and `technology.md` says go-sdk v1.9.0 or later.
 
 Delivery: one branch and one pull request per work (audit-2026-12-06-4): branch `feat/mcp-spec-2026-07-28`, cut from `feat/claude-code-plugin` and merged with `origin/main` after its v0.4.0 (measure-and-clean); both works ship as v0.5.0.
