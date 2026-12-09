@@ -2,3 +2,5 @@
 *.db-*
 /bin/
 /dist/
+CLAUDE.local.md
+.claude/settings.local.json

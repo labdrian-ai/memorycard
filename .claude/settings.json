@@ -3,7 +3,9 @@
     "allow": [
       "Bash(go vet ./...)",
       "Bash(go test ./...)",
-      "Bash(CGO_ENABLED=0 go build ./cmd/memorycard)"
+      "Bash(go test ./internal/*)",
+      "Bash(CGO_ENABLED=0 go build ./cmd/memorycard)",
+      "Bash(go build ./...)"
     ],
     "ask": [
       "Bash(git reset --hard*)",

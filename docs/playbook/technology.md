@@ -1,11 +1,12 @@
 # Technology
 
-Versions are those of `go.mod` on 2026-12-06.
+Versions are those of `go.mod` on 2026-12-07.
 
 ## Stack
 
 - **Go 1.27.3, one binary, no cgo.** Pure-Go SQLite (`modernc.org/sqlite` v1.61.0) with FTS5, so the release is a single binary and CI builds with `CGO_ENABLED=0`. ([memorycard-v0-episodic-2](works/memorycard-v0-episodic/decisions.md))
-- **MCP server: the official `github.com/modelcontextprotocol/go-sdk` v1.8.0.** Open: no decision of the owner records why this SDK.
+- **MCP server: the official `github.com/modelcontextprotocol/go-sdk` v1.9.1.** Open: no decision of the owner records why this SDK. v1.9.0 for its server-side compliance with MCP 2026-07-28 ([mcp-spec-2026-07-28-2](works/mcp-spec-2026-07-28/decisions.md)), then v1.9.1 for its fix of integer tool arguments written as `1.0` or `1e0` ([mcp-spec-2026-07-28-11](works/mcp-spec-2026-07-28/decisions.md)).
+- **Claude Code plugin format.** `plugin/` and `.claude-plugin/marketplace.json`: one `/plugin install` sets up the MCP server and the hooks. ([claude-code-plugin-1](works/claude-code-plugin/decisions.md), [claude-code-plugin-4](works/claude-code-plugin/decisions.md))
 - **Embedder: a local ollama with `bge-m3`, optional.** Without it search falls back to BM25 and says `mode: lexical`. Open: no decision of the owner records the choice of `bge-m3`; `MEMORYCARD_EMBED_MODEL` changes it.
 - **Benchmarks.** LongMemEval_S runs through `cmd/mc-bench` (retrieval) and `cmd/mc-qa` (end-to-end); LoCoMo runs only through `cmd/mc-qa` with `-dataset locomo`. The end-to-end reader and judge is `gpt-6.1-sol` through the Codex CLI. ([longmemeval-benchmark-10](works/longmemeval-benchmark/decisions.md)) Benchmark embeddings are cached by content, in a decorator the production code does not use. ([longmemeval-benchmark-1](works/longmemeval-benchmark/decisions.md))
 
@@ -19,4 +20,4 @@ Tagging does not install. Installing a release on the owner's machine means: bac
 
 Delivery default: one branch and one pull request per work. ([audit-2026-12-06-4](works/audit-2026-12-06/decisions.md))
 
-Versioning: Open. What exists today: git tags `vX.Y.Z` on the repository root, and a push of a `v*` tag runs `.github/workflows/release.yml`, which runs the tests and `goreleaser`.
+Versioning: Open. The plugin's `plugin.json` version equals the binary's tag and is raised in the release commit. ([claude-code-plugin-4](works/claude-code-plugin/decisions.md)) What exists today: git tags `vX.Y.Z` on the repository root, and a push of a `v*` tag runs `.github/workflows/release.yml`, which runs the tests and `goreleaser`.
