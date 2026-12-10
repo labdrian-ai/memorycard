@@ -15,7 +15,7 @@ memory they can save to and search by meaning, across sessions and across
 agents, without a service or a cloud account. It speaks MCP, so it works with
 Claude Code, Codex, OpenCode, Pi and any other MCP client.
 
-Status: v0.5.0, episodic memory (decisions, fixes, discoveries, session summaries).
+Status: v0.5.1, episodic memory (decisions, fixes, discoveries, session summaries).
 
 ## Why
 
