@@ -260,8 +260,8 @@ title is the item's first sentence, cut at 100 characters on a word boundary.
 The items, every chunk included, are embedded together before they are saved,
 in requests of at most 16 texts, waiting at most 10 seconds; if that fails,
 none is skipped as a near-duplicate, and what cannot be embedded stays pending
-for `memorycard embed`. Each item then gets the same hints a
-single save gives, compared only with memories saved before it. A last line
+until a later catch-up or `memorycard embed`. Each item then gets the same hints
+a single save gives, compared only with memories saved before it. A last line
 reports the counts: `captured: 3 saved, 2 skipped (1 too short, 1 duplicate)`.
 
 `capture --from claude-subagent` is the form for a Claude Code hook: it reads
@@ -277,7 +277,7 @@ hook never fails the session. An unknown `--from` value exits 2.
 
 `save --defer-embed` stores the memory without calling the embedder (no vector,
 no similar-memory hints); `memorycard stats` counts it under `without
-embedding` until `memorycard embed` indexes it.
+embedding` until `memorycard embed`, or the catch-up below, indexes it.
 
 ### Catching up pending memories
 
@@ -320,8 +320,8 @@ ignored. Only a bad `--from` or a missing verb exits 2.
   characters) is embedded, so a search by meaning can return it. The command
   waits at most 10 s for the embedder. With the embedder off, down or slower
   than that, the memory stays saved without a vector (on a failure the reason
-  goes to stderr). `memorycard embed` indexes it later, and adds the further
-  chunks of a long summary.
+  goes to stderr). A later catch-up or `memorycard embed` indexes it; only
+  `embed` adds the further chunks of a long summary.
 - In what is left of those 10 s, it catches up other memories (see below).
 
 ### Session digest (`memorycard context`, `mem_context`)

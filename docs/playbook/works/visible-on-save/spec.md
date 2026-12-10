@@ -40,6 +40,8 @@ On 2026-12-10, on copies of the store, with `bge-m3` on CPU (i9-12900H).
 
 On the built branch, the same day: on a store copy with 236 pending memories, one `session ingest` took 10.0 s and embedded its summary and 4 others, and the summary was first for a Spanish and for an English query by meaning. `mc-accept` gave hit@5 85, 80, 91 and 83 % with `main` and with the branch.
 
+At the close, the same day: a `capture` started 3 s after 1, 3 and 6 others, with 236 pending memories, still skipped its 3 near-duplicates every time. It took 10.0 s with the branch, against 0.7 to 2.0 s with `main`, as long as there is a backlog.
+
 ## Units
 
 | Unit | What | Check | Status |
