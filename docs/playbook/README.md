@@ -5,7 +5,7 @@ Owner: Adrian Labrador (labdrian-ai).
 
 ## Open work
 
-Open: [visible-on-save](works/visible-on-save/spec.md), a session summary is embedded when it is saved and pending memories are caught up, accepted on 2026-12-10 and to be shipped as v0.5.1. Next: its unit U1, on branch `fix/visible-on-save`.
+Open: [visible-on-save](works/visible-on-save/spec.md), a session summary is embedded when it is saved and pending memories are caught up, accepted on 2026-12-10 and to be shipped as v0.5.1. U1 to U3 were built and read by the `reviewer` agent on 2026-12-10, on branch `fix/visible-on-save`, not pushed. Next: close the work, then its pull request and `v0.5.1`; the release decides whether to run `embed` on the owner's store.
 
 Before it, [measure-and-clean](works/measure-and-clean/spec.md) closed on 2026-12-07, merged in pull request #31 and tagged `v0.4.0`; that build was installed on the owner's machine the same day, so the usage log starts then.
 

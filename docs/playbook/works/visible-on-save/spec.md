@@ -38,6 +38,8 @@ On 2026-12-10, on copies of the store, with `bge-m3` on CPU (i9-12900H).
 - The first window of 236 pending memories: 334 s. A full `embed` was stopped after 16 memories in 635 s.
 - With the 8,904 further-chunk vectors of 2,632 memories deleted, hit@5 on `gold`, `gold2`, `gold3`, `gold5` was 85, 80, 91 and 83 %, the same as with them.
 
+On the built branch, the same day: on a store copy with 236 pending memories, one `session ingest` took 10.0 s and embedded its summary and 4 others, and the summary was first for a Spanish and for an English query by meaning. `mc-accept` gave hit@5 85, 80, 91 and 83 % with `main` and with the branch.
+
 ## Units
 
 | Unit | What | Check | Status |
