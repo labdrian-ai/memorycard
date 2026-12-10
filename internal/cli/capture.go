@@ -22,10 +22,10 @@ const (
 	captureMinRunes = 60
 )
 
-// captureEmbedTimeout bounds how long capture waits for the embedder. Nothing
-// is saved before it answers, and the hook that runs capture kills it after
-// 20 s, so the wait has to end well before that. A variable so tests can
-// shorten it.
+// captureEmbedTimeout bounds how long capture and session ingest wait for the
+// embedder. capture saves nothing before it answers, and the hook that runs it
+// kills it after 20 s, so the wait has to end well before that. A variable so
+// tests can shorten it.
 var captureEmbedTimeout = 10 * time.Second
 
 // Reasons capture gives for not saving an item.

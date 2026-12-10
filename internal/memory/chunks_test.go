@@ -423,3 +423,34 @@ func TestChunkBackfillPicksALongBodyWithANul(t *testing.T) {
 		t.Errorf("chunks = %d, want %d", c, want)
 	}
 }
+
+func TestFirstWindowsOfEveryPartLeaveTheFurtherChunksPending(t *testing.T) {
+	ctx := context.Background()
+	fe := &fakeEmbedder{fn: axis}
+	s := withEmbedder(t, fe)
+	r := save(t, s, SaveInput{Project: "p", Title: "T", Body: longBody(HardCapBytes+1000, 0, ""), DeferEmbed: true})
+	if len(r.Parts) < 2 {
+		t.Fatalf("test body too short: parts %v", r.Parts)
+	}
+	got, err := s.EmbedFirstWindows(ctx, r.Parts)
+	if err != nil || got != len(r.Parts) {
+		t.Fatalf("EmbedFirstWindows = %d, %v, want %d", got, err, len(r.Parts))
+	}
+	if len(fe.kinds) != 1 || len(fe.seen) != len(r.Parts) {
+		t.Errorf("embed calls = %d texts = %d, want one call with %d texts", len(fe.kinds), len(fe.seen), len(r.Parts))
+	}
+	if c := count(t, s, `select count(*) from vectors`); c != len(r.Parts) {
+		t.Errorf("vectors rows = %d, want %d", c, len(r.Parts))
+	}
+	if c := count(t, s, `select count(*) from vector_chunks`); c != 0 {
+		t.Errorf("vector_chunks rows = %d, want 0", c)
+	}
+	if n, err := s.EmbedPending(ctx, 100); err != nil || n != len(r.Parts) {
+		t.Fatalf("EmbedPending = %d, %v, want the %d long parts", n, err, len(r.Parts))
+	}
+	for _, id := range r.Parts {
+		if chunkCount(t, s, id) == 0 {
+			t.Errorf("part #%d got no further chunks", id)
+		}
+	}
+}

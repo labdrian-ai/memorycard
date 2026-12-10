@@ -295,7 +295,7 @@ ignored. Only a bad `--from` or a missing verb exits 2.
   characters, the list to 1500 bytes). Key Technical Concepts, Files and Code and
   Optional Next Step are dropped. Headings may read `1. X`, `1. **X**`, `## 1. X`
   or lowercase. A summary without those sections is kept as its first 4096 bytes.
-  The body is capped at 16 KB so it stays one memory.
+  The body is capped at 64 KB so it stays one memory.
 - Title: `Session YYYY-MM-DD · <project> · <first line of the primary request>`
   (80 characters). The first body line is `Date: <ISO start> · cwd: <cwd> ·
   transcript: <path>`; the date is the timestamp of the transcript's first line,
@@ -306,8 +306,12 @@ ignored. Only a bad `--from` or a missing verb exits 2.
   KEY/PASSWORD/SECRET/TOKEN assignments, `Bearer` tokens, `ghp_`/`gho_`/
   `github_pat_`, `sk-` and AWS `AKIA` keys, JWTs, PEM blocks and `user:pass@`
   in URLs.
-- The memory is saved without embedding, so the hook returns fast; run
-  `memorycard embed` to index it.
+- The memory is saved first, then its first window (title and first 1500
+  characters) is embedded, so a search by meaning can return it. The command
+  waits at most 10 s for the embedder. With the embedder off, down or slower
+  than that, the memory stays saved without a vector (on a failure the reason
+  goes to stderr). `memorycard embed` indexes it later, and adds the further
+  chunks of a long summary.
 
 ### Session digest (`memorycard context`, `mem_context`)
 

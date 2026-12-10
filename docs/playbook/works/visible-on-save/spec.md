@@ -42,7 +42,7 @@ On 2026-12-10, on copies of the store, with `bge-m3` on CPU (i9-12900H).
 
 | Unit | What | Check | Status |
 |---|---|---|---|
-| U1 | Behaviour 1 | Written first and seen failing: after `session ingest` the summary and every part have a vector; with a failing or hanging embedder the summary is saved, and the command exits 0 within the limit. The `session ingest` half of `TestIngestAndDeferredSaveLeaveNoVector` changes; the `--defer-embed` half stays. | Pending |
+| U1 | Behaviour 1 | Written first and seen failing: after `session ingest` the summary and every part have a vector; with a failing or hanging embedder the summary is saved, and the command exits 0 within the limit. The `session ingest` half of `TestIngestAndDeferredSaveLeaveNoVector` changes; the `--defer-embed` half stays. | Done |
 | U2 | Behaviour 3 | With a long and a short pending memory, every first window reaches the embedder before any further chunk, and `embed` ends with none pending. | Pending |
 | U3 | Behaviour 2 | A pending memory has a vector after a later `session ingest` or `capture`; with a slow embedder the command ends within the limit, with its own memories embedded first. | Pending |
 

@@ -260,8 +260,8 @@ func (a *app) session(args []string) (code int) {
 }
 
 // ingest saves the compact summary of one PostCompact event as the session's
-// memory, without embedding it: the hook must return fast, and `embed` indexes
-// it later.
+// memory, then embeds the first window of it, so that a search by meaning can
+// return it. The hook waits for it, so the wait ends at captureEmbedTimeout.
 func (a *app) ingest(ctx context.Context) error {
 	var ev hookEvent
 	if err := json.NewDecoder(a.in).Decode(&ev); err != nil {
@@ -305,10 +305,24 @@ func (a *app) ingest(ctx context.Context) error {
 		return err
 	}
 	defer closeDB()
-	_, err = svc.Save(ctx, memory.SaveInput{
+	res, err := svc.Save(ctx, memory.SaveInput{
 		Project: proj, Scope: "project", Type: "session_summary",
 		Title: memory.RedactSecrets(title), Body: body,
 		TopicKey: "session/" + strings.TrimSpace(ev.SessionID), DeferEmbed: true,
 	})
-	return err
+	if err != nil {
+		return err
+	}
+	ids := res.Parts
+	if len(ids) == 0 {
+		ids = []int64{res.ID}
+	}
+	embedCtx, cancel := context.WithTimeout(ctx, captureEmbedTimeout)
+	defer cancel()
+	// The summary is saved: a failure here is not returned, as session would
+	// report the whole event as skipped.
+	if _, err := svc.EmbedFirstWindows(embedCtx, ids); err != nil {
+		fmt.Fprintf(a.err, "session ingest saved the summary, embedding pending: %v\n", err)
+	}
+	return nil
 }

@@ -97,6 +97,17 @@ func (s *Service) neighbours(ctx context.Context, in SaveInput, ids []int64, res
 // with DeferEmbed use it to share one batch. On error nothing is stored and
 // the memories stay pending for EmbedPending.
 func (s *Service) EmbedMemories(ctx context.Context, ids []int64) (int, error) {
+	return s.embedMemories(ctx, ids, false)
+}
+
+// EmbedFirstWindows is EmbedMemories for the first window of each memory only,
+// all a search by meaning needs to return it. The further chunks of a long one
+// stay pending for EmbedPending.
+func (s *Service) EmbedFirstWindows(ctx context.Context, ids []int64) (int, error) {
+	return s.embedMemories(ctx, ids, true)
+}
+
+func (s *Service) embedMemories(ctx context.Context, ids []int64, firstOnly bool) (int, error) {
 	if s.embedder == nil || len(ids) == 0 {
 		return 0, nil
 	}
@@ -125,6 +136,9 @@ func (s *Service) EmbedMemories(ctx context.Context, ids []int64) (int, error) {
 			return 0, err
 		}
 		cs := embedChunks(title, body)
+		if firstOnly {
+			cs = cs[:1]
+		}
 		pending = append(pending, id)
 		chunks = append(chunks, len(cs))
 		titles = append(titles, title)

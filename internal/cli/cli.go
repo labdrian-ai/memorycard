@@ -98,9 +98,11 @@ commands:
                            session/<id>, updated on each compaction): the
                            request, errors, problem solving, pending and current
                            work sections plus a trimmed list of user messages,
-                           secrets redacted, saved without embedding; a subagent
-                           event (agent_id) is ignored; prints nothing and
-                           exits 0 even on bad input (reason on stderr)
+                           secrets redacted, saved, then its first window
+                           embedded (10 s at most; a failure leaves it saved
+                           without a vector); a subagent event (agent_id) is
+                           ignored; prints nothing and exits 0 even on bad
+                           input (reason on stderr)
   project                print the project the other commands resolve
   stats                    counts and embedding backlog
   embed  [--limit N]       embed every memory that has no vector yet, N per batch;
