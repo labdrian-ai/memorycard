@@ -22,10 +22,10 @@ const (
 	captureMinRunes = 60
 )
 
-// captureEmbedTimeout bounds how long capture waits for the embedder. Nothing
-// is saved before it answers, and the hook that runs capture kills it after
-// 20 s, so the wait has to end well before that. A variable so tests can
-// shorten it.
+// captureEmbedTimeout bounds how long capture and session ingest wait for the
+// embedder. capture saves nothing before it answers, and the hook that runs it
+// kills it after 20 s, so the wait has to end well before that. A variable so
+// tests can shorten it.
 var captureEmbedTimeout = 10 * time.Second
 
 // Reasons capture gives for not saving an item.
@@ -124,7 +124,8 @@ func skipReason(item string) string {
 // memory of the project already says is skipped, named and logged; without an
 // embedder, or when it fails or takes longer than captureEmbedTimeout, only
 // identical content is skipped. A last line
-// counts what was saved and skipped, and why.
+// counts what was saved and skipped, and why. In what is left of that time it
+// then catches up memories that have no vector.
 //
 // With --transcript, the memories go to the project of the repository the
 // subagent's transcript names most, when that is not the working directory's
@@ -231,7 +232,17 @@ func (a *app) saveLearnings(ctx context.Context, svc *memory.Service, items []st
 	}
 	fmt.Fprintf(a.out, "captured: %d saved, %d skipped%s\n", nSaved,
 		len(items)-nSaved, skipDetail(skipped))
+	if gateErr == nil && embedErr == nil {
+		catchUp(embedCtx, svc)
+	}
 	return 0
+}
+
+// catchUp spends what is left of ctx on memories that were saved without a
+// vector. Its error is dropped: running out of time is how it normally ends,
+// and what is left stays pending, which stats counts.
+func catchUp(ctx context.Context, svc *memory.Service) {
+	_, _ = svc.CatchUp(ctx)
 }
 
 // skipDetail lists the skip reasons with their counts, in a fixed order.

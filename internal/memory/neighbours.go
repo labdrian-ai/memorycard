@@ -97,6 +97,61 @@ func (s *Service) neighbours(ctx context.Context, in SaveInput, ids []int64, res
 // with DeferEmbed use it to share one batch. On error nothing is stored and
 // the memories stay pending for EmbedPending.
 func (s *Service) EmbedMemories(ctx context.Context, ids []int64) (int, error) {
+	return s.embedMemories(ctx, ids, false)
+}
+
+// EmbedFirstWindows is EmbedMemories for the first window of each memory only,
+// all a search by meaning needs to return it. The further chunks of a long one
+// stay pending for EmbedPending.
+func (s *Service) EmbedFirstWindows(ctx context.Context, ids []int64) (int, error) {
+	return s.embedMemories(ctx, ids, true)
+}
+
+// CatchUp embeds the first window of the active memories that have no vector
+// for the current model, newest first, until none is left or ctx ends. Each
+// memory goes in its own request, so what was embedded when the time ran out is
+// kept, and one the embedder rejects does not keep the older ones pending. It
+// returns how many it embedded, and the last error.
+func (s *Service) CatchUp(ctx context.Context) (int, error) {
+	if s.embedder == nil {
+		return 0, nil
+	}
+	rows, err := s.db.SQL().QueryContext(ctx,
+		`select m.id from memories m left join vectors v on v.memory_id = m.id and v.model = ?
+		 where v.memory_id is null and m.status = 'active'
+		 order by m.created_at desc, m.id desc`, s.embedder.Model())
+	if err != nil {
+		return 0, err
+	}
+	var ids []int64
+	for rows.Next() {
+		var id int64
+		if err := rows.Scan(&id); err != nil {
+			rows.Close()
+			return 0, err
+		}
+		ids = append(ids, id)
+	}
+	rows.Close()
+	if err := rows.Err(); err != nil {
+		return 0, err
+	}
+	total := 0
+	var failed error
+	for _, id := range ids {
+		n, err := s.EmbedFirstWindows(ctx, []int64{id})
+		total += n
+		if err != nil {
+			failed = err
+			if ctx.Err() != nil {
+				break
+			}
+		}
+	}
+	return total, failed
+}
+
+func (s *Service) embedMemories(ctx context.Context, ids []int64, firstOnly bool) (int, error) {
 	if s.embedder == nil || len(ids) == 0 {
 		return 0, nil
 	}
@@ -125,6 +180,9 @@ func (s *Service) EmbedMemories(ctx context.Context, ids []int64) (int, error) {
 			return 0, err
 		}
 		cs := embedChunks(title, body)
+		if firstOnly {
+			cs = cs[:1]
+		}
 		pending = append(pending, id)
 		chunks = append(chunks, len(cs))
 		titles = append(titles, title)
@@ -145,7 +203,12 @@ func (s *Service) EmbedMemories(ctx context.Context, ids []int64) (int, error) {
 	for i, id := range pending {
 		mine := vecs[:chunks[i]]
 		vecs = vecs[chunks[i]:]
-		if err := s.putVectors(ctx, id, titles[i], bodies[i], mine[0], mine[1:]); err != nil {
+		if firstOnly {
+			err = s.putFirstWindow(ctx, id, titles[i], bodies[i], mine[0])
+		} else {
+			err = s.putVectors(ctx, id, titles[i], bodies[i], mine[0], mine[1:])
+		}
+		if err != nil {
 			return i, err
 		}
 	}

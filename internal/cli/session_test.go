@@ -4,6 +4,8 @@ import (
 	"crypto/sha256"
 	"encoding/json"
 	"fmt"
+	"net/http"
+	"net/http/httptest"
 	"os"
 	"os/exec"
 	"path/filepath"
@@ -348,29 +350,92 @@ func TestSaveWithoutRedactionExtrasLeavesSecretsAsToday(t *testing.T) {
 	}
 }
 
-func TestIngestAndDeferredSaveLeaveNoVector(t *testing.T) {
+func TestDeferredSaveLeavesNoVector(t *testing.T) {
 	var batches []int
 	srv := embedServer(t, &batches)
 	on := map[string]string{"MEMORYCARD_EMBED": "on", "MEMORYCARD_OLLAMA_URL": srv.URL}
 
 	db := newDB(t)
-	if code, out, errOut := ingest(t, db, on, hook(t, nil)); code != 0 || out != "" || errOut != "" {
-		t.Fatalf("ingest: code=%d out=%q err=%q", code, out, errOut)
-	}
-	if code, out, _ := runEnv(t, db, on, "", "save", "--defer-embed", "--title", "Deferred", "--body", "later"); code != 0 || !strings.Contains(out, "created #2") {
+	if code, out, _ := runEnv(t, db, on, "", "save", "--defer-embed", "--title", "Deferred", "--body", "later"); code != 0 || !strings.Contains(out, "created #1") {
 		t.Fatalf("save --defer-embed: code=%d out=%q", code, out)
 	}
 	if len(batches) != 0 {
 		t.Errorf("embedder called %d times, want none", len(batches))
 	}
-	if _, out, _ := runEnv(t, db, on, "", "stats"); !strings.Contains(out, "without embedding: 2") {
-		t.Errorf("stats = %q, want without embedding: 2", out)
+	if _, out, _ := runEnv(t, db, on, "", "stats"); !strings.Contains(out, "without embedding: 1") {
+		t.Errorf("stats = %q, want without embedding: 1", out)
 	}
-	if code, out, _ := runEnv(t, db, on, "", "embed"); code != 0 || out != "embedded 2\n" {
+	if code, out, _ := runEnv(t, db, on, "", "embed"); code != 0 || out != "embedded 1\n" {
 		t.Errorf("embed: code=%d out=%q", code, out)
 	}
 	if _, out, _ := runEnv(t, db, on, "", "stats"); !strings.Contains(out, "without embedding: 0") {
 		t.Errorf("stats after embed = %q", out)
+	}
+}
+
+// longSummary is a compact summary whose stored body takes several windows.
+func longSummary(word string) string {
+	return "1. Primary Request and Intent:\n   " + strings.Repeat(word+" ", 1000) + "\n"
+}
+
+func TestSessionIngestEmbedsTheFirstWindowOfTheSummary(t *testing.T) {
+	var batches []int
+	srv := embedServer(t, &batches)
+	on := map[string]string{"MEMORYCARD_EMBED": "on", "MEMORYCARD_OLLAMA_URL": srv.URL}
+	db := newDB(t)
+	// A later compaction of the session edits the memory, which drops its
+	// vector, so it is embedded again.
+	for i, word := range []string{"first", "second"} {
+		code, out, errOut := ingest(t, db, on, hook(t, map[string]any{"compact_summary": longSummary(word)}))
+		if code != 0 || out != "" || errOut != "" {
+			t.Fatalf("ingest %d: code=%d out=%q err=%q", i+1, code, out, errOut)
+		}
+		if len(batches) != i+1 || batches[i] != 1 {
+			t.Fatalf("after ingest %d: embed requests %v, want one input per ingest", i+1, batches)
+		}
+		if n := statsLine(t, db, on, "without embedding: "); n != "0" {
+			t.Errorf("after ingest %d: without embedding = %s, want 0", i+1, n)
+		}
+	}
+}
+
+func TestSessionIngestKeepsTheSummaryWhenEmbeddingFails(t *testing.T) {
+	f := &fakeOllama{fail: true, vec: func(string) []float32 { return []float32{1, 0, 0} }}
+	env := f.start(t)
+	db := newDB(t)
+	code, out, errOut := ingest(t, db, env, hook(t, nil))
+	if code != 0 || out != "" || !strings.Contains(errOut, "embedding pending:") {
+		t.Fatalf("ingest: code=%d out=%q err=%q", code, out, errOut)
+	}
+	oneSession(t, db)
+	if n := statsLine(t, db, env, "without embedding: "); n != "1" {
+		t.Errorf("without embedding = %s, want 1", n)
+	}
+}
+
+func TestSessionIngestDoesNotWaitForAHangingEmbedder(t *testing.T) {
+	old := captureEmbedTimeout
+	captureEmbedTimeout = 100 * time.Millisecond
+	t.Cleanup(func() { captureEmbedTimeout = old })
+
+	release := make(chan struct{})
+	srv := httptest.NewServer(http.HandlerFunc(func(http.ResponseWriter, *http.Request) { <-release }))
+	t.Cleanup(srv.Close)
+	t.Cleanup(func() { close(release) })
+	env := map[string]string{"MEMORYCARD_EMBED": "on", "MEMORYCARD_OLLAMA_URL": srv.URL}
+
+	db := newDB(t)
+	began := time.Now()
+	code, out, errOut := ingest(t, db, env, hook(t, nil))
+	if took := time.Since(began); took > 5*time.Second {
+		t.Errorf("ingest took %s with a hanging embedder", took)
+	}
+	if code != 0 || out != "" || !strings.Contains(errOut, "embedding pending:") {
+		t.Fatalf("ingest: code=%d out=%q err=%q", code, out, errOut)
+	}
+	oneSession(t, db)
+	if n := statsLine(t, db, env, "without embedding: "); n != "1" {
+		t.Errorf("without embedding = %s, want 1", n)
 	}
 }
 

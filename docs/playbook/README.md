@@ -5,7 +5,9 @@ Owner: Adrian Labrador (labdrian-ai).
 
 ## Open work
 
-No work open. [measure-and-clean](works/measure-and-clean/spec.md) closed on 2026-12-07, merged in pull request #31 and tagged `v0.4.0`; that build was installed on the owner's machine the same day, so the usage log starts then.
+[visible-on-save](works/visible-on-save/spec.md), a session summary is embedded when it is saved and pending memories are caught up, closed on 2026-12-10, in pull request [#36](https://github.com/labdrian-ai/memorycard/pull/36), not merged. Next: its merge, then `v0.5.1` in a pull request of its own; the release decides whether to run `embed` on the owner's store (236 active memories had no vector at the close).
+
+Before it, [measure-and-clean](works/measure-and-clean/spec.md) closed on 2026-12-07, merged in pull request #31 and tagged `v0.4.0`; that build was installed on the owner's machine the same day, so the usage log starts then.
 
 Next, in order:
 
@@ -14,7 +16,7 @@ Next, in order:
 
 Also open, from Andres Frei's branch `feat/mcp-spec-2026-07-28`:
 
-- Works [claude-code-plugin](works/claude-code-plugin/spec.md) and [mcp-spec-2026-07-28](works/mcp-spec-2026-07-28/spec.md) are closed and merged into `main` in pull request [#33](https://github.com/labdrian-ai/memorycard/pull/33) on 2026-12-09 (merge commit `b76b188`), by the owner's order ([mcp-spec-2026-07-28-12](works/mcp-spec-2026-07-28/decisions.md)). The tag `v0.5.0` is not created: until it is, `plugin.json` says 0.5.0 while the installed binary is 0.4.0, and the plugin saves no subagent learnings, without any message. The tag and the install on the owner's machine are the owner's call.
+- Works [claude-code-plugin](works/claude-code-plugin/spec.md) and [mcp-spec-2026-07-28](works/mcp-spec-2026-07-28/spec.md) are closed and merged into `main` in pull request [#33](https://github.com/labdrian-ai/memorycard/pull/33) on 2026-12-09 (merge commit `b76b188`), by the owner's order ([mcp-spec-2026-07-28-12](works/mcp-spec-2026-07-28/decisions.md)). Released as `v0.5.0` on 2026-12-09 (release commit `7cfb8ee`, pull request #35) and installed on the owner's machine the same day, by the owner's order; the store and the 0.4.0 binary were backed up under `~/.memorycard/` first.
 - Open: the hooks `SubagentStop` and `PostToolUse(SubagentHandback)` both run async, and the test that the same report arriving through both is saved once runs them one after the other. Whether two concurrent runs, with a slow embedder, save it twice was not measured.
 - The missing-`_meta` fault is go-sdk issue [#1583](https://github.com/modelcontextprotocol/go-sdk/issues/1583); when it is answered, unskip or drop `TestWireMissingMetaIsInvalidParams`. ([mcp-spec-2026-07-28-8](works/mcp-spec-2026-07-28/decisions.md))
 

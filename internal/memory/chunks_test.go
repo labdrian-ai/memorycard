@@ -267,8 +267,11 @@ func TestFailedReembedDropsChunksAndPendingRestoresThem(t *testing.T) {
 	}
 
 	fe.fail = false
-	if n, err := s.EmbedPending(ctx, 10); err != nil || n != 1 {
-		t.Fatalf("EmbedPending = %d, %v; want 1", n, err)
+	// One call for the first window, one for the further chunks.
+	for call := 1; call <= 2; call++ {
+		if n, err := s.EmbedPending(ctx, 10); err != nil || n != 1 {
+			t.Fatalf("EmbedPending call %d = %d, %v; want 1", call, n, err)
+		}
 	}
 	if c := chunkCount(t, s, id); c != wantChunks(4000)-1 {
 		t.Errorf("chunks after EmbedPending = %d, want %d", c, wantChunks(4000)-1)
@@ -319,8 +322,10 @@ func TestEmbedPendingBatchesChunksByLimit(t *testing.T) {
 	fe.fail = false
 	calls := &batchCounter{inner: fe}
 	s.SetEmbedder(calls)
-	if n, err := s.EmbedPending(ctx, 2); err != nil || n != 1 {
-		t.Fatalf("EmbedPending = %d, %v; want 1", n, err)
+	for call := 1; call <= 2; call++ {
+		if n, err := s.EmbedPending(ctx, 2); err != nil || n != 1 {
+			t.Fatalf("EmbedPending call %d = %d, %v; want 1", call, n, err)
+		}
 	}
 	if calls.max > 2 {
 		t.Errorf("largest embedder request = %d texts, limit is 2", calls.max)
@@ -421,5 +426,69 @@ func TestChunkBackfillPicksALongBodyWithANul(t *testing.T) {
 	}
 	if c, want := chunkCount(t, s, id), wantChunks(utf8.RuneCountInString(body))-1; c != want {
 		t.Errorf("chunks = %d, want %d", c, want)
+	}
+}
+
+func TestFirstWindowsOfEveryPartLeaveTheFurtherChunksPending(t *testing.T) {
+	ctx := context.Background()
+	fe := &fakeEmbedder{fn: axis}
+	s := withEmbedder(t, fe)
+	r := save(t, s, SaveInput{Project: "p", Title: "T", Body: longBody(HardCapBytes+1000, 0, ""), DeferEmbed: true})
+	if len(r.Parts) < 2 {
+		t.Fatalf("test body too short: parts %v", r.Parts)
+	}
+	got, err := s.EmbedFirstWindows(ctx, r.Parts)
+	if err != nil || got != len(r.Parts) {
+		t.Fatalf("EmbedFirstWindows = %d, %v, want %d", got, err, len(r.Parts))
+	}
+	if len(fe.kinds) != 1 || len(fe.seen) != len(r.Parts) {
+		t.Errorf("embed calls = %d texts = %d, want one call with %d texts", len(fe.kinds), len(fe.seen), len(r.Parts))
+	}
+	if c := count(t, s, `select count(*) from vectors`); c != len(r.Parts) {
+		t.Errorf("vectors rows = %d, want %d", c, len(r.Parts))
+	}
+	if c := count(t, s, `select count(*) from vector_chunks`); c != 0 {
+		t.Errorf("vector_chunks rows = %d, want 0", c)
+	}
+	if n, err := s.EmbedPending(ctx, 100); err != nil || n != len(r.Parts) {
+		t.Fatalf("EmbedPending = %d, %v, want the %d long parts", n, err, len(r.Parts))
+	}
+	for _, id := range r.Parts {
+		if chunkCount(t, s, id) == 0 {
+			t.Errorf("part #%d got no further chunks", id)
+		}
+	}
+}
+
+// Another process may embed a memory whole while a first-window write of it
+// waits for the embedder. That later, smaller write keeps what is stored.
+func TestFirstWindowWriteKeepsTheChunksStoredMeanwhile(t *testing.T) {
+	ctx := context.Background()
+	for name, write := range map[string]func(*Service, int64) error{
+		"EmbedFirstWindows": func(s *Service, id int64) error {
+			_, err := s.EmbedFirstWindows(ctx, []int64{id})
+			return err
+		},
+		"EmbedPending": func(s *Service, _ int64) error {
+			_, err := s.EmbedPending(ctx, 10)
+			return err
+		},
+	} {
+		t.Run(name, func(t *testing.T) {
+			fe := &fakeEmbedder{fn: axis}
+			s := withEmbedder(t, fe)
+			id := save(t, s, SaveInput{Project: "p", Title: "T", Body: longBody(4000, 0, ""), DeferEmbed: true}).ID
+			s.SetEmbedder(&editDuring{inner: fe, edit: func() {
+				if _, err := s.EmbedMemories(ctx, []int64{id}); err != nil {
+					t.Errorf("concurrent embed: %v", err)
+				}
+			}})
+			if err := write(s, id); err != nil {
+				t.Fatal(err)
+			}
+			if c, want := chunkCount(t, s, id), wantChunks(4000)-1; c != want {
+				t.Errorf("chunks = %d, want %d", c, want)
+			}
+		})
 	}
 }

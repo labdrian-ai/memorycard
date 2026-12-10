@@ -89,6 +89,8 @@ commands:
                            no block or no items saves nothing;
                            --transcript FILE files them under the repository
                            the subagent's transcript names most;
+                           it then embeds pending memories in what is left of
+                           the 10 s it waits for the embedder;
                            --from claude-subagent reads a SubagentStop or
                            PostToolUse(SubagentHandback) hook event instead
                            and always exits 0
@@ -98,16 +100,20 @@ commands:
                            session/<id>, updated on each compaction): the
                            request, errors, problem solving, pending and current
                            work sections plus a trimmed list of user messages,
-                           secrets redacted, saved without embedding; a subagent
-                           event (agent_id) is ignored; prints nothing and
-                           exits 0 even on bad input (reason on stderr)
+                           secrets redacted, saved, then its first window
+                           embedded (a failure leaves it saved without a
+                           vector) and pending memories after it, 10 s at most
+                           in all; a subagent event (agent_id) is ignored;
+                           prints nothing and exits 0 even on bad input (reason
+                           on stderr)
   project                print the project the other commands resolve
   stats                    counts and embedding backlog
-  embed  [--limit N]       embed every memory that has no vector yet, N per batch;
+  embed  [--limit N]       embed what is pending, N memories per batch: first the
+                           first window of every memory that has no vector yet,
+                           then the further chunks, so that in the end
                            long memories get one vector per chunk (windows of
                            1500 characters with 200 of overlap, each with the
-                           title), and memories embedded before chunking get
-                           their missing chunks
+                           title)
   import engram <path>     copy an Engram database in (read-only, resumable)
   version                  print the build version
   help
@@ -521,20 +527,24 @@ func (a *app) embed(ctx context.Context, svc *memory.Service, emb embed.Embedder
 	if fs.Parse(args) != nil {
 		return 2
 	}
-	total := 0
-	for {
-		n, err := svc.EmbedPending(ctx, *limit)
-		total += n
+	// A long memory comes back twice, for its first window and for the further
+	// chunks, and is counted once.
+	seen := map[int64]bool{}
+	for batch := 1; ; batch++ {
+		ids, err := svc.EmbedPendingIDs(ctx, *limit)
+		for _, id := range ids {
+			seen[id] = true
+		}
 		if err != nil {
-			fmt.Fprintf(a.out, "embedded %d\n", total)
+			fmt.Fprintf(a.out, "embedded %d\n", len(seen))
 			return a.fail(err)
 		}
-		if n == 0 {
+		if len(ids) == 0 {
 			break
 		}
-		fmt.Fprintf(a.err, "  embedded %d so far\n", total)
+		fmt.Fprintf(a.err, "  embedded %d so far (batch %d)\n", len(seen), batch)
 	}
-	fmt.Fprintf(a.out, "embedded %d\n", total)
+	fmt.Fprintf(a.out, "embedded %d\n", len(seen))
 	return 0
 }
 

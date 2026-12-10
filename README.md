@@ -260,8 +260,8 @@ title is the item's first sentence, cut at 100 characters on a word boundary.
 The items, every chunk included, are embedded together before they are saved,
 in requests of at most 16 texts, waiting at most 10 seconds; if that fails,
 none is skipped as a near-duplicate, and what cannot be embedded stays pending
-for `memorycard embed`. Each item then gets the same hints a
-single save gives, compared only with memories saved before it. A last line
+until a later catch-up or `memorycard embed`. Each item then gets the same hints
+a single save gives, compared only with memories saved before it. A last line
 reports the counts: `captured: 3 saved, 2 skipped (1 too short, 1 duplicate)`.
 
 `capture --from claude-subagent` is the form for a Claude Code hook: it reads
@@ -277,7 +277,17 @@ hook never fails the session. An unknown `--from` value exits 2.
 
 `save --defer-embed` stores the memory without calling the embedder (no vector,
 no similar-memory hints); `memorycard stats` counts it under `without
-embedding` until `memorycard embed` indexes it.
+embedding` until `memorycard embed`, or the catch-up below, indexes it.
+
+### Catching up pending memories
+
+A memory without a vector cannot be returned by a search by meaning. After
+embedding their own memories, `capture` and `session ingest` spend what is left
+of their 10 s embedding the first window of the other active memories that have
+none, newest first, in any project. While there is a backlog, they take the
+full 10 s; `memorycard embed` clears it. A memory the embedder rejects is passed
+over. "None" means none of the configured model: with another
+`MEMORYCARD_EMBED_MODEL` these commands replace stored vectors, as `embed` does.
 
 ### Session ingest (`memorycard session ingest`)
 
@@ -295,7 +305,7 @@ ignored. Only a bad `--from` or a missing verb exits 2.
   characters, the list to 1500 bytes). Key Technical Concepts, Files and Code and
   Optional Next Step are dropped. Headings may read `1. X`, `1. **X**`, `## 1. X`
   or lowercase. A summary without those sections is kept as its first 4096 bytes.
-  The body is capped at 16 KB so it stays one memory.
+  The body is capped at 64 KB so it stays one memory.
 - Title: `Session YYYY-MM-DD · <project> · <first line of the primary request>`
   (80 characters). The first body line is `Date: <ISO start> · cwd: <cwd> ·
   transcript: <path>`; the date is the timestamp of the transcript's first line,
@@ -306,8 +316,13 @@ ignored. Only a bad `--from` or a missing verb exits 2.
   KEY/PASSWORD/SECRET/TOKEN assignments, `Bearer` tokens, `ghp_`/`gho_`/
   `github_pat_`, `sk-` and AWS `AKIA` keys, JWTs, PEM blocks and `user:pass@`
   in URLs.
-- The memory is saved without embedding, so the hook returns fast; run
-  `memorycard embed` to index it.
+- The memory is saved first, then its first window (title and first 1500
+  characters) is embedded, so a search by meaning can return it. The command
+  waits at most 10 s for the embedder. With the embedder off, down or slower
+  than that, the memory stays saved without a vector (on a failure the reason
+  goes to stderr). A later catch-up or `memorycard embed` indexes it; only
+  `embed` adds the further chunks of a long summary.
+- In what is left of those 10 s, it catches up other memories (see below).
 
 ### Session digest (`memorycard context`, `mem_context`)
 
@@ -335,9 +350,11 @@ lifted by 15% of the gap up to its best chunk: a passage deep inside a long
 note can raise it above other long notes, but not past a note that matches
 better as a whole. Saving or editing a memory replaces all of its chunks.
 
-Memories embedded before chunking keep their single vector and stay searchable;
-`memorycard embed` adds their missing chunks (about one chunk per second on a
-CPU-only ollama).
+`memorycard embed` first embeds the first window of every memory that has no
+vector, so each can be returned by a search by meaning as soon as possible, and
+only then the further chunks. A memory with only its first window, as every
+memory embedded before chunking has, stays searchable meanwhile (about one
+chunk per second on a CPU-only ollama).
 
 ### Database schema
 
