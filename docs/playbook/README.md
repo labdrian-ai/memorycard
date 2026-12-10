@@ -5,7 +5,7 @@ Owner: Adrian Labrador (labdrian-ai).
 
 ## Open work
 
-[visible-on-save](works/visible-on-save/spec.md), a session summary is embedded when it is saved and pending memories are caught up, closed on 2026-12-10, merged in pull request [#36](https://github.com/labdrian-ai/memorycard/pull/36) on 2026-12-10 (merge commit `3a25ccc`). Next: release `v0.5.1`, in pull request [#37](https://github.com/labdrian-ai/memorycard/pull/37); after the merge, tag, edit the notes of the release goreleaser creates, and install. The release decides whether to run `embed` on the owner's store (236 active memories had no vector at the close).
+[visible-on-save](works/visible-on-save/spec.md), a session summary is embedded when it is saved and pending memories are caught up, closed on 2026-12-10 and merged in pull request [#36](https://github.com/labdrian-ai/memorycard/pull/36) (merge commit `3a25ccc`). Released as `v0.5.1` the same day (release commit `8f6bf29`, pull request [#37](https://github.com/labdrian-ai/memorycard/pull/37), merge commit `3caffc6`) and installed on the owner's machine, by the owner's order; the store and the 0.5.0 binary were backed up under `~/.memorycard/` first. `embed` then gave the 237 pending memories a vector in 346 s and was stopped, so further chunks of long memories stay pending ([visible-on-save-4](works/visible-on-save/decisions.md)).
 
 Before it, [measure-and-clean](works/measure-and-clean/spec.md) closed on 2026-12-07, merged in pull request #31 and tagged `v0.4.0`; that build was installed on the owner's machine the same day, so the usage log starts then.
 
