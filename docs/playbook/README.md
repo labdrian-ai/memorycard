@@ -11,7 +11,7 @@ Before it, [measure-and-clean](works/measure-and-clean/spec.md) closed on 2026-1
 
 Next, in order:
 
-1. After one or two weeks of log (a proposed period, not decided), read `memorycard usage` and `memorycard duplicates`; archiving is the owner's call.
+1. After one or two weeks of log (a proposed period, not decided), read `memorycard usage` and `memorycard duplicates`; archiving is the owner's call. The log started on 2026-12-07, so not before 2026-12-14.
 2. Then define the next axis of the improvement, the playbook work as an episode or the episode per session ([audit-2026-12-06-1](works/audit-2026-12-06/decisions.md)).
 
 Also open, from Andres Frei's branch `feat/mcp-spec-2026-07-28`:
