@@ -74,3 +74,36 @@ func TestUsageDescribesEmbedChunks(t *testing.T) {
 		t.Errorf("usage does not describe chunked embedding:\n%s", out)
 	}
 }
+
+func TestEmbedDoesEveryFirstWindowBeforeAnyFurtherChunk(t *testing.T) {
+	db := newDB(t)
+	// The long memories have the lower ids, so id order alone would embed all
+	// their chunks before the short one's only window.
+	run(t, db, "", "save", "--title", "long one", "--body", "HEAD "+strings.Repeat("word ", 1000))
+	run(t, db, "", "save", "--title", "long two", "--body", "HEAD "+strings.Repeat("term ", 1000))
+	run(t, db, "", "save", "--title", "short", "--body", "HEAD only")
+	f := &fakeOllama{vec: func(string) []float32 { return []float32{1, 0, 0} }}
+	on := f.start(t)
+	code, out, errOut := runEnv(t, db, on, "", "embed", "--limit", "1")
+	if code != 0 || out != "embedded 3\n" {
+		t.Fatalf("embed: code=%d out=%q err=%q", code, out, errOut)
+	}
+	var texts []string
+	for _, c := range f.calls {
+		texts = append(texts, c...)
+	}
+	if len(texts) <= 3 {
+		t.Fatalf("embedded %d texts, want the further chunks too", len(texts))
+	}
+	for i, text := range texts {
+		if first := strings.Contains(text, "\nHEAD"); first != (i < 3) {
+			t.Errorf("text %d of %d: first window = %v, want the 3 first windows ahead of every chunk", i, len(texts), first)
+		}
+	}
+	if n := statsLine(t, db, on, "without embedding: "); n != "0" {
+		t.Errorf("without embedding = %s, want 0", n)
+	}
+	if code, out, errOut := runEnv(t, db, on, "", "embed"); code != 0 || out != "embedded 0\n" {
+		t.Errorf("second embed: code=%d out=%q err=%q, want nothing pending", code, out, errOut)
+	}
+}

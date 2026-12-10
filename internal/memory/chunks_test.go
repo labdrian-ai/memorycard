@@ -267,8 +267,11 @@ func TestFailedReembedDropsChunksAndPendingRestoresThem(t *testing.T) {
 	}
 
 	fe.fail = false
-	if n, err := s.EmbedPending(ctx, 10); err != nil || n != 1 {
-		t.Fatalf("EmbedPending = %d, %v; want 1", n, err)
+	// One call for the first window, one for the further chunks.
+	for call := 1; call <= 2; call++ {
+		if n, err := s.EmbedPending(ctx, 10); err != nil || n != 1 {
+			t.Fatalf("EmbedPending call %d = %d, %v; want 1", call, n, err)
+		}
 	}
 	if c := chunkCount(t, s, id); c != wantChunks(4000)-1 {
 		t.Errorf("chunks after EmbedPending = %d, want %d", c, wantChunks(4000)-1)
@@ -319,8 +322,10 @@ func TestEmbedPendingBatchesChunksByLimit(t *testing.T) {
 	fe.fail = false
 	calls := &batchCounter{inner: fe}
 	s.SetEmbedder(calls)
-	if n, err := s.EmbedPending(ctx, 2); err != nil || n != 1 {
-		t.Fatalf("EmbedPending = %d, %v; want 1", n, err)
+	for call := 1; call <= 2; call++ {
+		if n, err := s.EmbedPending(ctx, 2); err != nil || n != 1 {
+			t.Fatalf("EmbedPending call %d = %d, %v; want 1", call, n, err)
+		}
 	}
 	if calls.max > 2 {
 		t.Errorf("largest embedder request = %d texts, limit is 2", calls.max)

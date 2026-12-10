@@ -155,68 +155,81 @@ func (s *Service) putVectors(ctx context.Context, id int64, title, body string, 
 	return tx.Commit()
 }
 
-// EmbedPending embeds memories that have no vector for the current model, and
-// the missing chunks of long memories that only have their chunk-0 vector (as
-// every memory embedded before chunking has), up to limit memories per call.
-// Embedder requests carry at most limit texts. It returns how many memories
-// it embedded.
+// EmbedPending is EmbedPendingIDs for callers that only count: it returns how
+// many memories the call wrote vectors to.
 func (s *Service) EmbedPending(ctx context.Context, limit int) (int, error) {
+	ids, err := s.EmbedPendingIDs(ctx, limit)
+	return len(ids), err
+}
+
+// EmbedPendingIDs works through what is not embedded yet, up to limit memories
+// per call: first the first window of every memory that has no vector for the
+// current model, then the further chunks of long memories that only have that
+// one. So a long memory is returned by two calls, and no further chunk is
+// embedded while a memory is still without a vector. Embedder requests carry at
+// most limit texts. It returns the ids it wrote vectors to; none means nothing
+// is pending.
+func (s *Service) EmbedPendingIDs(ctx context.Context, limit int) ([]int64, error) {
 	if s.embedder == nil {
-		return 0, nil
+		return nil, nil
 	}
 	rows, err := s.db.SQL().QueryContext(ctx,
 		`select m.id, m.title, m.body, (v.memory_id is null or v.model != ?) from memories m
 		 left join vectors v on v.memory_id = m.id
 		 where v.memory_id is null or v.model != ?
 		    or ((length(m.body) > ? or instr(cast(m.body as blob), x'00') > 0) and not exists (select 1 from vector_chunks c where c.memory_id = m.id))
-		 order by m.id limit ?`, s.embedder.Model(), s.embedder.Model(), EmbedBodyRunes, limit)
+		 order by (v.memory_id is null or v.model != ?) desc, m.id limit ?`,
+		s.embedder.Model(), s.embedder.Model(), EmbedBodyRunes, s.embedder.Model(), limit)
 	if err != nil {
-		return 0, err
+		return nil, err
 	}
 	type item struct {
 		id          int64
 		title, body string
-		whole       bool // no usable chunk-0 vector: embed every chunk
+		first       bool // no usable chunk-0 vector: embed that one only
 		texts       []string
 	}
 	var items []item
 	for rows.Next() {
 		var it item
-		if err := rows.Scan(&it.id, &it.title, &it.body, &it.whole); err != nil {
+		if err := rows.Scan(&it.id, &it.title, &it.body, &it.first); err != nil {
 			rows.Close()
-			return 0, err
+			return nil, err
 		}
 		items = append(items, it)
 	}
 	rows.Close()
 	if err := rows.Err(); err != nil || len(items) == 0 {
-		return 0, err
+		return nil, err
 	}
 	var texts []string
 	for i := range items {
 		it := &items[i]
-		it.texts = embedChunks(it.title, it.body)
-		if !it.whole {
-			it.texts = it.texts[1:]
+		if cs := embedChunks(it.title, it.body); it.first {
+			it.texts = cs[:1]
+		} else {
+			it.texts = cs[1:]
 		}
 		texts = append(texts, it.texts...)
 	}
 	vecs, err := s.embedAll(ctx, texts, limit)
 	if err != nil {
-		return 0, err
+		return nil, err
 	}
-	for i, it := range items {
+	var done []int64
+	for _, it := range items {
 		mine := vecs[:len(it.texts)]
 		vecs = vecs[len(it.texts):]
 		var base []float32
-		if it.whole {
-			base, mine = mine[0], mine[1:]
+		if it.first {
+			base, mine = mine[0], nil
 		}
 		if err := s.putVectors(ctx, it.id, it.title, it.body, base, mine); err != nil {
-			return i, err
+			return done, err
 		}
+		done = append(done, it.id)
 	}
-	return len(items), nil
+	return done, nil
 }
 
 // nearest returns the most similar active memory of the same project, other

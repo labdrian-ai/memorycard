@@ -339,9 +339,11 @@ lifted by 15% of the gap up to its best chunk: a passage deep inside a long
 note can raise it above other long notes, but not past a note that matches
 better as a whole. Saving or editing a memory replaces all of its chunks.
 
-Memories embedded before chunking keep their single vector and stay searchable;
-`memorycard embed` adds their missing chunks (about one chunk per second on a
-CPU-only ollama).
+`memorycard embed` first embeds the first window of every memory that has no
+vector, so each can be returned by a search by meaning as soon as possible, and
+only then the further chunks. A memory with only its first window, as every
+memory embedded before chunking has, stays searchable meanwhile (about one
+chunk per second on a CPU-only ollama).
 
 ### Database schema
 
