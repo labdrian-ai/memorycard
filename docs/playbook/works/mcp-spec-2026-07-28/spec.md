@@ -1,5 +1,7 @@
 # mcp-spec-2026-07-28
 
+Learned: 2026-12-10
+
 ## What and why
 
 memorycard's MCP server must comply with the current MCP specification, version 2026-07-28, while clients still on older versions keep working (mcp-spec-2026-07-28-3). go-sdk v1.8.0 already negotiates 2026-07-28; this work raises it to v1.9.0, which fixes server-side compliance, and proves compliance with tests at the wire level instead of trusting the SDK (mcp-spec-2026-07-28-2). For v0.5.

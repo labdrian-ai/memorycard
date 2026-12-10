@@ -1,5 +1,7 @@
 # visible-on-save
 
+Learned: 2026-12-10
+
 Delivery: one branch and one pull request per work.
 
 ## What and why

@@ -1,5 +1,7 @@
 # claude-code-plugin
 
+Learned: 2026-12-10
+
 ## What and why
 
 memorycard ships its own Claude Code plugin, so one `/plugin install` sets it up in Claude Code instead of a manual `claude mcp add` and hand-written hooks. The plugin knows nothing of playbook, and playbook knows nothing of memorycard (claude-code-plugin-1). The repository is the plugin's marketplace (claude-code-plugin-4):
