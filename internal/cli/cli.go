@@ -89,6 +89,8 @@ commands:
                            no block or no items saves nothing;
                            --transcript FILE files them under the repository
                            the subagent's transcript names most;
+                           it then embeds pending memories in what is left of
+                           the 10 s it waits for the embedder;
                            --from claude-subagent reads a SubagentStop or
                            PostToolUse(SubagentHandback) hook event instead
                            and always exits 0
@@ -99,10 +101,11 @@ commands:
                            request, errors, problem solving, pending and current
                            work sections plus a trimmed list of user messages,
                            secrets redacted, saved, then its first window
-                           embedded (10 s at most; a failure leaves it saved
-                           without a vector); a subagent event (agent_id) is
-                           ignored; prints nothing and exits 0 even on bad
-                           input (reason on stderr)
+                           embedded (a failure leaves it saved without a
+                           vector) and pending memories after it, 10 s at most
+                           in all; a subagent event (agent_id) is ignored;
+                           prints nothing and exits 0 even on bad input (reason
+                           on stderr)
   project                print the project the other commands resolve
   stats                    counts and embedding backlog
   embed  [--limit N]       embed what is pending, N memories per batch: first the

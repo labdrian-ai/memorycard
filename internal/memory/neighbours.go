@@ -107,6 +107,45 @@ func (s *Service) EmbedFirstWindows(ctx context.Context, ids []int64) (int, erro
 	return s.embedMemories(ctx, ids, true)
 }
 
+// CatchUp embeds the first window of the active memories that have no vector
+// for the current model, newest first, until none is left or ctx ends. Each
+// memory goes in its own request, so what was embedded when the time ran out is
+// kept. It returns how many it embedded.
+func (s *Service) CatchUp(ctx context.Context) (int, error) {
+	if s.embedder == nil {
+		return 0, nil
+	}
+	rows, err := s.db.SQL().QueryContext(ctx,
+		`select m.id from memories m left join vectors v on v.memory_id = m.id and v.model = ?
+		 where v.memory_id is null and m.status = 'active'
+		 order by m.created_at desc, m.id desc`, s.embedder.Model())
+	if err != nil {
+		return 0, err
+	}
+	var ids []int64
+	for rows.Next() {
+		var id int64
+		if err := rows.Scan(&id); err != nil {
+			rows.Close()
+			return 0, err
+		}
+		ids = append(ids, id)
+	}
+	rows.Close()
+	if err := rows.Err(); err != nil {
+		return 0, err
+	}
+	total := 0
+	for _, id := range ids {
+		n, err := s.EmbedFirstWindows(ctx, []int64{id})
+		total += n
+		if err != nil {
+			return total, err
+		}
+	}
+	return total, nil
+}
+
 func (s *Service) embedMemories(ctx context.Context, ids []int64, firstOnly bool) (int, error) {
 	if s.embedder == nil || len(ids) == 0 {
 		return 0, nil

@@ -279,6 +279,14 @@ hook never fails the session. An unknown `--from` value exits 2.
 no similar-memory hints); `memorycard stats` counts it under `without
 embedding` until `memorycard embed` indexes it.
 
+### Catching up pending memories
+
+A memory without a vector cannot be returned by a search by meaning. After
+embedding their own memories, `capture` and `session ingest` spend what is left
+of their 10 s embedding the first window of the other active memories that have
+none, newest first, in any project. While there is a backlog, they take the
+full 10 s; `memorycard embed` clears it.
+
 ### Session ingest (`memorycard session ingest`)
 
 `memorycard session ingest --from claude-postcompact` reads a Claude Code
@@ -312,6 +320,7 @@ ignored. Only a bad `--from` or a missing verb exits 2.
   than that, the memory stays saved without a vector (on a failure the reason
   goes to stderr). `memorycard embed` indexes it later, and adds the further
   chunks of a long summary.
+- In what is left of those 10 s, it catches up other memories (see below).
 
 ### Session digest (`memorycard context`, `mem_context`)
 
