@@ -24,7 +24,7 @@ This changes S9 of [episodic-capture](../episodic-capture/spec.md), which has `s
 
 - A background worker in the MCP server, a timer, or a new hook.
 - Dropping the vectors of further chunks. Open: measured below on the gold sets only, not on LongMemEval.
-- The possible double save when the two capture hooks run at once; it stays in "Open work".
+- The possible double save when the two capture hooks run at once; measured the same day, it does not happen ([claude-code-plugin](../claude-code-plugin/spec.md)).
 - Running `embed` on the owner's store: an install step, decided at the release.
 
 ## Technology and skills
