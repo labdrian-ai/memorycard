@@ -1,6 +1,6 @@
 {
   "name": "memorycard",
-  "version": "0.5.0",
+  "version": "0.5.1",
   "description": "Local-first memory for coding agents: MCP tools, session summaries on compaction, background embedding and a project digest at session start.",
   "author": { "name": "Andres Frei" }
 }
