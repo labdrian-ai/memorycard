@@ -459,3 +459,36 @@ func TestFirstWindowsOfEveryPartLeaveTheFurtherChunksPending(t *testing.T) {
 		}
 	}
 }
+
+// Another process may embed a memory whole while a first-window write of it
+// waits for the embedder. That later, smaller write keeps what is stored.
+func TestFirstWindowWriteKeepsTheChunksStoredMeanwhile(t *testing.T) {
+	ctx := context.Background()
+	for name, write := range map[string]func(*Service, int64) error{
+		"EmbedFirstWindows": func(s *Service, id int64) error {
+			_, err := s.EmbedFirstWindows(ctx, []int64{id})
+			return err
+		},
+		"EmbedPending": func(s *Service, _ int64) error {
+			_, err := s.EmbedPending(ctx, 10)
+			return err
+		},
+	} {
+		t.Run(name, func(t *testing.T) {
+			fe := &fakeEmbedder{fn: axis}
+			s := withEmbedder(t, fe)
+			id := save(t, s, SaveInput{Project: "p", Title: "T", Body: longBody(4000, 0, ""), DeferEmbed: true}).ID
+			s.SetEmbedder(&editDuring{inner: fe, edit: func() {
+				if _, err := s.EmbedMemories(ctx, []int64{id}); err != nil {
+					t.Errorf("concurrent embed: %v", err)
+				}
+			}})
+			if err := write(s, id); err != nil {
+				t.Fatal(err)
+			}
+			if c, want := chunkCount(t, s, id), wantChunks(4000)-1; c != want {
+				t.Errorf("chunks = %d, want %d", c, want)
+			}
+		})
+	}
+}

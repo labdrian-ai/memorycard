@@ -110,7 +110,8 @@ func (s *Service) EmbedFirstWindows(ctx context.Context, ids []int64) (int, erro
 // CatchUp embeds the first window of the active memories that have no vector
 // for the current model, newest first, until none is left or ctx ends. Each
 // memory goes in its own request, so what was embedded when the time ran out is
-// kept. It returns how many it embedded.
+// kept, and one the embedder rejects does not keep the older ones pending. It
+// returns how many it embedded, and the last error.
 func (s *Service) CatchUp(ctx context.Context) (int, error) {
 	if s.embedder == nil {
 		return 0, nil
@@ -136,14 +137,18 @@ func (s *Service) CatchUp(ctx context.Context) (int, error) {
 		return 0, err
 	}
 	total := 0
+	var failed error
 	for _, id := range ids {
 		n, err := s.EmbedFirstWindows(ctx, []int64{id})
 		total += n
 		if err != nil {
-			return total, err
+			failed = err
+			if ctx.Err() != nil {
+				break
+			}
 		}
 	}
-	return total, nil
+	return total, failed
 }
 
 func (s *Service) embedMemories(ctx context.Context, ids []int64, firstOnly bool) (int, error) {
@@ -198,7 +203,12 @@ func (s *Service) embedMemories(ctx context.Context, ids []int64, firstOnly bool
 	for i, id := range pending {
 		mine := vecs[:chunks[i]]
 		vecs = vecs[chunks[i]:]
-		if err := s.putVectors(ctx, id, titles[i], bodies[i], mine[0], mine[1:]); err != nil {
+		if firstOnly {
+			err = s.putFirstWindow(ctx, id, titles[i], bodies[i], mine[0])
+		} else {
+			err = s.putVectors(ctx, id, titles[i], bodies[i], mine[0], mine[1:])
+		}
+		if err != nil {
 			return i, err
 		}
 	}

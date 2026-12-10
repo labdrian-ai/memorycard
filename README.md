@@ -285,7 +285,9 @@ A memory without a vector cannot be returned by a search by meaning. After
 embedding their own memories, `capture` and `session ingest` spend what is left
 of their 10 s embedding the first window of the other active memories that have
 none, newest first, in any project. While there is a backlog, they take the
-full 10 s; `memorycard embed` clears it.
+full 10 s; `memorycard embed` clears it. A memory the embedder rejects is passed
+over. "None" means none of the configured model: with another
+`MEMORYCARD_EMBED_MODEL` these commands replace stored vectors, as `embed` does.
 
 ### Session ingest (`memorycard session ingest`)
 

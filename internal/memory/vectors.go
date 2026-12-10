@@ -5,6 +5,7 @@ import (
 	"encoding/binary"
 	"fmt"
 	"math"
+	"slices"
 
 	"github.com/labdrian-ai/memorycard/internal/embed"
 )
@@ -114,6 +115,18 @@ func (s *Service) embedAll(ctx context.Context, texts []string, batch int) ([][]
 // that text (an edit landed during the embed call, and that edit stores its
 // own vectors), nothing is written.
 func (s *Service) putVectors(ctx context.Context, id int64, title, body string, base []float32, extra [][]float32) error {
+	return s.writeVectors(ctx, id, title, body, base, extra, false)
+}
+
+// putFirstWindow stores the chunk-0 vector of a memory whose further chunks are
+// left for later. It writes nothing when the memory has a vector of this model
+// by now: another process stored it during the embed call, maybe with all its
+// chunks, which this smaller write would drop.
+func (s *Service) putFirstWindow(ctx context.Context, id int64, title, body string, vec []float32) error {
+	return s.writeVectors(ctx, id, title, body, vec, nil, true)
+}
+
+func (s *Service) writeVectors(ctx context.Context, id int64, title, body string, base []float32, extra [][]float32, onlyMissing bool) error {
 	tx, err := s.db.SQL().BeginTx(ctx, nil)
 	if err != nil {
 		return err
@@ -126,6 +139,16 @@ func (s *Service) putVectors(ctx context.Context, id int64, title, body string, 
 	}
 	if curTitle != title || curBody != body {
 		return nil
+	}
+	if onlyMissing {
+		var n int
+		if err := tx.QueryRowContext(ctx,
+			`select count(*) from vectors where memory_id=? and model=?`, id, s.embedder.Model()).Scan(&n); err != nil {
+			return err
+		}
+		if n > 0 {
+			return nil
+		}
 	}
 	if base != nil {
 		if _, err := tx.ExecContext(ctx,
@@ -202,6 +225,11 @@ func (s *Service) EmbedPendingIDs(ctx context.Context, limit int) ([]int64, erro
 	if err := rows.Err(); err != nil || len(items) == 0 {
 		return nil, err
 	}
+	// Nothing is stored until the whole batch is embedded, so a batch holds
+	// first windows or further chunks, never both. The first ones sort ahead.
+	if n := slices.IndexFunc(items, func(it item) bool { return !it.first }); n > 0 {
+		items = items[:n]
+	}
 	var texts []string
 	for i := range items {
 		it := &items[i]
@@ -220,11 +248,12 @@ func (s *Service) EmbedPendingIDs(ctx context.Context, limit int) ([]int64, erro
 	for _, it := range items {
 		mine := vecs[:len(it.texts)]
 		vecs = vecs[len(it.texts):]
-		var base []float32
 		if it.first {
-			base, mine = mine[0], nil
+			err = s.putFirstWindow(ctx, it.id, it.title, it.body, mine[0])
+		} else {
+			err = s.putVectors(ctx, it.id, it.title, it.body, nil, mine)
 		}
-		if err := s.putVectors(ctx, it.id, it.title, it.body, base, mine); err != nil {
+		if err != nil {
 			return done, err
 		}
 		done = append(done, it.id)
