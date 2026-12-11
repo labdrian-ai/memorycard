@@ -74,7 +74,11 @@ func run(args []string, out, errOut io.Writer, getenv func(string) string) int {
 	failed := false
 	dense, lexical := memory.New(db), memory.New(db)
 	if *golds != "" {
-		emb := embed.FromEnv(getenv)
+		emb, err := embed.FromEnv(getenv)
+		if err != nil {
+			fmt.Fprintln(errOut, "error:", err)
+			return 1
+		}
 		if emb == nil {
 			fmt.Fprintln(errOut, "error: acceptance needs the embedder (unset MEMORYCARD_EMBED=off)")
 			return 1

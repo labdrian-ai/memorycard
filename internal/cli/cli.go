@@ -125,6 +125,7 @@ environment:
                            name, then the directory name
   MEMORYCARD_EMBED         "off" disables the embedder (text search only)
   MEMORYCARD_OLLAMA_URL    ollama address (default http://localhost:11434)
+  MEMORYCARD_EMBED_URL     ollama address; wins over MEMORYCARD_OLLAMA_URL
   MEMORYCARD_EMBED_MODEL   embedding model (default bge-m3)
   MEMORYCARD_SEARCH        "dense" ranks by meaning only (default "hybrid":
                            meaning boosted by the query's keywords)
@@ -238,8 +239,12 @@ func (a *app) open() (*memory.Service, embed.Embedder, func(), error) {
 	if err != nil {
 		return nil, nil, nil, err
 	}
+	emb, err := embed.FromEnv(a.getenv)
+	if err != nil {
+		db.Close()
+		return nil, nil, nil, err
+	}
 	svc := memory.New(db)
-	emb := embed.FromEnv(a.getenv)
 	if emb != nil {
 		svc.SetEmbedder(emb)
 	}

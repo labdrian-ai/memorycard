@@ -76,7 +76,7 @@ Skills: none needed.
 
 | Unit | What | Check | Status |
 |---|---|---|---|
-| U1a | Package `internal/embed`: config, registry, shared HTTP helpers (1, 2) | Tests for provider selection, defaults, both URL variables, unknown provider, missing key, bad dimension, key fallback only at the default URL. | Pending |
+| U1a | Package `internal/embed`: config, registry, shared HTTP helpers (1, 2) | Tests for provider selection, defaults, both URL variables, unknown provider, missing key, bad dimension, key fallback only at the default URL. | Done |
 | U1b | CLI and service: invalid configuration (5), after U1a | With an invalid configuration `save`, `search` and `session ingest` work by text, the reason is on stderr, in `stats` and in the save warning, and `embed` fails with it. | Pending |
 | U2 | OpenAI, failures and retries (3, 6, 7) | Against `httptest`: request shape, order by index, batches, count mismatch, 401, 403, 429 of both kinds, 5xx, bad JSON, redirect, and the key in no error string. | Pending |
 | U3 | Gemini (4) | The same cases, plus the prefix of each kind. | Pending |

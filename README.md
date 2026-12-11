@@ -442,6 +442,7 @@ your agent instructions (`CLAUDE.md`, `AGENTS.md`) is enough to start:
 | `MEMORYCARD_PROJECT` | project name; if unset it is resolved as: a `.memorycard` file (first line) in the directory or above, the git `origin` remote name, the git root name, the directory name; a linked worktree resolves as its main checkout. Every agent started inside the same repository, worktrees included, shares one project |
 | `MEMORYCARD_EMBED=off` | disable the embedder (lexical only) |
 | `MEMORYCARD_OLLAMA_URL` | ollama endpoint |
+| `MEMORYCARD_EMBED_URL` | ollama endpoint; wins over `MEMORYCARD_OLLAMA_URL` |
 | `MEMORYCARD_EMBED_MODEL` | embedding model (default `bge-m3`) |
 | `MEMORYCARD_SEARCH=dense` | rank by meaning only. The default, `hybrid`, boosts meaning with the query's keywords and a light BM25 fusion (the mode measured in [Benchmark](#benchmark)) |
 

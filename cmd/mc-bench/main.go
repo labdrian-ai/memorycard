@@ -47,7 +47,10 @@ func run() int {
 	var emb embed.Embedder
 	var cache *bench.Cache
 	if !*lexical {
-		inner := embed.FromEnv(os.Getenv)
+		inner, err := embed.FromEnv(os.Getenv)
+		if err != nil {
+			return fail(err)
+		}
 		if inner == nil {
 			return fail(fmt.Errorf("the embedder is off (MEMORYCARD_EMBED=off); use -lexical for a BM25 run"))
 		}
