@@ -229,6 +229,8 @@ func (a *app) saveLearnings(ctx context.Context, svc *memory.Service, items []st
 	}
 	if embedErr != nil {
 		fmt.Fprintf(a.out, "warning: embedding pending: %v\n", embedErr)
+	} else if reason := svc.EmbedderError(); reason != nil && nSaved > 0 {
+		fmt.Fprintf(a.out, "warning: embedding pending: %v\n", reason)
 	}
 	fmt.Fprintf(a.out, "captured: %d saved, %d skipped%s\n", nSaved,
 		len(items)-nSaved, skipDetail(skipped))

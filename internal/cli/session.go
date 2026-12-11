@@ -306,6 +306,7 @@ func (a *app) ingest(ctx context.Context) error {
 		return err
 	}
 	defer closeDB()
+	a.noticeText(svc)
 	res, err := svc.Save(ctx, memory.SaveInput{
 		Project: proj, Scope: "project", Type: "session_summary",
 		Title: memory.RedactSecrets(title), Body: body,

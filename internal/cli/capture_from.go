@@ -127,6 +127,7 @@ func (a *app) captureEvent(ctx context.Context) int {
 		return a.fail(err)
 	}
 	defer closeDB()
+	a.noticeText(svc)
 
 	// The project is the event's cwd, worktree to main checkout, as session
 	// ingest resolves it; the transcript may move it to the repository the

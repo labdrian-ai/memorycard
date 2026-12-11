@@ -124,6 +124,8 @@ environment:
                            directory or above, the git remote name, the git root
                            name, then the directory name
   MEMORYCARD_EMBED         "off" disables the embedder (text search only)
+                           an invalid embedder configuration works as "off", with
+                           the reason on stderr; embed and duplicates fail with it
   MEMORYCARD_OLLAMA_URL    ollama address (default http://localhost:11434)
   MEMORYCARD_EMBED_URL     ollama address; wins over MEMORYCARD_OLLAMA_URL
   MEMORYCARD_EMBED_MODEL   embedding model (default bge-m3)
@@ -174,6 +176,9 @@ func Run(args []string, in io.Reader, out, errOut io.Writer, getenv func(string)
 		return 1
 	}
 	defer closeDB()
+	if cmd != "embed" && cmd != "duplicates" {
+		a.noticeText(svc)
+	}
 
 	ctx := context.Background()
 	switch cmd {
@@ -203,6 +208,15 @@ func Run(args []string, in io.Reader, out, errOut io.Writer, getenv func(string)
 		return a.importCmd(ctx, svc, rest)
 	default: // embed
 		return a.embed(ctx, svc, emb, rest)
+	}
+}
+
+// noticeText says on stderr, once, that an invalid embedder configuration
+// leaves memorycard working by text. stdout may be a protocol or a hook's
+// output, so it is never written here.
+func (a *app) noticeText(svc *memory.Service) {
+	if err := svc.EmbedderError(); err != nil {
+		fmt.Fprintf(a.err, "memorycard: %v; saving and searching by text only\n", err)
 	}
 }
 
@@ -239,13 +253,13 @@ func (a *app) open() (*memory.Service, embed.Embedder, func(), error) {
 	if err != nil {
 		return nil, nil, nil, err
 	}
-	emb, err := embed.FromEnv(a.getenv)
-	if err != nil {
-		db.Close()
-		return nil, nil, nil, err
-	}
+	// An invalid configuration does not stop memorycard: it works by text, as
+	// with MEMORYCARD_EMBED=off, and the service holds the reason.
+	emb, embErr := embed.FromEnv(a.getenv)
 	svc := memory.New(db)
-	if emb != nil {
+	if embErr != nil {
+		svc.SetEmbedderError(embErr)
+	} else if emb != nil {
 		svc.SetEmbedder(emb)
 	}
 	svc.SetHybrid(a.getenv("MEMORYCARD_SEARCH") != "dense")
@@ -517,6 +531,8 @@ func (a *app) stats(ctx context.Context, svc *memory.Service, emb embed.Embedder
 	model := "off"
 	if emb != nil {
 		model = emb.Model()
+	} else if err := svc.EmbedderError(); err != nil {
+		model = "invalid configuration: " + err.Error()
 	}
 	fmt.Fprintf(a.out, "db: %s\nmemories: %d\nactive: %d\nsuperseded: %d\narchived: %d\nwithout embedding: %d\nembedder: %s\n",
 		a.dbPath(), st.Total, st.Active, st.Superseded, st.Archived, st.WithoutEmbedding, model)
@@ -525,6 +541,9 @@ func (a *app) stats(ctx context.Context, svc *memory.Service, emb embed.Embedder
 
 func (a *app) embed(ctx context.Context, svc *memory.Service, emb embed.Embedder, args []string) int {
 	if emb == nil {
+		if err := svc.EmbedderError(); err != nil {
+			return a.fail(err)
+		}
 		return a.fail(errors.New("the embedder is off (MEMORYCARD_EMBED=off)"))
 	}
 	fs := a.flags("embed")

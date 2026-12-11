@@ -446,6 +446,8 @@ your agent instructions (`CLAUDE.md`, `AGENTS.md`) is enough to start:
 | `MEMORYCARD_EMBED_MODEL` | embedding model (default `bge-m3`) |
 | `MEMORYCARD_SEARCH=dense` | rank by meaning only. The default, `hybrid`, boosts meaning with the query's keywords and a light BM25 fusion (the mode measured in [Benchmark](#benchmark)) |
 
+An invalid embedder configuration (an unknown `MEMORYCARD_EMBED_PROVIDER`, or a bad `MEMORYCARD_EMBED_DIM`) does not stop memorycard: it works by text, as with `MEMORYCARD_EMBED=off`, and says why on stderr, in `stats` and in the warning `embedding pending: <reason>` of a save. `embed` and `duplicates` fail with the reason.
+
 ## Importing existing memories
 
 An existing Engram database can be copied in:

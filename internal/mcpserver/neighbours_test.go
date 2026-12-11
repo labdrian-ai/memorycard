@@ -2,6 +2,7 @@ package mcpserver
 
 import (
 	"context"
+	"errors"
 	"path/filepath"
 	"strings"
 	"testing"
@@ -77,5 +78,35 @@ func TestSaveResultNamesSimilarActiveMemories(t *testing.T) {
 	out, _ = call(t, cs, "mem_save", map[string]any{"title": "beta again, other words", "body": "z", "type": "decision"})
 	if strings.Contains(out, "#1 ") {
 		t.Errorf("superseded #1 still offered: %q", out)
+	}
+}
+
+func TestSaveWithAnInvalidEmbedderConfigurationCarriesTheWarning(t *testing.T) {
+	db, err := store.Open(filepath.Join(t.TempDir(), "memory.db"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { db.Close() })
+	svc := memory.New(db)
+	svc.SetEmbedderError(errors.New("MEMORYCARD_EMBED_PROVIDER is unknown: use ollama, openai or gemini"))
+	ctx := context.Background()
+	st, ct := mcp.NewInMemoryTransports()
+	ss, err := New(svc, "p").Connect(ctx, st, nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { ss.Close() })
+	cs, err := mcp.NewClient(&mcp.Implementation{Name: "test", Version: "v0"}, nil).Connect(ctx, ct, nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { cs.Close() })
+	out, isErr := call(t, cs, "mem_save", map[string]any{"title": "T", "body": "x"})
+	if isErr || strings.Count(out, "embedding pending: MEMORYCARD_EMBED_PROVIDER is unknown") != 1 {
+		t.Errorf("mem_save = %q (error %v), want the warning once", out, isErr)
+	}
+	out, isErr = call(t, cs, "mem_update", map[string]any{"id": 1, "body": "y"})
+	if isErr || strings.Count(out, "embedding pending: MEMORYCARD_EMBED_PROVIDER is unknown") != 1 {
+		t.Errorf("mem_update = %q (error %v), want the warning once", out, isErr)
 	}
 }

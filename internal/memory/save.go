@@ -62,6 +62,7 @@ type Service struct {
 	now      func() time.Time
 	embedder embed.Embedder // optional; nil means text-only
 	hybrid   bool           // fuse dense and lexical rankings when searching
+	embedErr error          // why there is no embedder when its configuration is invalid
 }
 
 // New returns a Service over db.
@@ -226,6 +227,9 @@ func (s *Service) Save(ctx context.Context, in SaveInput) (SaveResult, error) {
 		var r SaveResult
 		s.afterWrite(ctx, ids[i], p.Project, p.Title, p.Body, actions[i], &r)
 		res.Warnings = append(res.Warnings, r.Warnings...)
+	}
+	if res.Action == ActionCreated || res.Action == ActionUpdated {
+		s.warnPending(&res)
 	}
 	s.neighbours(ctx, in, ids, &res)
 	return res, nil

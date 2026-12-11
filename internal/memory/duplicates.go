@@ -63,6 +63,9 @@ type DuplicatesReport struct {
 func (s *Service) Duplicates(ctx context.Context, in DuplicatesInput) (DuplicatesReport, error) {
 	var r DuplicatesReport
 	if s.embedder == nil {
+		if s.embedErr != nil {
+			return r, s.embedErr
+		}
 		return r, ErrNoEmbedder
 	}
 	r.Model = s.embedder.Model()

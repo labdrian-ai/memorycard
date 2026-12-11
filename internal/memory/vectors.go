@@ -43,6 +43,21 @@ type Hint struct {
 // SetEmbedder enables vector indexing. Without one, Save stores text only.
 func (s *Service) SetEmbedder(e embed.Embedder) { s.embedder = e }
 
+// SetEmbedderError records why there is no embedder: its configuration is
+// invalid. The service then works as with the embedder off, but a save that
+// would have embedded warns with the reason and Duplicates fails with it.
+func (s *Service) SetEmbedderError(err error) { s.embedErr = err }
+
+// EmbedderError is the reason set by SetEmbedderError, or nil.
+func (s *Service) EmbedderError() error { return s.embedErr }
+
+// warnPending adds the warning of a write that would have been embedded, once.
+func (s *Service) warnPending(res *SaveResult) {
+	if s.embedder == nil && s.embedErr != nil {
+		res.Warnings = append(res.Warnings, fmt.Sprintf("embedding pending: %v", s.embedErr))
+	}
+}
+
 // SetHybrid makes Search fuse the dense ranking with the lexical one, so words
 // beyond the embedded part of a memory still count. It needs an embedder;
 // without one, search stays lexical.

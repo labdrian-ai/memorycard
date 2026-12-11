@@ -193,6 +193,7 @@ func (s *Service) Update(ctx context.Context, id int64, in UpdateInput) (SaveRes
 	}
 	if reembed {
 		s.afterWrite(ctx, id, cur.Project, cur.Title, cur.Body, ActionUpdated, &res)
+		s.warnPending(&res)
 	}
 	return res, nil
 }
