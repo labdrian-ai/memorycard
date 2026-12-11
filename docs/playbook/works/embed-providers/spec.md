@@ -83,11 +83,13 @@ Skills: none needed.
 | U2a | OpenAI client and its failures (3, 6) | Against `httptest`: request shape, order by index, batches, count mismatch, 401, 403, 429 of both kinds, 5xx, bad JSON, redirect, and the key in no error string. | Done |
 | U2b | Retries on 429 (7), after U2a | Against a server that answers 429: `embed` waits and retries, except for credit, spend or quota; search and save never wait for a retry; the catch-up of `capture` and `session ingest` stops at the first 429. | Done |
 | U3 | Gemini (4) | The same cases, plus the prefix of each kind. | Done |
-| U4 | Store safety and privacy (8 to 11, 13) | Held memories are not sent by `embed` nor the catch-up and are with the flag; a hosted vector survives an `embed` of another model; a chunk write that lost its first window to another model stores nothing; the request holds no credential and the store still does; migration from v5. | Pending |
+| U4a | Chunks never mix models (10) | A chunk write that lost its first window to another model stores nothing. | Pending |
+| U4b | Redaction (11), after U4a | The request to a hosted provider holds no detectable credential, in a memory or a query, and the store still does; ollama gets the text as it is. | Pending |
+| U4c | Held memories, no overwriting and `stats` (8, 9, 13), after U4b | Held memories are not sent by `embed` nor the catch-up and are with the flag; a hosted vector survives an `embed` of another model; `stats` shows the host and the held count; migration from v5. | Pending |
 | U5 | Thresholds per model (12) | With an unmeasured model nothing is skipped, hinted or named and confidence is `unknown`; with `bge-m3` the output is the same as the base build. | Pending |
 | U6 | Measure and set the values for both models | The values and counts in this spec, each accepted by the owner; a real call to each service; optional integration tests that run only with a key. | Pending |
 
-Each unit updates the usage text and `README.md` with the behaviour it changes; U4 also `SECURITY.md`, which says the only network call is to ollama. `product.md` ("no cloud account") and `technology.md` are updated at the close.
+Each unit updates the usage text and `README.md` with the behaviour it changes; U4c also `SECURITY.md`, which says the only network call is to ollama. `product.md` ("no cloud account") and `technology.md` are updated at the close.
 
 Two existing tests change: `env_test.go`, because building the embedder can now fail, and the fixtures whose fake model needs thresholds. Every other existing test passes unchanged.
 
