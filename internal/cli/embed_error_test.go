@@ -57,7 +57,7 @@ func TestInvalidEmbedderOtherCases(t *testing.T) {
 	for name, env := range map[string]map[string]string{
 		"openai without a key":    badEnv("MEMORYCARD_EMBED_PROVIDER", "openai"),
 		"dim with ollama":         badEnv("MEMORYCARD_EMBED_PROVIDER", "", "MEMORYCARD_EMBED_DIM", "5"),
-		"gemini with a key (U1b)": badEnv("MEMORYCARD_EMBED_PROVIDER", "gemini", "MEMORYCARD_EMBED_API_KEY", "sk-secret-key-123"),
+		"gemini with a bad model": badEnv("MEMORYCARD_EMBED_PROVIDER", "gemini", "MEMORYCARD_EMBED_MODEL", "gemini-embedding-001", "MEMORYCARD_EMBED_API_KEY", "sk-secret-key-123"),
 	} {
 		code, out, errOut := runEnv(t, newDB(t), env, "", "save", "--title", "T", "--body", "b")
 		if code != 0 || !strings.Contains(out, "created #1") || strings.Count(errOut, "memorycard: ") != 1 {

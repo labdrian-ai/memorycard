@@ -170,3 +170,15 @@ func TestRetryWaitEndsWithTheContext(t *testing.T) {
 		t.Errorf("err=%v calls=%d", err, s.calls)
 	}
 }
+
+func TestRetryJitterNeverPassesFiveMinutes(t *testing.T) {
+	var waits []time.Duration
+	r := retrying(&scripted{errs: []error{limit(5*time.Minute, false)}}, &waits)
+	r.jitter = func(d time.Duration) time.Duration { return d / 4 }
+	if _, err := r.Embed(context.Background(), []string{"a"}, KindDocument); err != nil {
+		t.Fatal(err)
+	}
+	if len(waits) != 1 || waits[0] != 5*time.Minute {
+		t.Errorf("waits = %v, want [5m0s]", waits)
+	}
+}

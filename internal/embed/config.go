@@ -49,14 +49,8 @@ var registry = map[string]provider{
 		defaultURL:   "https://generativelanguage.googleapis.com/v1beta",
 		keyEnv:       "GEMINI_API_KEY",
 		remote:       true,
-		build:        notYet("gemini"),
+		build:        newGemini,
 	},
-}
-
-func notYet(name string) func(Config) (Embedder, error) {
-	return func(Config) (Embedder, error) {
-		return nil, fmt.Errorf("embedding provider %q is not available in this build", name)
-	}
 }
 
 // ConfigFromEnv resolves the configuration from the environment. It returns

@@ -130,13 +130,14 @@ environment:
                            an invalid embedder configuration works as "off", with
                            the reason on stderr; embed and duplicates fail with it
   MEMORYCARD_OLLAMA_URL    ollama address (default http://localhost:11434)
-  MEMORYCARD_EMBED_PROVIDER  ollama (default) or openai; openai sends memory text
-                           and queries to that service
+  MEMORYCARD_EMBED_PROVIDER  ollama (default), openai or gemini; the last two
+                           send memory text and queries to that service
   MEMORYCARD_EMBED_URL     base URL; for ollama it wins over MEMORYCARD_OLLAMA_URL
   MEMORYCARD_EMBED_MODEL   embedding model (default bge-m3; for openai,
-                           text-embedding-3-small)
-  MEMORYCARD_EMBED_API_KEY API key; OPENAI_API_KEY is used only at the official URL
-  MEMORYCARD_EMBED_DIM     output dimension (openai only)
+                           text-embedding-3-small; for gemini, gemini-embedding-2)
+  MEMORYCARD_EMBED_API_KEY API key; OPENAI_API_KEY and GEMINI_API_KEY are
+                           used only at the provider's official URL
+  MEMORYCARD_EMBED_DIM     output dimension (openai and gemini only)
   MEMORYCARD_SEARCH        "dense" ranks by meaning only (default "hybrid":
                            meaning boosted by the query's keywords)
 `

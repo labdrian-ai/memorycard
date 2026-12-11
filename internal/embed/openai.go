@@ -7,8 +7,8 @@ import (
 	"time"
 )
 
-// openaiBatch is the most texts sent in one request.
-const openaiBatch = 100
+// hostedBatch is the most texts a hosted provider gets in one request.
+const hostedBatch = 100
 
 // hostedQueryTimeout is how long a query to a hosted service waits.
 const hostedQueryTimeout = 10 * time.Second
@@ -43,7 +43,7 @@ func newOpenAI(c Config) (Embedder, error) {
 // Model implements Embedder.
 func (o *OpenAI) Model() string { return o.identity }
 
-// Embed implements Embedder. It sends at most openaiBatch texts per request,
+// Embed implements Embedder. It sends at most hostedBatch texts per request,
 // in order; any failure fails the whole call.
 func (o *OpenAI) Embed(ctx context.Context, texts []string, kind Kind) ([][]float32, error) {
 	if kind == KindQuery && o.hosted {
@@ -56,8 +56,8 @@ func (o *OpenAI) Embed(ctx context.Context, texts []string, kind Kind) ([][]floa
 		headers["Authorization"] = "Bearer " + o.key
 	}
 	all := make([][]float32, 0, len(texts))
-	for start := 0; start < len(texts); start += openaiBatch {
-		batch := texts[start:min(start+openaiBatch, len(texts))]
+	for start := 0; start < len(texts); start += hostedBatch {
+		batch := texts[start:min(start+hostedBatch, len(texts))]
 		payload := map[string]any{"model": o.apiModel, "input": batch, "encoding_format": "float"}
 		if o.dim > 0 {
 			payload["dimensions"] = o.dim

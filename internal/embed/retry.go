@@ -45,7 +45,7 @@ func (r *Retrying) Embed(ctx context.Context, texts []string, kind Kind) ([][]fl
 		if base <= 0 {
 			base = backoff(try)
 		}
-		wait := base + r.jitter(base)
+		wait := min(base+r.jitter(base), maxRetryAfter)
 		if r.onWait != nil {
 			r.onWait(wait, err)
 		}

@@ -235,13 +235,14 @@ func TestConfigIdentity(t *testing.T) {
 	}
 }
 
-func TestNewGeminiNotYetAvailable(t *testing.T) {
-	c := cfgOf(t, map[string]string{"MEMORYCARD_EMBED_PROVIDER": "gemini", "GEMINI_API_KEY": "sk-SECRET"})
+func TestNewBuildsGemini(t *testing.T) {
+	c := cfgOf(t, map[string]string{"MEMORYCARD_EMBED_PROVIDER": "gemini", "GEMINI_API_KEY": "sk-SECRET", "MEMORYCARD_EMBED_DIM": "768"})
 	e, err := c.New()
-	if err == nil || e != nil {
-		t.Fatalf("New = %v, %v", e, err)
+	if err != nil {
+		t.Fatal(err)
 	}
-	if !strings.Contains(err.Error(), "not available in this build") || strings.Contains(err.Error(), "SECRET") {
-		t.Errorf("message = %q", err)
+	g, ok := e.(*Gemini)
+	if !ok || !g.hosted || e.Model() != "gemini:gemini-embedding-2@768" {
+		t.Errorf("New = %T %v", e, e.Model())
 	}
 }

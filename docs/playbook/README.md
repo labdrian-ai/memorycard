@@ -5,9 +5,9 @@ Owner: Adrian Labrador (labdrian-ai).
 
 ## Open work
 
-[embed-providers](works/embed-providers/spec.md): the embedding provider becomes a setting (ollama, OpenAI, Gemini). Defined by Andres Frei on 2026-12-11, on the branch `feat/embed-providers`. U1 and U2 are built. Until U4 is built, do not run this branch with a hosted provider on a real store: `embed` would send every memory, unredacted. Next: U3, Gemini, which reuses the shared helpers of `internal/embed/http.go`; then U4, whose load is evaluated before its brief. Before the pull request, `CONTRIBUTING.md` asks for an issue that agrees the approach with Adrian Labrador, since it adds a feature, a table and an exception to "no cloud account"; not opened yet. U6 needs the owner's OpenAI and Gemini keys.
+[embed-providers](works/embed-providers/spec.md): the embedding provider becomes a setting (ollama, OpenAI, Gemini). Defined by Andres Frei on 2026-12-11, on the branch `feat/embed-providers`. U1 to U3 are built. Until U4 is, do not run this branch with a hosted provider on a real store: `embed` would send every memory, unredacted. Next: U4, whose load is evaluated before its brief. Before the pull request, `CONTRIBUTING.md` asks for an issue that agrees the approach with Adrian Labrador; not opened yet. U6 needs the owner's OpenAI and Gemini keys.
 
-`v0.5.1` ([visible-on-save](works/visible-on-save/spec.md), pull requests [#36](https://github.com/labdrian-ai/memorycard/pull/36) and [#37](https://github.com/labdrian-ai/memorycard/pull/37)) was released and installed on the owner's machine on 2026-12-10, with backups of the store and the 0.5.0 binary under `~/.memorycard/`. `embed` was stopped once the pending memories had a vector, so further chunks of long memories stay pending ([visible-on-save-4](works/visible-on-save/decisions.md)).
+`v0.5.1` ([visible-on-save](works/visible-on-save/spec.md)) was released and installed on the owner's machine on 2026-12-10, with backups of the store and the 0.5.0 binary under `~/.memorycard/`. Further chunks of long memories stay pending ([visible-on-save-4](works/visible-on-save/decisions.md)).
 
 Next, in order:
 
@@ -21,6 +21,6 @@ Also open: the missing-`_meta` fault is go-sdk issue [#1583](https://github.com/
 - [product](product.md): what memorycard does and its rules.
 - [technology](technology.md): the stack, how a change is checked, delivery and versions.
 - [skills](skills.md): the tools used for each job of building it.
-- [works](works/): the nine works built before the playbook, each with its spec and its decisions. They were the feature documents of `odd/tasks/` of this repository, moved here on 2026-12-06 ([audit-2026-12-06-2](works/audit-2026-12-06/decisions.md)).
+- [works](works/): every work, each with its spec and its decisions. The nine older than the playbook came from `odd/tasks/` ([audit-2026-12-06-2](works/audit-2026-12-06/decisions.md)).
 
 Last audit: 2026-12-07, after work resolve-import-key. Contradictions: 6, resolved: 6.
