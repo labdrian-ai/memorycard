@@ -375,6 +375,14 @@ func (s *Service) afterWrite(ctx context.Context, id int64, project, title, body
 	if s.embedder == nil || (action != ActionCreated && action != ActionUpdated) {
 		return
 	}
+	// A save that only restores an archived memory counts as an update too, but
+	// edits no text, so a held memory stays held.
+	if ok, err := s.maySend(ctx, id); err != nil {
+		res.Warnings = append(res.Warnings, fmt.Sprintf("embedding pending: %v", err))
+		return
+	} else if !ok {
+		return
+	}
 	v, err := s.index(ctx, id, title, body)
 	if err != nil {
 		res.Warnings = append(res.Warnings, fmt.Sprintf("embedding pending: %v", err))

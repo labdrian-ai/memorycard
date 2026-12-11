@@ -27,10 +27,11 @@ receives the text of the memories it embeds (title and body) and of your search
 queries, and the API key in a request header. Detectable credentials are
 replaced by `[REDACTED]` in what is sent, by shape, so a credential it does not
 recognise is sent, and one in a memory over 64 KB cut between two parts may be
-too. The stored text is not changed. The memories stored before the hosted
-provider was chosen are held: they are not sent until you run
+too. The stored text is not changed. Memories saved or edited without it
+(before you chose it, with ollama or no embedder in between, for another model
+or server, or imported) are held: they are not sent until you run
 `memorycard embed --send-stored`, which says how many and to which host first.
-Memories saved or edited after that, and queries, are sent. A hosted provider
+Memories saved or edited while it is configured, and queries, are sent. A hosted provider
 does not follow redirects, and no error or output holds the key. Reports that
 matter most:
 

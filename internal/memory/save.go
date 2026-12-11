@@ -395,8 +395,12 @@ func (s *Service) write(ctx context.Context, tx *sql.Tx, in SaveInput, hash, sta
 	if err != nil {
 		return 0, "", false, err
 	}
-	id, err = r.LastInsertId()
-	return id, ActionCreated, false, err
+	if id, err = r.LastInsertId(); err != nil {
+		return 0, "", false, err
+	}
+	// The mark goes in the transaction of the text: a hosted embedder may send
+	// what it marks, and a failed save leaves neither.
+	return id, ActionCreated, false, s.mark(ctx, tx, id)
 }
 
 // restore reactivates archived memory id for a save stamped stamp, only when
@@ -443,8 +447,11 @@ func (s *Service) update(ctx context.Context, tx *sql.Tx, id int64, oldTitle, ol
 	// The stored vector describes the old text. Drop it with the edit, so a
 	// failed re-embed leaves the memory pending for EmbedPending instead of
 	// searchable by a stale vector.
-	_, err := tx.ExecContext(ctx, `delete from vectors where memory_id=?`, id)
-	return err
+	if _, err := tx.ExecContext(ctx, `delete from vectors where memory_id=?`, id); err != nil {
+		return err
+	}
+	// The edited text is the one written under this configuration.
+	return s.mark(ctx, tx, id)
 }
 
 // normalize validates and cleans in for a single memory, size cap included.

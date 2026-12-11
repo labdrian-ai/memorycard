@@ -1,7 +1,6 @@
 package cli
 
 import (
-	"context"
 	"encoding/json"
 	"io"
 	"net/http"
@@ -91,17 +90,19 @@ func threeStored(t *testing.T) string {
 	return db
 }
 
-func destinations(t *testing.T, db string) (rows int, maxID int64) {
+// marked is how many memories carry a mark.
+func marked(t *testing.T, db string) int {
 	t.Helper()
 	d, err := store.Open(db)
 	if err != nil {
 		t.Fatal(err)
 	}
 	defer d.Close()
-	if err := d.SQL().QueryRow(`select count(*), coalesce(max(max_id), 0) from embed_destinations`).Scan(&rows, &maxID); err != nil {
+	var n int
+	if err := d.SQL().QueryRow(`select count(*) from embed_marks`).Scan(&n); err != nil {
 		t.Fatal(err)
 	}
-	return rows, maxID
+	return n
 }
 
 func noKey(t *testing.T, outs ...string) {
@@ -113,7 +114,7 @@ func noKey(t *testing.T, outs ...string) {
 	}
 }
 
-func TestEmbedHoldsWhatWasStoredAndSendStoredSendsIt(t *testing.T) {
+func TestEmbedHoldsWhatWasStoredWithoutTheProviderAndSendStoredSendsIt(t *testing.T) {
 	hostedByStandIn(t)
 	db := threeStored(t)
 	srv := &textsServer{}
@@ -131,8 +132,8 @@ func TestEmbedHoldsWhatWasStoredAndSendStoredSendsIt(t *testing.T) {
 	if got := srv.sent(); got != "" {
 		t.Fatalf("plain embed sent %q", got)
 	}
-	if rows, id := destinations(t, db); rows != 1 || id != 3 {
-		t.Errorf("records = %d, recorded id = %d, want 1 and 3", rows, id)
+	if n := marked(t, db); n != 0 {
+		t.Errorf("marks = %d, want 0: embed marks nothing", n)
 	}
 	noKey(t, out, errOut)
 
@@ -180,11 +181,10 @@ func TestSendStoredWithNothingHeldIsPlainEmbed(t *testing.T) {
 	db := newDB(t)
 	srv := &textsServer{}
 	env := srv.start(t)
-	// The store is empty when the hosted embedder is first used: it records 0.
-	if code, _, e := runEnv(t, db, env, "", "stats"); code != 0 {
+	// Saved with the provider configured: marked, so not held.
+	if code, _, e := runEnv(t, db, env, "", "save", "--title", "delta title", "--body", "delta body", "--defer-embed"); code != 0 {
 		t.Fatal(e)
 	}
-	run(t, db, "", "save", "--title", "delta title", "--body", "delta body", "--defer-embed")
 	code, out, _ := runEnv(t, db, env, "", "embed", "--send-stored")
 	if code != 0 || out != "embedded 1\n" || !strings.Contains(srv.sent(), "delta") {
 		t.Errorf("code=%d out=%q sent=%q", code, out, srv.sent())
@@ -199,12 +199,12 @@ func TestSendStoredWithoutAHostedEmbedderIsPlainEmbed(t *testing.T) {
 	if code != 0 || out != "embedded 3\n" {
 		t.Errorf("code=%d out=%q err=%q", code, out, errOut)
 	}
-	if rows, _ := destinations(t, db); rows != 0 {
-		t.Errorf("ollama wrote %d records", rows)
+	if n := marked(t, db); n != 0 {
+		t.Errorf("ollama wrote %d marks", n)
 	}
 }
 
-func TestLoopbackURLHoldsNothingAndWritesNoRecord(t *testing.T) {
+func TestLoopbackURLHoldsNothingAndMarksNothing(t *testing.T) {
 	db := threeStored(t)
 	srv := &textsServer{}
 	env := srv.start(t) // openai at a loopback URL: not hosted
@@ -212,8 +212,11 @@ func TestLoopbackURLHoldsNothingAndWritesNoRecord(t *testing.T) {
 	if code != 0 || out != "embedded 3\n" {
 		t.Fatalf("code=%d out=%q err=%q", code, out, errOut)
 	}
-	if rows, _ := destinations(t, db); rows != 0 {
-		t.Errorf("a loopback URL wrote %d records", rows)
+	if code, _, e := runEnv(t, db, env, "", "save", "--title", "delta title", "--body", "delta body"); code != 0 {
+		t.Fatalf("save: %q", e)
+	}
+	if n := marked(t, db); n != 0 {
+		t.Errorf("a loopback URL wrote %d marks", n)
 	}
 	_, out, _ = runEnv(t, db, env, "", "stats")
 	if strings.Contains(out, "held") || strings.Contains(out, "sends memory text") {
@@ -290,15 +293,12 @@ func TestCatchUpOfCaptureAndSessionIngestLeavesStoredMemoriesHeld(t *testing.T) 
 	}
 }
 
-func TestAMemoryEditedAfterTheRecordWhoseEmbeddingFailedIsSentByEmbed(t *testing.T) {
+func TestAMemoryEditedWithTheProviderWhoseEmbeddingFailedIsSentByEmbed(t *testing.T) {
 	hostedByStandIn(t)
 	db := threeStored(t)
 	run(t, db, "", "save", "--title", "keyed", "--body", "first", "--topic", "k")
 	srv := &textsServer{}
 	env := srv.start(t)
-	if code, _, e := runEnv(t, db, env, "", "embed"); code != 0 { // records the destination
-		t.Fatal(e)
-	}
 	srv.fail = true
 	if code, _, _ := runEnv(t, db, env, "", "save", "--title", "keyed", "--body", "second", "--topic", "k"); code != 0 {
 		t.Fatal("save failed")
@@ -315,40 +315,71 @@ func TestAMemoryEditedAfterTheRecordWhoseEmbeddingFailedIsSentByEmbed(t *testing
 	if !strings.Contains(got, "second") {
 		t.Errorf("the edited memory was not sent: %q", got)
 	}
-	if strings.Contains(got, "bravo") || strings.Contains(got, "charlie") || strings.Contains(got, "first") {
-		t.Errorf("held memories were sent: %q", got)
+	for _, w := range []string{"alpha", "bravo", "charlie", "first"} {
+		if strings.Contains(got, w) {
+			t.Errorf("a held memory (%s) was sent: %q", w, got)
+		}
 	}
 }
 
-func TestWhenTheRecordCannotBeWrittenNothingStoredIsSent(t *testing.T) {
+func TestWhatOllamaSavedBetweenTwoHostedUsesIsHeld(t *testing.T) {
 	hostedByStandIn(t)
-	db := threeStored(t)
+	db := newDB(t)
 	srv := &textsServer{}
 	env := srv.start(t)
-	d, err := store.Open(db)
-	if err != nil {
-		t.Fatal(err)
+	runEnv(t, db, env, "", "save", "--title", "alpha title", "--body", "alpha body")
+	run(t, db, "", "save", "--title", "bravo title", "--body", "bravo body") // embedder off
+	code, out, _ := runEnv(t, db, env, "", "embed")
+	if code != 0 || !strings.Contains(out, "held: 1 memories") {
+		t.Errorf("code=%d out=%q", code, out)
 	}
-	if _, err := d.SQL().ExecContext(context.Background(), `drop table embed_destinations`); err != nil {
-		t.Fatal(err)
+	if strings.Contains(srv.sent(), "bravo") {
+		t.Errorf("sent %q", srv.sent())
 	}
-	d.Close()
-	for _, args := range [][]string{{"embed"}, {"embed", "--send-stored"}} {
-		if code, _, errOut := runEnv(t, db, env, "", args...); code == 0 || !strings.Contains(errOut, "cannot record") {
-			t.Errorf("%v: code=%d err=%q, want a failure that says the record cannot be written", args, code, errOut)
+}
+
+func TestAnUnchangedSessionSummaryOfAHeldMemoryIsNotSent(t *testing.T) {
+	hostedByStandIn(t)
+	db := newDB(t)
+	srv := &textsServer{}
+	env := srv.start(t)
+	event := hook(t, nil)
+	if code, _, e := ingest(t, db, nil, event); code != 0 { // embedder off: held afterwards
+		t.Fatal(e)
+	}
+	if code, _, e := ingest(t, db, env, event); code != 0 {
+		t.Fatal(e)
+	}
+	if got := srv.sent(); got != "" {
+		t.Errorf("an unchanged held summary was sent: %q", got)
+	}
+	if n := statsLine(t, db, env, "held: "); n != "1" {
+		t.Errorf("held = %s, want 1", n)
+	}
+}
+
+func TestImportedMemoriesAreHeldAndTheImportSaysSo(t *testing.T) {
+	hostedByStandIn(t)
+	db, src := newDB(t), fakeEngramDB(t)
+	srv := &textsServer{}
+	env := srv.start(t)
+	code, out, errOut := runEnv(t, db, env, "", "import", "engram", src)
+	if code != 0 {
+		t.Fatalf("code=%d err=%q", code, errOut)
+	}
+	for _, want := range []string{"imported: 2", "2 held", standInHost, "memorycard embed --send-stored"} {
+		if !strings.Contains(out, want) {
+			t.Errorf("import output lacks %q: %q", want, out)
 		}
 	}
-	if code, _, _ := runEnv(t, db, env, oneLearning, "capture"); code != 0 {
-		t.Error("capture must still exit 0")
+	if strings.Contains(out, "run `memorycard embed` to index") {
+		t.Errorf("import suggests a plain embed for held memories: %q", out)
 	}
-	// The query goes out as it is, so it is not one of the stored words.
-	if code, out, _ := runEnv(t, db, env, "", "search", "title"); code != 0 || !strings.Contains(out, "bravo") {
-		t.Errorf("search by text: code=%d out=%q", code, out)
+	noKey(t, out, errOut)
+	if code, _, _ := runEnv(t, db, env, "", "embed"); code != 0 || srv.sent() != "" {
+		t.Errorf("embed sent %q", srv.sent())
 	}
-	got := srv.sent()
-	for _, w := range []string{"alpha", "bravo", "charlie"} {
-		if strings.Contains(got, w) {
-			t.Errorf("%s was sent with no record: %q", w, got)
-		}
+	if n := marked(t, db); n != 0 {
+		t.Errorf("marks = %d, want 0", n)
 	}
 }

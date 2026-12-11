@@ -119,11 +119,12 @@ commands:
                            1500 characters with 200 of overlap, each with the
                            title); with a hosted provider it waits and retries
                            when the provider limits requests (not for an
-                           exhausted credit or quota); it does not send the
-                           memories stored before the hosted provider was
-                           chosen, and says how many are held; --send-stored
-                           prints how many, and which host and model receive
-                           them, then sends them too
+                           exhausted credit or quota); with a hosted provider
+                           it does not send the memories saved or imported
+                           while it was not the configured one, and says how
+                           many are held; --send-stored prints how many, and
+                           which host and model receive them, then sends them
+                           too
   import engram <path>     copy an Engram database in (read-only, resumable)
   version                  print the build version
   help
@@ -222,7 +223,7 @@ func Run(args []string, in io.Reader, out, errOut io.Writer, getenv func(string)
 	case "stats":
 		return a.stats(ctx, svc, emb)
 	case "import":
-		return a.importCmd(ctx, svc, rest)
+		return a.importCmd(ctx, svc, emb, rest)
 	default: // embed
 		return a.embed(ctx, svc, emb, rest)
 	}
@@ -284,13 +285,6 @@ func (a *app) open() (*memory.Service, embed.Embedder, func(), error) {
 	if embErr != nil {
 		svc.SetEmbedderError(embErr)
 	} else if emb != nil {
-		// Before any command runs, so before any save: what is stored now is
-		// what a hosted embedder holds back. If the record cannot be written,
-		// nothing stored is sent (a destination with no record holds every
-		// pending memory) and the commands that work by text go on.
-		if err := svc.HoldStored(context.Background(), emb); err != nil {
-			fmt.Fprintf(a.err, "memorycard: cannot record the memories stored before %s: %v; none of them will be sent\n", emb.Model(), err)
-		}
 		svc.SetEmbedder(emb)
 	}
 	svc.SetHybrid(a.getenv("MEMORYCARD_SEARCH") != "dense")
@@ -589,7 +583,7 @@ func (a *app) embed(ctx context.Context, svc *memory.Service, emb embed.Embedder
 	}
 	fs := a.flags("embed")
 	limit := fs.Int("limit", 8, "memories per embedder request (large notes time out in bigger batches)")
-	sendStored := fs.Bool("send-stored", false, "also send the memories stored before the hosted provider was chosen")
+	sendStored := fs.Bool("send-stored", false, "also send the memories held back: saved or imported without the hosted provider configured")
 	if fs.Parse(args) != nil {
 		return 2
 	}
@@ -607,7 +601,7 @@ func (a *app) embed(ctx context.Context, svc *memory.Service, emb embed.Embedder
 		}
 		if held > 0 {
 			// Before anything is sent. No confirmation: the flag is the step.
-			fmt.Fprintf(a.out, "sending %d memories stored before to %s with the model %s\n", held, embed.Host(emb), emb.Model())
+			fmt.Fprintf(a.out, "sending %d held memories to %s with the model %s\n", held, embed.Host(emb), emb.Model())
 		}
 		svc.SendStored()
 	}
@@ -632,13 +626,13 @@ func (a *app) embed(ctx context.Context, svc *memory.Service, emb embed.Embedder
 	if held, err := svc.HeldCount(ctx); err != nil {
 		return a.fail(err)
 	} else if held > 0 && !*sendStored {
-		fmt.Fprintf(a.out, "held: %d memories stored before %s was chosen are not sent to %s; `memorycard embed --send-stored` sends them\n",
+		fmt.Fprintf(a.out, "held: %d memories were saved or imported without %s at %s configured and are not sent; `memorycard embed --send-stored` sends them\n",
 			held, emb.Model(), embed.Host(emb))
 	}
 	return 0
 }
 
-func (a *app) importCmd(ctx context.Context, svc *memory.Service, args []string) int {
+func (a *app) importCmd(ctx context.Context, svc *memory.Service, emb embed.Embedder, args []string) int {
 	if len(args) != 2 || args[0] != "engram" {
 		fmt.Fprintln(a.err, "usage: memorycard import engram <path-to-engram.db>")
 		return 2
@@ -657,6 +651,15 @@ func (a *app) importCmd(ctx context.Context, svc *memory.Service, args []string)
 	st, err := svc.Stats(ctx)
 	if err != nil {
 		return a.fail(err)
+	}
+	// With a hosted provider the imported memories are held: a plain embed
+	// would not send them.
+	if held, err := svc.HeldCount(ctx); err != nil {
+		return a.fail(err)
+	} else if held > 0 {
+		fmt.Fprintf(a.out, "without embedding: %d (%d held, not sent to %s; run `memorycard embed --send-stored` to send them)\n",
+			st.WithoutEmbedding, held, embed.Host(emb))
+		return 0
 	}
 	fmt.Fprintf(a.out, "without embedding: %d (run `memorycard embed` to index them)\n", st.WithoutEmbedding)
 	return 0

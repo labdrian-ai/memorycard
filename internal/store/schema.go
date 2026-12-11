@@ -131,22 +131,20 @@ create table if not exists events (
 );
 create index if not exists idx_events_at on events(at);
 `,
-	// v6: where the memories stored before a hosted embedder was chosen stand.
-	// One row per destination, the model identity and the host that receives
-	// memory text: the first store opened with it records the highest memory id
-	// then (0 for an empty store) and the UTC time, and the row never changes.
-	// Memories up to that id are held back from that destination until
-	// "memorycard embed --send-stored". Keyed by host too, so the same model
-	// name at another server asks again. Additive and reversible: "drop table
-	// embed_destinations; pragma user_version = 5" returns the database to v5
-	// with no other change.
+	// v6: which memories may be embedded by a hosted embedder. A memory saved
+	// or edited while a hosted embedder is configured gets a row with that
+	// embedder's model identity and the host that receives memory text; an edit
+	// under any other configuration deletes it. A memory with no row for the
+	// current model and host is held: "memorycard embed" does not send it
+	// until "memorycard embed --send-stored". Keyed by memory, so a save
+	// for another model or host replaces the row. Additive and reversible:
+	// "drop table embed_marks; pragma user_version = 5" returns the database to
+	// v5 with no other change (every memory is then held for a hosted embedder).
 	`
-create table if not exists embed_destinations (
-	model       text    not null,
-	host        text    not null,
-	max_id      integer not null,
-	recorded_at text    not null,
-	primary key (model, host)
-) without rowid;
+create table if not exists embed_marks (
+	memory_id integer primary key references memories(id) on delete cascade,
+	model     text    not null,
+	host      text    not null
+);
 `,
 }

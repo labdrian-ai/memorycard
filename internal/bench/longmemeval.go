@@ -240,14 +240,6 @@ func build(ctx context.Context, q Question, setup Setup, dir string) (*haystack,
 		return nil, err
 	}
 	h := &haystack{db: db, svc: memory.New(db), owners: map[int64][]string{}, dates: map[int64]string{}}
-	if setup.Embedder != nil {
-		// The store is empty and its memories are the bench's own, so a hosted
-		// embedder gets them all: record before saving, or they would be held.
-		if err := h.svc.HoldStored(ctx, setup.Embedder); err != nil {
-			db.Close()
-			return nil, fmt.Errorf("%s: %w", q.ID, err)
-		}
-	}
 	dates := map[string]string{}
 	for i, sid := range q.SessionIDs {
 		dates[sid] = at(q.Dates, i)
@@ -272,6 +264,9 @@ func build(ctx context.Context, q Question, setup Setup, dir string) (*haystack,
 		}
 	}
 	if setup.Embedder != nil {
+		// The memories were saved before the embedder was set, so they carry no
+		// mark: the store is the bench's own and they are all to be embedded.
+		h.svc.SendStored()
 		h.svc.SetEmbedder(setup.Embedder)
 		h.svc.SetHybrid(setup.Hybrid)
 		for {
