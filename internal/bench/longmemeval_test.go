@@ -278,3 +278,25 @@ func TestSampleIsDeterministic(t *testing.T) {
 		t.Fatal("n = 0 must keep every question")
 	}
 }
+
+// hostedKeywords counts as hosted: what the bench stores in its own fresh
+// store must still be embedded, so the store records before it saves.
+type hostedKeywords struct{ keywordEmbedder }
+
+func (hostedKeywords) Hosted() bool { return true }
+func (hostedKeywords) Host() string { return "bench.example" }
+
+func TestRunWithAHostedEmbedderEmbedsItsOwnStore(t *testing.T) {
+	qs, err := Load(fixture(t))
+	if err != nil {
+		t.Fatal(err)
+	}
+	emb := hostedKeywords{keywordEmbedder{words: []string{"denver", "moved", "pizza"}}}
+	r, err := RunQuestion(context.Background(), qs[0], Setup{Granularity: Session, Embedder: emb}, t.TempDir())
+	if err != nil {
+		t.Fatal(err)
+	}
+	if r.Mode != "dense" || r.Ranks[0] != 1 {
+		t.Errorf("hosted run: mode %q, ranks %v, want dense and the answer first: its memories were held", r.Mode, r.Ranks)
+	}
+}

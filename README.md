@@ -288,6 +288,8 @@ none, newest first, in any project. While there is a backlog, they take the
 full 10 s; `memorycard embed` clears it. A memory the embedder rejects is passed
 over. "None" means none of the configured model: with another
 `MEMORYCARD_EMBED_MODEL` these commands replace stored vectors, as `embed` does.
+With a hosted provider they leave out the memories stored before it was chosen
+(see [Configuration](#configuration)).
 
 ### Session ingest (`memorycard session ingest`)
 
@@ -359,9 +361,13 @@ chunk per second on a CPU-only ollama).
 ### Database schema
 
 Opening the store migrates it, and an older build then refuses to open it. The
-last two migrations only add a table, so dropping it returns the database to
+last three migrations only add a table, so dropping it returns the database to
 the version before:
 
+- v6 added `embed_destinations`, where a hosted embedder records the memories
+  stored before it was chosen (see [Embedding provider](#configuration)). To
+  return to v5, which forgets the record, so the next hosted run records again:
+  `sqlite3 memory.db "drop table embed_destinations; pragma user_version = 5"`.
 - v5 added `events`, the usage log. To return to v4, which discards the log and
   with it the only copy of the learnings `capture` skipped:
   `sqlite3 memory.db "drop table events; pragma user_version = 4"`.
@@ -449,7 +455,9 @@ your agent instructions (`CLAUDE.md`, `AGENTS.md`) is enough to start:
 | `MEMORYCARD_EMBED_DIM` | output dimension, `openai` and `gemini` only (default: the model's own) |
 | `MEMORYCARD_SEARCH=dense` | rank by meaning only. The default, `hybrid`, boosts meaning with the query's keywords and a light BM25 fusion (the mode measured in [Benchmark](#benchmark)) |
 
-With `MEMORYCARD_EMBED_PROVIDER=openai`, memorycard sends the text of memories and your search queries to the OpenAI embeddings API. Any OpenAI-compatible server works through `MEMORYCARD_EMBED_URL`, for example ollama's own at `http://localhost:11434/v1`. `OPENAI_API_KEY` is read only at the official URL, so it never reaches another server. With `gemini`, memorycard sends them to the Gemini API in the same way; on the free tier Google uses the content to improve its products, so use a project with active billing. What is sent is redacted with the same patterns as `session ingest`: a credential in a memory or a query is replaced by `[REDACTED]` before the request, whichever way the text is cut into windows. Detection is by shape, so a credential it does not recognise is sent. A memory over 64 KB is stored in parts and each is redacted alone, so a credential cut between two parts may be sent too. The stored text is not changed, and a local ollama, or a provider at a loopback URL, gets the text as it is. Vectors are stored under the model `openai:<model>` or `gemini:<model>` (with `@<dim>` when a dimension is set), so switching provider needs `memorycard embed`. A failed request makes search fall back to words. When the provider limits requests (HTTP 429), `memorycard embed` waits and retries, up to six tries and never more than five minutes for one wait, except when the credit, the spend limit or the quota is exhausted; `save` and `search` never wait, and what was not embedded stays pending. The published benchmark numbers were measured with `bge-m3` only.
+With `MEMORYCARD_EMBED_PROVIDER=openai`, memorycard sends the text of memories and your search queries to the OpenAI embeddings API. Any OpenAI-compatible server works through `MEMORYCARD_EMBED_URL`, for example ollama's own at `http://localhost:11434/v1`. `OPENAI_API_KEY` is read only at the official URL, so it never reaches another server. With `gemini`, memorycard sends them to the Gemini API in the same way; on the free tier Google uses the content to improve its products, so use a project with active billing. What is sent is redacted with the same patterns as `session ingest`: a credential in a memory or a query is replaced by `[REDACTED]` before the request, whichever way the text is cut into windows. Detection is by shape, so a credential it does not recognise is sent. A memory over 64 KB is stored in parts and each is redacted alone, so a credential cut between two parts may be sent too. The stored text is not changed, and a local ollama, or a provider at a loopback URL, gets the text as it is. Vectors are stored under the model `openai:<model>` or `gemini:<model>` (with `@<dim>` when a dimension is set), so switching provider needs `memorycard embed`, with `--send-stored` to send what was already stored to a hosted one (see below). A failed request makes search fall back to words. When the provider limits requests (HTTP 429), `memorycard embed` waits and retries, up to six tries and never more than five minutes for one wait, except when the credit, the spend limit or the quota is exhausted; `save` and `search` never wait, and what was not embedded stays pending. The published benchmark numbers were measured with `bge-m3` only.
+
+**Memories stored before a hosted provider was chosen are not sent.** The first time a store is opened with a hosted provider (`openai` or `gemini`, unless its URL is a loopback address), memorycard records the highest memory id for that model and host. Memories up to it stay on your machine: `memorycard embed`, the catch-up of `capture` and `session ingest`, and the plugin's `embed` at session start leave them out, and `embed` says how many are held. Memories saved afterwards, memories edited afterwards, and queries are sent. `memorycard embed --send-stored` prints how many are held and which host and model receive them, then sends them with the rest of what is pending; it asks nothing, the command is the step. If it is interrupted, the rest stays held. The same model name at another server, or another model, holds again. `memorycard stats` shows the host that receives memory text and how many memories are held. If the record cannot be written or read, nothing stored before is sent. With `ollama`, or a loopback URL, nothing is held and no record is written.
 
 An invalid embedder configuration (an unknown `MEMORYCARD_EMBED_PROVIDER`, a missing API key, or a bad `MEMORYCARD_EMBED_DIM`) does not stop memorycard: it works by text, as with `MEMORYCARD_EMBED=off`, and says why on stderr, in `stats` and in the warning `embedding pending: <reason>` of a save. `embed` and `duplicates` fail with the reason.
 

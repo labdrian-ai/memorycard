@@ -297,3 +297,50 @@ func TestUpgradeToV5KeepsRowsAndAddsEvents(t *testing.T) {
 		t.Errorf("event defaults query=%q ids=%q digest=%d err=%v, want an empty query, [2] and digest 0", query, ids, digest, err)
 	}
 }
+
+// v6 adds embed_destinations: a v5 database keeps every row it had, and the new
+// table holds one row per model and host.
+func TestUpgradeToV6KeepsRowsAndAddsDestinations(t *testing.T) {
+	path := filepath.Join(t.TempDir(), "memory.db")
+	first, err := Open(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, q := range []string{
+		`insert into memories(project,title,body,content_hash,created_at,updated_at) values('p','a','b','h1','x','x')`,
+		`insert into vectors(memory_id, model, dim, vec) values (1, 'm', 1, x'0000803f')`,
+		`insert into events(at, tool, project) values ('x', 'search', 'p')`,
+		`drop table embed_destinations`,
+		`pragma user_version = 5`, // what a database created by the v5 build looks like
+	} {
+		if _, err := first.SQL().Exec(q); err != nil {
+			t.Fatalf("%s: %v", q, err)
+		}
+	}
+	first.Close()
+
+	db, err := Open(path)
+	if err != nil {
+		t.Fatalf("upgrade: %v", err)
+	}
+	defer db.Close()
+	var v int
+	if err := db.SQL().QueryRow(`pragma user_version`).Scan(&v); err != nil || v != 6 {
+		t.Fatalf("user_version = %d (%v), want 6", v, err)
+	}
+	for table, want := range map[string]int{"memories": 1, "vectors": 1, "events": 1, "embed_destinations": 0} {
+		var n int
+		if err := db.SQL().QueryRow(`select count(*) from ` + table).Scan(&n); err != nil || n != want {
+			t.Errorf("%s rows after upgrade = %d (%v), want %d", table, n, err, want)
+		}
+	}
+	insert := `insert into embed_destinations(model, host, max_id, recorded_at) values (?, ?, 7, 'x')`
+	for _, args := range [][]any{{"m", "a.example"}, {"m", "b.example"}, {"n", "a.example"}} {
+		if _, err := db.SQL().Exec(insert, args...); err != nil {
+			t.Fatalf("%v: %v", args, err)
+		}
+	}
+	if _, err := db.SQL().Exec(insert, "m", "a.example"); err == nil {
+		t.Error("a second row for the same model and host was accepted")
+	}
+}

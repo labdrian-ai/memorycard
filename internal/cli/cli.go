@@ -108,15 +108,22 @@ commands:
                            prints nothing and exits 0 even on bad input (reason
                            on stderr)
   project                print the project the other commands resolve
-  stats                    counts and embedding backlog
-  embed  [--limit N]       embed what is pending, N memories per batch: first the
+  stats                    counts and embedding backlog; with a hosted provider
+                           also the host that receives memory text and how many
+                           memories are held
+  embed  [--limit N] [--send-stored]
+                           embed what is pending, N memories per batch: first the
                            first window of every memory that has no vector yet,
                            then the further chunks, so that in the end
                            long memories get one vector per chunk (windows of
                            1500 characters with 200 of overlap, each with the
                            title); with a hosted provider it waits and retries
                            when the provider limits requests (not for an
-                           exhausted credit or quota)
+                           exhausted credit or quota); it does not send the
+                           memories stored before the hosted provider was
+                           chosen, and says how many are held; --send-stored
+                           prints how many, and which host and model receive
+                           them, then sends them too
   import engram <path>     copy an Engram database in (read-only, resumable)
   version                  print the build version
   help
@@ -253,6 +260,10 @@ func (a *app) dbPath() string {
 	return filepath.Join(a.getenv("HOME"), ".memorycard", "memory.db")
 }
 
+// wrapEmbedder, when set, wraps the embedder open builds. Tests use it to make
+// an embedder at a loopback httptest URL count as hosted.
+var wrapEmbedder func(embed.Embedder) embed.Embedder
+
 // open returns the service, the embedder (nil when off) and a closer.
 func (a *app) open() (*memory.Service, embed.Embedder, func(), error) {
 	path := a.dbPath()
@@ -266,10 +277,20 @@ func (a *app) open() (*memory.Service, embed.Embedder, func(), error) {
 	// An invalid configuration does not stop memorycard: it works by text, as
 	// with MEMORYCARD_EMBED=off, and the service holds the reason.
 	emb, embErr := embed.FromEnv(a.getenv)
+	if emb != nil && wrapEmbedder != nil {
+		emb = wrapEmbedder(emb)
+	}
 	svc := memory.New(db)
 	if embErr != nil {
 		svc.SetEmbedderError(embErr)
 	} else if emb != nil {
+		// Before any command runs, so before any save: what is stored now is
+		// what a hosted embedder holds back. If the record cannot be written,
+		// nothing stored is sent (a destination with no record holds every
+		// pending memory) and the commands that work by text go on.
+		if err := svc.HoldStored(context.Background(), emb); err != nil {
+			fmt.Fprintf(a.err, "memorycard: cannot record the memories stored before %s: %v; none of them will be sent\n", emb.Model(), err)
+		}
 		svc.SetEmbedder(emb)
 	}
 	svc.SetHybrid(a.getenv("MEMORYCARD_SEARCH") != "dense")
@@ -546,6 +567,13 @@ func (a *app) stats(ctx context.Context, svc *memory.Service, emb embed.Embedder
 	}
 	fmt.Fprintf(a.out, "db: %s\nmemories: %d\nactive: %d\nsuperseded: %d\narchived: %d\nwithout embedding: %d\nembedder: %s\n",
 		a.dbPath(), st.Total, st.Active, st.Superseded, st.Archived, st.WithoutEmbedding, model)
+	if embed.Hosted(emb) {
+		held, err := svc.HeldCount(ctx)
+		if err != nil {
+			return a.fail(err)
+		}
+		fmt.Fprintf(a.out, "sends memory text to: %s\nheld: %d\n", embed.Host(emb), held)
+	}
 	return 0
 }
 
@@ -561,6 +589,7 @@ func (a *app) embed(ctx context.Context, svc *memory.Service, emb embed.Embedder
 	}
 	fs := a.flags("embed")
 	limit := fs.Int("limit", 8, "memories per embedder request (large notes time out in bigger batches)")
+	sendStored := fs.Bool("send-stored", false, "also send the memories stored before the hosted provider was chosen")
 	if fs.Parse(args) != nil {
 		return 2
 	}
@@ -571,6 +600,17 @@ func (a *app) embed(ctx context.Context, svc *memory.Service, emb embed.Embedder
 		retrying.SetSleep(retrySleep)
 	}
 	svc.SetEmbedder(retrying)
+	if *sendStored {
+		held, err := svc.HeldCount(ctx)
+		if err != nil {
+			return a.fail(err)
+		}
+		if held > 0 {
+			// Before anything is sent. No confirmation: the flag is the step.
+			fmt.Fprintf(a.out, "sending %d memories stored before to %s with the model %s\n", held, embed.Host(emb), emb.Model())
+		}
+		svc.SendStored()
+	}
 	// A long memory comes back twice, for its first window and for the further
 	// chunks, and is counted once.
 	seen := map[int64]bool{}
@@ -589,6 +629,12 @@ func (a *app) embed(ctx context.Context, svc *memory.Service, emb embed.Embedder
 		fmt.Fprintf(a.err, "  embedded %d so far (batch %d)\n", len(seen), batch)
 	}
 	fmt.Fprintf(a.out, "embedded %d\n", len(seen))
+	if held, err := svc.HeldCount(ctx); err != nil {
+		return a.fail(err)
+	} else if held > 0 && !*sendStored {
+		fmt.Fprintf(a.out, "held: %d memories stored before %s was chosen are not sent to %s; `memorycard embed --send-stored` sends them\n",
+			held, emb.Model(), embed.Host(emb))
+	}
 	return 0
 }
 

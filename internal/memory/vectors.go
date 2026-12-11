@@ -268,18 +268,20 @@ func (s *Service) EmbedPending(ctx context.Context, limit int) (int, error) {
 // one. So a long memory is returned by two calls, and no further chunk is
 // embedded while a memory is still without a vector. Embedder requests carry at
 // most limit texts. It returns the ids it wrote vectors to; none means nothing
-// is pending.
+// is pending. With a hosted embedder it leaves out the memories held back
+// (see held.go) unless SendStored was called.
 func (s *Service) EmbedPendingIDs(ctx context.Context, limit int) ([]int64, error) {
 	if s.embedder == nil {
 		return nil, nil
 	}
+	hold, holdArgs := s.notHeld()
+	args := append([]any{s.embedder.Model(), s.embedder.Model(), EmbedBodyRunes}, holdArgs...)
+	args = append(args, s.embedder.Model(), limit)
 	rows, err := s.db.SQL().QueryContext(ctx,
 		`select m.id, m.title, m.body, (v.memory_id is null or v.model != ?) from memories m
 		 left join vectors v on v.memory_id = m.id
-		 where v.memory_id is null or v.model != ?
-		    or ((length(m.body) > ? or instr(cast(m.body as blob), x'00') > 0) and not exists (select 1 from vector_chunks c where c.memory_id = m.id))
-		 order by (v.memory_id is null or v.model != ?) desc, m.id limit ?`,
-		s.embedder.Model(), s.embedder.Model(), EmbedBodyRunes, s.embedder.Model(), limit)
+		 where `+pendingSQL+hold+`
+		 order by (v.memory_id is null or v.model != ?) desc, m.id limit ?`, args...)
 	if err != nil {
 		return nil, err
 	}

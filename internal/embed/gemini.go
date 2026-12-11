@@ -115,3 +115,6 @@ func (g *Gemini) Embed(ctx context.Context, texts []string, kind Kind) ([][]floa
 
 // Hosted reports whether the text goes to a hosted service.
 func (g *Gemini) Hosted() bool { return g.hosted }
+
+// Host is the host that receives the text: the URL's host and port.
+func (g *Gemini) Host() string { return hostOf(g.baseURL) }

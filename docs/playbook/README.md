@@ -5,7 +5,7 @@ Owner: Adrian Labrador (labdrian-ai).
 
 ## Open work
 
-[embed-providers](works/embed-providers/spec.md): the embedding provider becomes a setting (ollama, OpenAI, Gemini). Defined by Andres Frei on 2026-12-11, on the branch `feat/embed-providers`. U1 to U4b are built. Until U4c is, do not run this branch with a hosted provider on a real store: `embed` would send every stored memory without asking. Next: U4c, then U4d (no overwriting of another model's vectors). Before the pull request, `CONTRIBUTING.md` asks for an issue that agrees the approach with Adrian Labrador; not opened yet. U6 needs the owner's OpenAI and Gemini keys.
+[embed-providers](works/embed-providers/spec.md): the embedding provider becomes a setting (ollama, OpenAI, Gemini). Defined by Andres Frei on 2026-12-11, on the branch `feat/embed-providers`. U1 to U4c are built. Until U4d is, do not run this branch with a hosted provider on a real store: `embed` of one model replaces the vectors of another. Next: U4d (no overwriting). Before the pull request, `CONTRIBUTING.md` asks for an issue that agrees the approach with Adrian Labrador; not opened yet. U6 needs the owner's OpenAI and Gemini keys.
 
 `v0.5.1` ([visible-on-save](works/visible-on-save/spec.md)) was released and installed on the owner's machine on 2026-12-10, with backups of the store and the 0.5.0 binary under `~/.memorycard/`. Further chunks of long memories stay pending ([visible-on-save-4](works/visible-on-save/decisions.md)).
 

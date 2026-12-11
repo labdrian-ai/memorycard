@@ -90,3 +90,6 @@ func (o *OpenAI) Embed(ctx context.Context, texts []string, kind Kind) ([][]floa
 
 // Hosted reports whether the text goes to a hosted service.
 func (o *OpenAI) Hosted() bool { return o.hosted }
+
+// Host is the host that receives the text: the URL's host and port.
+func (o *OpenAI) Host() string { return hostOf(o.baseURL) }

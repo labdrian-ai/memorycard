@@ -57,11 +57,12 @@ var (
 
 // Service runs memory operations against a store.
 type Service struct {
-	db       *store.DB
-	now      func() time.Time
-	embedder embed.Embedder // optional; nil means text-only
-	hybrid   bool           // fuse dense and lexical rankings when searching
-	embedErr error          // why there is no embedder when its configuration is invalid
+	db         *store.DB
+	now        func() time.Time
+	embedder   embed.Embedder // optional; nil means text-only
+	hybrid     bool           // fuse dense and lexical rankings when searching
+	embedErr   error          // why there is no embedder when its configuration is invalid
+	sendStored bool           // held memories may be embedded: see held.go
 }
 
 // New returns a Service over db.

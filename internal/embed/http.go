@@ -314,3 +314,12 @@ func redactAll(texts []string) []string {
 	}
 	return out
 }
+
+// hostOf is the host and port of rawURL, without userinfo, path or query.
+func hostOf(rawURL string) string {
+	u, err := url.Parse(rawURL)
+	if err != nil {
+		return ""
+	}
+	return strings.ToLower(u.Host)
+}
