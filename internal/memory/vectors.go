@@ -128,7 +128,9 @@ func (s *Service) embedAll(ctx context.Context, texts []string, batch int) ([][]
 // chunks are dropped, so a memory never mixes vectors of two texts. The
 // vectors were embedded from title and body: when the memory no longer holds
 // that text (an edit landed during the embed call, and that edit stores its
-// own vectors), nothing is written.
+// own vectors), nothing is written. Nor is it when base is nil and the stored
+// chunk 0 is gone or of another model: another process replaced it meanwhile,
+// and a memory never mixes vectors of two models.
 func (s *Service) putVectors(ctx context.Context, id int64, title, body string, base []float32, extra [][]float32) error {
 	return s.writeVectors(ctx, id, title, body, base, extra, false)
 }
@@ -155,13 +157,13 @@ func (s *Service) writeVectors(ctx context.Context, id int64, title, body string
 	if curTitle != title || curBody != body {
 		return nil
 	}
-	if onlyMissing {
+	if onlyMissing || base == nil {
 		var n int
 		if err := tx.QueryRowContext(ctx,
 			`select count(*) from vectors where memory_id=? and model=?`, id, s.embedder.Model()).Scan(&n); err != nil {
 			return err
 		}
-		if n > 0 {
+		if stored := n > 0; stored == onlyMissing {
 			return nil
 		}
 	}

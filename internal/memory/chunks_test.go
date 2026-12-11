@@ -492,3 +492,61 @@ func TestFirstWindowWriteKeepsTheChunksStoredMeanwhile(t *testing.T) {
 		})
 	}
 }
+
+// otherModel is a fakeEmbedder that answers as a second model.
+type otherModel struct{ *fakeEmbedder }
+
+func (otherModel) Model() string { return "other" }
+
+// Another process may store the first window of a memory with its own model
+// while the chunk backfill waits for the embedder. The backfill then writes
+// nothing: its chunks would sit under the vector of a different model.
+func TestChunkBackfillStoresNothingUnderAnotherModelsFirstWindow(t *testing.T) {
+	ctx := context.Background()
+	for name, tc := range map[string]struct {
+		meanwhile func(*Service, int64) error
+		vectors   int // rows of vectors left
+		chunks    int // rows of vector_chunks left
+	}{
+		"first window only": {func(o *Service, _ int64) error {
+			_, err := o.EmbedPending(ctx, 10)
+			return err
+		}, 1, 0},
+		"every chunk": {func(o *Service, id int64) error {
+			_, err := o.EmbedMemories(ctx, []int64{id})
+			return err
+		}, 1, wantChunks(4000) - 1},
+		"vector gone": {func(o *Service, id int64) error {
+			_, err := o.db.SQL().Exec(`delete from vectors where memory_id=?`, id)
+			return err
+		}, 0, 0},
+	} {
+		t.Run(name, func(t *testing.T) {
+			fe := &fakeEmbedder{fn: axis}
+			s := withEmbedder(t, fe)
+			id := save(t, s, SaveInput{Project: "p", Title: "T", Body: longBody(4000, 0, "")}).ID
+			if _, err := s.db.SQL().Exec(`delete from vector_chunks`); err != nil {
+				t.Fatal(err)
+			}
+			other := New(s.db)
+			other.SetEmbedder(otherModel{&fakeEmbedder{fn: func(string) []float32 { return []float32{0, 0, 1} }}})
+			s.SetEmbedder(&editDuring{inner: fe, edit: func() {
+				if err := tc.meanwhile(other, id); err != nil {
+					t.Errorf("concurrent write: %v", err)
+				}
+			}})
+			if _, err := s.EmbedPending(ctx, 10); err != nil {
+				t.Fatalf("EmbedPending: %v", err)
+			}
+			if c := count(t, s, `select count(*) from vectors where memory_id=?`, id); c != tc.vectors {
+				t.Errorf("vectors rows = %d, want %d", c, tc.vectors)
+			}
+			if c := chunkCount(t, s, id); c != tc.chunks {
+				t.Errorf("chunks = %d, want %d", c, tc.chunks)
+			}
+			if c := count(t, s, `select count(*) from vector_chunks where vec != ?`, encodeVec([]float32{0, 0, 1})); c != 0 {
+				t.Errorf("%d chunks of the first model are stored, want none", c)
+			}
+		})
+	}
+}
