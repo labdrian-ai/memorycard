@@ -235,8 +235,8 @@ func TestConfigIdentity(t *testing.T) {
 	}
 }
 
-func TestNewHostedProvidersNotYetAvailable(t *testing.T) {
-	c := cfgOf(t, map[string]string{"MEMORYCARD_EMBED_PROVIDER": "openai", "OPENAI_API_KEY": "sk-SECRET"})
+func TestNewGeminiNotYetAvailable(t *testing.T) {
+	c := cfgOf(t, map[string]string{"MEMORYCARD_EMBED_PROVIDER": "gemini", "GEMINI_API_KEY": "sk-SECRET"})
 	e, err := c.New()
 	if err == nil || e != nil {
 		t.Fatalf("New = %v, %v", e, err)

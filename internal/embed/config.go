@@ -42,7 +42,7 @@ var registry = map[string]provider{
 		defaultURL:   "https://api.openai.com/v1",
 		keyEnv:       "OPENAI_API_KEY",
 		remote:       true,
-		build:        notYet("openai"),
+		build:        newOpenAI,
 	},
 	"gemini": {
 		defaultModel: "gemini-embedding-2",
@@ -123,7 +123,12 @@ func (c Config) Hosted() bool {
 	if !registry[c.Provider].remote {
 		return false
 	}
-	u, err := url.Parse(c.URL)
+	return remoteURL(c.URL)
+}
+
+// remoteURL reports whether the URL is not a loopback address.
+func remoteURL(rawURL string) bool {
+	u, err := url.Parse(rawURL)
 	if err != nil {
 		return true
 	}
