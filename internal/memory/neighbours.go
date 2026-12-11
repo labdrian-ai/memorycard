@@ -2,8 +2,11 @@ package memory
 
 import (
 	"context"
+	"errors"
 	"sort"
 	"strings"
+
+	"github.com/labdrian-ai/memorycard/internal/embed"
 )
 
 const (
@@ -143,7 +146,8 @@ func (s *Service) CatchUp(ctx context.Context) (int, error) {
 		total += n
 		if err != nil {
 			failed = err
-			if ctx.Err() != nil {
+			var rl *embed.RateLimitError
+			if ctx.Err() != nil || errors.As(err, &rl) {
 				break
 			}
 		}

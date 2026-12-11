@@ -12,6 +12,7 @@ import (
 	"path/filepath"
 	"strconv"
 	"strings"
+	"time"
 
 	"github.com/modelcontextprotocol/go-sdk/mcp"
 
@@ -113,7 +114,9 @@ commands:
                            then the further chunks, so that in the end
                            long memories get one vector per chunk (windows of
                            1500 characters with 200 of overlap, each with the
-                           title)
+                           title); with a hosted provider it waits and retries
+                           when the provider limits requests (not for an
+                           exhausted credit or quota)
   import engram <path>     copy an Engram database in (read-only, resumable)
   version                  print the build version
   help
@@ -544,6 +547,9 @@ func (a *app) stats(ctx context.Context, svc *memory.Service, emb embed.Embedder
 	return 0
 }
 
+// retrySleep replaces the real wait of the embed command's retries; tests set it.
+var retrySleep func(ctx context.Context, d time.Duration) error
+
 func (a *app) embed(ctx context.Context, svc *memory.Service, emb embed.Embedder, args []string) int {
 	if emb == nil {
 		if err := svc.EmbedderError(); err != nil {
@@ -556,6 +562,13 @@ func (a *app) embed(ctx context.Context, svc *memory.Service, emb embed.Embedder
 	if fs.Parse(args) != nil {
 		return 2
 	}
+	retrying := embed.WithRetry(emb, func(wait time.Duration, _ error) {
+		fmt.Fprintf(a.err, "  the provider is limiting requests, waiting %s before trying again\n", wait.Round(100*time.Millisecond))
+	})
+	if retrySleep != nil {
+		retrying.SetSleep(retrySleep)
+	}
+	svc.SetEmbedder(retrying)
 	// A long memory comes back twice, for its first window and for the further
 	// chunks, and is counted once.
 	seen := map[int64]bool{}
