@@ -78,3 +78,6 @@ func sleep(ctx context.Context, d time.Duration) error {
 		return nil
 	}
 }
+
+// Unwrap returns the wrapped Embedder.
+func (r *Retrying) Unwrap() Embedder { return r.Embedder }

@@ -26,3 +26,26 @@ type Embedder interface {
 	Model() string
 	Embed(ctx context.Context, texts []string, kind Kind) ([][]float32, error)
 }
+
+// unwrapper is an Embedder that wraps another one.
+type unwrapper interface{ Unwrap() Embedder }
+
+// hoster is an Embedder that knows whether it sends text to a hosted service.
+type hoster interface{ Hosted() bool }
+
+// Hosted reports whether e sends the text it embeds to a hosted service:
+// openai or gemini at a URL that is not loopback. It looks through wrappers
+// that have an Unwrap method. nil and unknown embedders are not hosted.
+func Hosted(e Embedder) bool {
+	for e != nil {
+		if h, ok := e.(hoster); ok {
+			return h.Hosted()
+		}
+		u, ok := e.(unwrapper)
+		if !ok {
+			return false
+		}
+		e = u.Unwrap()
+	}
+	return false
+}

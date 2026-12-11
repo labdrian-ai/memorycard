@@ -34,7 +34,7 @@ func (s *Service) EmbedInputs(ctx context.Context, ins []SaveInput) error {
 		if err != nil {
 			continue
 		}
-		chunks := embedChunks(n.Title, n.Body)
+		chunks := s.windows(n.Title, n.Body)
 		counts[i] = len(chunks)
 		texts = append(texts, chunks...)
 	}

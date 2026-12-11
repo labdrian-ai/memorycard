@@ -166,6 +166,9 @@ type queryMemo struct {
 	done bool
 }
 
+// Unwrap returns the embedder the memo sits in front of.
+func (m *queryMemo) Unwrap() embed.Embedder { return m.Embedder }
+
 func (m *queryMemo) Embed(ctx context.Context, texts []string, kind embed.Kind) ([][]float32, error) {
 	if kind != embed.KindQuery || len(texts) != 1 {
 		return m.Embedder.Embed(ctx, texts, kind)

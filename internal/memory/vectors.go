@@ -6,8 +6,11 @@ import (
 	"fmt"
 	"math"
 	"slices"
+	"strings"
+	"unicode/utf8"
 
 	"github.com/labdrian-ai/memorycard/internal/embed"
+	"github.com/labdrian-ai/memorycard/internal/redaction"
 )
 
 const (
@@ -87,10 +90,67 @@ func embedChunks(title, body string) []string {
 	}
 }
 
+// windows returns the texts a memory is embedded as with the current embedder.
+// For a hosted one the memory is redacted whole, before it is cut: a credential
+// split by a window boundary would match no pattern. A body that fits the
+// window stays one text even when the marker makes it longer, because
+// EmbedPendingIDs picks what needs further chunks by the stored length. The
+// stored memory does not change, and putVectors still compares the original
+// title and body.
+func (s *Service) windows(title, body string) []string {
+	if !embed.Hosted(s.embedder) {
+		return embedChunks(title, body)
+	}
+	t, b := redactMemory(title, body)
+	if utf8.RuneCountInString(body) <= EmbedBodyRunes {
+		return []string{t + "\n" + b}
+	}
+	return embedChunks(t, b)
+}
+
+// redactMemory redacts a title and its body, each alone and then as one text, so
+// a credential that starts in the title and goes on in the body is found. The
+// body goes first: next to a title such as "SECRETS:", the name of its first
+// value would be taken for the value, and the value left with no name.
+func redactMemory(title, body string) (string, string) {
+	t := redaction.Redact(title)
+	all := redaction.Redact(title + "\n" + redaction.Redact(body))
+	b := strings.TrimPrefix(all[commonPrefix(all, t):], "\n")
+	// A title made by cutting the body (a captured learning, an import) may end
+	// inside a credential and hold too little of it to match. Redacting the
+	// body from the same place shows whether it does.
+	if cut := strings.TrimSuffix(title, "..."); cut != "" {
+		if i := strings.Index(body, cut); i >= 0 {
+			short, whole := redaction.Redact(cut), redaction.Redact(body[i:])
+			if n := commonPrefix(short, whole); n < len(short) {
+				t = short[:n] + redaction.Marker
+			}
+		}
+	}
+	// Nor does a cut title hold the end of a <private> block it opens.
+	if i := strings.Index(t, "<private>"); i >= 0 {
+		t = t[:i] + redaction.Marker
+	}
+	return t, b
+}
+
+// commonPrefix is the length in bytes of the longest common prefix of a and b
+// that ends between two runes.
+func commonPrefix(a, b string) int {
+	n := 0
+	for n < len(a) && n < len(b) && a[n] == b[n] {
+		n++
+	}
+	for n > 0 && n < len(a) && !utf8.RuneStart(a[n]) {
+		n--
+	}
+	return n
+}
+
 // index embeds every chunk of one memory, replaces all its stored vectors,
 // and returns the vector of chunk 0.
 func (s *Service) index(ctx context.Context, id int64, title, body string) ([]float32, error) {
-	vecs, err := s.embedAll(ctx, embedChunks(title, body), 0)
+	vecs, err := s.embedAll(ctx, s.windows(title, body), 0)
 	if err != nil {
 		return nil, err
 	}
@@ -250,7 +310,7 @@ func (s *Service) EmbedPendingIDs(ctx context.Context, limit int) ([]int64, erro
 	var texts []string
 	for i := range items {
 		it := &items[i]
-		if cs := embedChunks(it.title, it.body); it.first {
+		if cs := s.windows(it.title, it.body); it.first {
 			it.texts = cs[:1]
 		} else {
 			it.texts = cs[1:]

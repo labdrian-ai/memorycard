@@ -61,6 +61,9 @@ func (g *Gemini) Embed(ctx context.Context, texts []string, kind Kind) ([][]floa
 		ctx, cancel = context.WithTimeout(ctx, g.queryTimeout)
 		defer cancel()
 	}
+	if g.hosted {
+		texts = redactAll(texts)
+	}
 	headers := map[string]string{}
 	if g.key != "" {
 		headers["x-goog-api-key"] = g.key
@@ -109,3 +112,6 @@ func (g *Gemini) Embed(ctx context.Context, texts []string, kind Kind) ([][]floa
 	}
 	return all, nil
 }
+
+// Hosted reports whether the text goes to a hosted service.
+func (g *Gemini) Hosted() bool { return g.hosted }

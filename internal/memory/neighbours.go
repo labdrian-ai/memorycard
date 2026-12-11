@@ -183,7 +183,7 @@ func (s *Service) embedMemories(ctx context.Context, ids []int64, firstOnly bool
 			rows.Close()
 			return 0, err
 		}
-		cs := embedChunks(title, body)
+		cs := s.windows(title, body)
 		if firstOnly {
 			cs = cs[:1]
 		}

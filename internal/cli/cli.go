@@ -131,7 +131,8 @@ environment:
                            the reason on stderr; embed and duplicates fail with it
   MEMORYCARD_OLLAMA_URL    ollama address (default http://localhost:11434)
   MEMORYCARD_EMBED_PROVIDER  ollama (default), openai or gemini; the last two
-                           send memory text and queries to that service
+                           send memory text and queries to that service,
+                           with detectable credentials redacted
   MEMORYCARD_EMBED_URL     base URL; for ollama it wins over MEMORYCARD_OLLAMA_URL
   MEMORYCARD_EMBED_MODEL   embedding model (default bge-m3; for openai,
                            text-embedding-3-small; for gemini, gemini-embedding-2)

@@ -16,6 +16,8 @@ import (
 	"strconv"
 	"strings"
 	"time"
+
+	"github.com/labdrian-ai/memorycard/internal/redaction"
 )
 
 // postJSON sends payload as a JSON POST to url and decodes the 200 response
@@ -300,4 +302,15 @@ func orderVectors(indexes []int, vectors [][]float32, texts int) ([][]float32, e
 		out[ix] = vectors[i]
 	}
 	return out, nil
+}
+
+// redactAll returns texts with every detectable credential replaced, as a new
+// slice: the caller's is never changed. It is the last line of defence of the
+// hosted providers, and the only one for queries.
+func redactAll(texts []string) []string {
+	out := make([]string, len(texts))
+	for i, t := range texts {
+		out[i] = redaction.Redact(t)
+	}
+	return out
 }

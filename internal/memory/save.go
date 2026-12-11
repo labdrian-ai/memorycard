@@ -15,6 +15,7 @@ import (
 	"unicode/utf8"
 
 	"github.com/labdrian-ai/memorycard/internal/embed"
+	"github.com/labdrian-ai/memorycard/internal/redaction"
 	"github.com/labdrian-ai/memorycard/internal/store"
 )
 
@@ -31,7 +32,7 @@ const (
 	MaxVersions = 5
 
 	maxTopicKeyBytes = 120
-	redactionMarker  = "[REDACTED]"
+	redactionMarker  = redaction.Marker
 )
 
 // Actions reported by Save.
@@ -53,8 +54,6 @@ var (
 	ErrSupersedeTarget = errors.New("supersedes must name an existing memory of the same project")
 	ErrArchivedLater   = errors.New("the memory this save would restore was archived after it")
 )
-
-var privateTag = regexp.MustCompile(`(?s)<private>.*?</private>`)
 
 // Service runs memory operations against a store.
 type Service struct {
@@ -485,7 +484,7 @@ func normalizeFields(in SaveInput) (SaveInput, error) {
 	return in, nil
 }
 
-func redact(s string) string { return privateTag.ReplaceAllString(s, redactionMarker) }
+func redact(s string) string { return redaction.Private(s) }
 
 func topicKey(k string) string {
 	k = strings.ToLower(strings.Join(strings.Fields(k), "-"))

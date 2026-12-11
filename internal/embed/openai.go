@@ -51,6 +51,9 @@ func (o *OpenAI) Embed(ctx context.Context, texts []string, kind Kind) ([][]floa
 		ctx, cancel = context.WithTimeout(ctx, o.queryTimeout)
 		defer cancel()
 	}
+	if o.hosted {
+		texts = redactAll(texts)
+	}
 	headers := map[string]string{}
 	if o.key != "" {
 		headers["Authorization"] = "Bearer " + o.key
@@ -84,3 +87,6 @@ func (o *OpenAI) Embed(ctx context.Context, texts []string, kind Kind) ([][]floa
 	}
 	return all, nil
 }
+
+// Hosted reports whether the text goes to a hosted service.
+func (o *OpenAI) Hosted() bool { return o.hosted }
