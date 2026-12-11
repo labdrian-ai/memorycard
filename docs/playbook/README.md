@@ -5,7 +5,7 @@ Owner: Adrian Labrador (labdrian-ai).
 
 ## Open work
 
-[embed-providers](works/embed-providers/spec.md): the embedding provider becomes a setting (ollama, OpenAI, Gemini). Defined by Andres Frei on 2026-12-11, on the branch `feat/embed-providers`. Next: U1, configuration and registry. Before the pull request, `CONTRIBUTING.md` asks for an issue that agrees the approach with Adrian Labrador, since it adds a feature, a table and an exception to "no cloud account"; not opened yet. U6 needs the owner's OpenAI and Gemini keys.
+[embed-providers](works/embed-providers/spec.md): the embedding provider becomes a setting (ollama, OpenAI, Gemini). Defined by Andres Frei on 2026-12-11, on the branch `feat/embed-providers`. Next: U1a, configuration and registry. Before the pull request, `CONTRIBUTING.md` asks for an issue that agrees the approach with Adrian Labrador, since it adds a feature, a table and an exception to "no cloud account"; not opened yet. U6 needs the owner's OpenAI and Gemini keys.
 
 `v0.5.1` ([visible-on-save](works/visible-on-save/spec.md), pull requests [#36](https://github.com/labdrian-ai/memorycard/pull/36) and [#37](https://github.com/labdrian-ai/memorycard/pull/37)) was released and installed on the owner's machine on 2026-12-10, with backups of the store and the 0.5.0 binary under `~/.memorycard/`. `embed` was stopped once the pending memories had a vector, so further chunks of long memories stay pending ([visible-on-save-4](works/visible-on-save/decisions.md)).
 
