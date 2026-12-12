@@ -82,13 +82,18 @@ func (s *Service) alreadyStored(ctx context.Context, in SaveInput) (bool, error)
 
 // repeated returns the memory that already says what in says, or nil: the
 // closest active memory of its project, of any type, that is at least
-// NearDuplicateCosine similar and holds every number in holds. The numbers
+// the model's NearDuplicate threshold similar and holds every number in holds.
+// With none measured nothing is repeated, whatever the cosine. The numbers
 // matter because the cosine does not tell "the limit is 16 KB" from "the limit
 // is 64 KB": a learning with a number the older memory lacks may correct it, so
 // it is not taken for a repeat. A correction whose numbers the memory all holds
 // is still skipped: one that changes none, that swaps two, or whose new number
 // appears there for something else (the 5 of "v5").
 func (s *Service) repeated(ctx context.Context, tx *sql.Tx, in SaveInput) (*Hint, error) {
+	min := s.Thresholds().NearDuplicate
+	if min <= 0 {
+		return nil, nil
+	}
 	rows, err := tx.QueryContext(ctx,
 		`select m.id, m.title, m.body, v.vec from vectors v join memories m on m.id = v.memory_id
 		 where m.project = ? and m.status = 'active' and v.model = ?
@@ -113,7 +118,7 @@ func (s *Service) repeated(ctx context.Context, tx *sql.Tx, in SaveInput) (*Hint
 			continue
 		}
 		h.Score = dot(v, other)
-		if h.Score < NearDuplicateCosine || (best != nil && h.Score <= best.Score) {
+		if h.Score < min || (best != nil && h.Score <= best.Score) {
 			continue
 		}
 		if holdsNumbers(h.Title+"\n"+body, numbers) {

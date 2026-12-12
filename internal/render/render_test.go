@@ -36,6 +36,21 @@ func TestSearchFlagsLowConfidenceStaleAndSnippet(t *testing.T) {
 	}
 }
 
+func TestSearchSaysWhenConfidenceIsUnknown(t *testing.T) {
+	hits := []memory.Hit{{ID: 3, Type: "decision", Title: "Cache policy"}}
+	for _, mode := range []string{memory.ModeDense, memory.ModeHybrid} {
+		out := Search(memory.SearchResult{Mode: mode, Confidence: memory.ConfidenceUnknown, Hits: hits})
+		if want := "confidence: unknown (not measured for this embedding model)\n#3 decision: Cache policy\n"; out != want {
+			t.Errorf("%s: got %q, want %q", mode, out, want)
+		}
+	}
+	// Lexical results are always unknown; the mode line already says why.
+	out := Search(memory.SearchResult{Mode: memory.ModeLexical, Confidence: memory.ConfidenceUnknown, Hits: hits})
+	if want := "mode: lexical (embedder unavailable)\n#3 decision: Cache policy\n"; out != want {
+		t.Errorf("lexical: got %q, want %q", out, want)
+	}
+}
+
 func TestSaveExplainsDuplicatesWarningsAndHints(t *testing.T) {
 	if out := Save(memory.SaveResult{ID: 7, Action: memory.ActionDuplicate}); out != "duplicate of #7 (nothing written)\n" {
 		t.Errorf("duplicate: %q", out)

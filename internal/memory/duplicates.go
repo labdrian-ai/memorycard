@@ -3,6 +3,7 @@ package memory
 import (
 	"context"
 	"errors"
+	"fmt"
 	"sort"
 )
 
@@ -38,10 +39,19 @@ type DuplicateGroup struct {
 	Repeats []Repeat // oldest first
 }
 
+// NoThresholdError means Duplicates was given no Min and the model has no
+// near-duplicate threshold measured.
+type NoThresholdError struct{ Model string }
+
+func (e *NoThresholdError) Error() string {
+	return fmt.Sprintf("no near-duplicate threshold is measured for model %s; pass --min C", e.Model)
+}
+
 // DuplicatesReport lists the near-duplicate learnings.
 type DuplicatesReport struct {
 	Groups []DuplicateGroup // most repeats first
 	Model  string           // whose vectors were compared
+	Min    float64          // the cosine used: the given one, or the model's
 	// Learnings counts the active learnings compared; NoVector those left out
 	// for lack of a vector of Model, which may hide further repeats.
 	Learnings int
@@ -69,6 +79,12 @@ func (s *Service) Duplicates(ctx context.Context, in DuplicatesInput) (Duplicate
 		return r, ErrNoEmbedder
 	}
 	r.Model = s.embedder.Model()
+	r.Min = in.Min
+	if r.Min <= 0 {
+		if r.Min = s.Thresholds().NearDuplicate; r.Min <= 0 {
+			return r, &NoThresholdError{Model: r.Model}
+		}
+	}
 	rows, err := s.db.SQL().QueryContext(ctx,
 		`select m.id, m.project, m.created_at, m.title, m.pinned, v.vec from memories m
 		 left join vectors v on v.memory_id = m.id and v.model = ?
@@ -116,7 +132,7 @@ func (s *Service) Duplicates(ctx context.Context, in DuplicatesInput) (Duplicate
 			if len(h.vec) != len(v) {
 				continue
 			}
-			if d := dot(v, h.vec); d >= in.Min && (best < 0 || d > score) {
+			if d := dot(v, h.vec); d >= r.Min && (best < 0 || d > score) {
 				best, score = i, d
 			}
 		}

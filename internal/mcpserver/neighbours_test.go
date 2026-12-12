@@ -18,7 +18,7 @@ import (
 // them, and everything else away from both.
 type keywordEmbedder struct{}
 
-func (keywordEmbedder) Model() string { return "kw" }
+func (keywordEmbedder) Model() string { return "bge-m3" }
 func (keywordEmbedder) Embed(_ context.Context, texts []string, _ embed.Kind) ([][]float32, error) {
 	out := make([][]float32, len(texts))
 	for i, t := range texts {

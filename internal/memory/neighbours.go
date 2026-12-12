@@ -10,11 +10,6 @@ import (
 )
 
 const (
-	// NeighbourCosine is the similarity from which Save names an active memory
-	// of the same project and type, so the agent can supersede it when the new
-	// one makes it outdated. On the 2026-11-04 snapshot about half of all
-	// saves name at least one at this value.
-	NeighbourCosine = 0.75
 	// MaxNeighbours caps how many similar memories one save names.
 	MaxNeighbours = 3
 	// CaptureEmbedBatch caps the texts of one embedder request when the
@@ -23,17 +18,21 @@ const (
 )
 
 // similar returns up to MaxNeighbours active memories of project and typ whose
-// stored vector is at least NeighbourCosine to memory id's, closest first.
-// Ids in skip are left out. Without a vector for id, it returns nothing.
+// stored vector is at least the model's Neighbour threshold to memory id's,
+// closest first; with none measured it returns nothing. Ids in skip are left
+// out. Without a vector for id, it returns nothing.
 func (s *Service) similar(ctx context.Context, id int64, project, typ string, skip map[int64]bool) ([]Hint, error) {
-	return s.closest(ctx, id, project, typ, NeighbourCosine, MaxNeighbours, skip)
+	return s.closest(ctx, id, project, typ, s.Thresholds().Neighbour, MaxNeighbours, skip)
 }
 
 // closest returns up to limit active memories of project, and of typ unless
 // typ is empty, whose stored vector is at least min to memory id's, closest
-// first; equal scores keep id order. Ids in skip are left out. Without a
-// vector for id, it returns an error.
+// first; equal scores keep id order. An unset min (0) finds none, with no
+// scan. Ids in skip are left out. Without a vector for id, it returns an error.
 func (s *Service) closest(ctx context.Context, id int64, project, typ string, min float64, limit int, skip map[int64]bool) ([]Hint, error) {
+	if min <= 0 {
+		return nil, nil
+	}
 	var blob []byte
 	err := s.db.SQL().QueryRowContext(ctx,
 		`select vec from vectors where memory_id = ? and model = ?`, id, s.embedder.Model()).Scan(&blob)
@@ -284,7 +283,7 @@ func (s *Service) deferredHints(ctx context.Context, r *SaveResult, later map[in
 		return
 	}
 	if r.Action == ActionCreated {
-		if hs, err := s.closest(ctx, r.ID, project, "", DuplicateHintCosine, 1, later); err == nil && len(hs) > 0 {
+		if hs, err := s.closest(ctx, r.ID, project, "", s.Thresholds().DuplicateHint, 1, later); err == nil && len(hs) > 0 {
 			r.Hint = &hs[0]
 		}
 	}

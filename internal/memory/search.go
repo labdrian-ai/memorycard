@@ -20,18 +20,6 @@ const (
 	MaxK = 20
 	// SnippetRunes is the snippet length returned with DetailSnippet.
 	SnippetRunes = 150
-	// ConfidenceCosine is the top similarity below which a dense answer is
-	// flagged low confidence. Calibrated (T9) between the best score of 20
-	// off-topic questions (max 0.469) and the worst of 100 answerable ones
-	// (min 0.499).
-	//
-	// It only separates off-topic questions. A question about a known subject
-	// whose specific fact is not stored scores like an answerable one (40
-	// near-topic negatives: top cosine p50 0.597 vs 0.605 for 190 answerable
-	// questions; margins and lexical coverage overlap too), so "ok" means
-	// related memories were found, not that they contain the answer. Judging
-	// that is left to the caller, who reads the excerpts anyway.
-	ConfidenceCosine = 0.48
 	// FusionPool is how many dense candidates hybrid search ranks, and
 	// FusionLexPool how many lexical ones join them; FusionRRF is the constant
 	// of reciprocal rank fusion (score = sum of weight/(FusionRRF + rank)); 60 is
@@ -66,7 +54,7 @@ const (
 
 	ConfidenceOK      = "ok"
 	ConfidenceLow     = "low"
-	ConfidenceUnknown = "unknown" // lexical scores are not comparable to a threshold
+	ConfidenceUnknown = "unknown" // lexical scores are not comparable to a threshold, nor is a model with none measured
 
 	DetailTitle   = "title"
 	DetailSnippet = "snippet"
@@ -254,7 +242,9 @@ func (s *Service) find(ctx context.Context, in SearchInput) (SearchResult, error
 		res.Confidence = ConfidenceLow
 	case res.Mode == ModeLexical:
 		res.Confidence = ConfidenceUnknown
-	case cosine >= ConfidenceCosine:
+	case s.Thresholds().Confidence <= 0:
+		res.Confidence = ConfidenceUnknown
+	case cosine >= s.Thresholds().Confidence:
 		res.Confidence = ConfidenceOK
 	default:
 		res.Confidence = ConfidenceLow
@@ -399,7 +389,7 @@ func (s *Service) dense(ctx context.Context, q string, f filter, k int) ([]candi
 	// plus ChunkLift times the gap up to the best chunk's cosine. A plain
 	// maximum let long notes, which hold more chunks, overtake short notes
 	// that answer the query better (T6 benchmark), and it moved scores off the
-	// first-window scale ConfidenceCosine is calibrated on.
+	// first-window scale Thresholds.Confidence is calibrated on.
 	pos := make(map[int64]int, len(out))
 	first := make([]float64, len(out))
 	for i, c := range out {

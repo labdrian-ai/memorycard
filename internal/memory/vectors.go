@@ -25,15 +25,6 @@ const (
 	// points; 0.15 regressed none and gained slightly; 0.25 and above
 	// lost hit@5 on gold2.
 	ChunkLift = 0.15
-	// DuplicateHintCosine is the similarity at which Save hints at a duplicate.
-	// The starting value is calibrated later on held-out data.
-	DuplicateHintCosine = 0.97
-	// NearDuplicateCosine is the similarity from which a learning repeats an
-	// older one: the default of the duplicates list and the gate of capture.
-	// Chosen on a store copy
-	// (2026-12-07): all 32 learnings with an older memory at this value or
-	// above stated the same fact; from 0.85 to 0.87 some stated different ones.
-	NearDuplicateCosine = 0.89
 )
 
 // Hint points at an existing memory that looks like the one just saved.
@@ -349,8 +340,11 @@ func (s *Service) EmbedPendingIDs(ctx context.Context, limit int) ([]int64, erro
 }
 
 // nearest returns the most similar active memory of the same project, other
-// than id, whose cosine to v is at least min.
+// than id, whose cosine to v is at least min. An unset min (0) finds none.
 func (s *Service) nearest(ctx context.Context, id int64, project string, v []float32, min float64) (*Hint, error) {
+	if min <= 0 {
+		return nil, nil
+	}
 	rows, err := s.db.SQL().QueryContext(ctx,
 		`select m.id, m.title, v.vec from vectors v join memories m on m.id = v.memory_id
 		 where m.project = ? and m.status = 'active' and v.model = ? and m.id != ?`,
@@ -403,7 +397,7 @@ func (s *Service) afterWrite(ctx context.Context, id int64, project, title, body
 		return
 	}
 	if action == ActionCreated {
-		if h, err := s.nearest(ctx, id, project, v, DuplicateHintCosine); err == nil {
+		if h, err := s.nearest(ctx, id, project, v, s.Thresholds().DuplicateHint); err == nil {
 			res.Hint = h
 		}
 	}

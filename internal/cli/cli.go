@@ -25,7 +25,7 @@ import (
 	"github.com/labdrian-ai/memorycard/internal/store"
 )
 
-var usage = fmt.Sprintf(usageText, memory.NearDuplicateCosine)
+var usage = fmt.Sprintf(usageText, memory.ThresholdsFor("bge-m3").NearDuplicate)
 
 const usageText = `usage: memorycard <command> [flags]
 
@@ -73,8 +73,9 @@ commands:
                            repeat has a cosine of C or more (default %g) to the
                            older learning its group starts with; --project ""
                            covers every project, N groups are shown (default 20,
-                           0 for all); read-only, needs the embedder's model,
-                           never calls it
+                           0 for all); the default is the value measured for
+                           bge-m3, another model needs --min; read-only, needs
+                           the embedder's model, never calls it
   context [--project P] [--query Q | <query>]
                            print the project digest: pinned, up to 3 stale
                            decisions, then recent memories, one line per
@@ -86,7 +87,8 @@ commands:
                            items under 60 characters or with a probe marker are
                            skipped; with the embedder on, so is an item an
                            active memory of the project already says (cosine
-                           0.89 or above and no new number), which is logged;
+                           0.89 or above, as measured for bge-m3, and no new
+                           number), which is logged;
                            no block or no items saves nothing;
                            --transcript FILE files them under the repository
                            the subagent's transcript names most;
@@ -149,7 +151,14 @@ environment:
                            with detectable credentials redacted
   MEMORYCARD_EMBED_URL     base URL; for ollama it wins over MEMORYCARD_OLLAMA_URL
   MEMORYCARD_EMBED_MODEL   embedding model (default bge-m3; for openai,
-                           text-embedding-3-small; for gemini, gemini-embedding-2)
+                           text-embedding-3-small; for gemini, gemini-embedding-2).
+                           The similarity values (hint 0.97, near-duplicate
+                           0.89, similar 0.75, confidence 0.48) are measured
+                           for bge-m3 only. With another model no
+                           near-duplicate is skipped, no hint or similar
+                           memory is named, confidence is unknown (so a search
+                           does not widen to other projects) and duplicates
+                           needs --min
   MEMORYCARD_EMBED_API_KEY API key; OPENAI_API_KEY and GEMINI_API_KEY are
                            used only at the provider's official URL
   MEMORYCARD_EMBED_DIM     output dimension (openai and gemini only)
@@ -536,21 +545,28 @@ func (a *app) duplicates(ctx context.Context, svc *memory.Service, args []string
 	fs := a.flags("duplicates")
 	in := memory.DuplicatesInput{Project: a.project()}
 	fs.StringVar(&in.Project, "project", in.Project, "project")
-	fs.Float64Var(&in.Min, "min", memory.NearDuplicateCosine, "cosine from which a learning repeats an older one")
+	fs.Float64Var(&in.Min, "min", 0, "cosine from which a learning repeats an older one (default: the model's, if measured)")
 	limit := fs.Int("limit", 20, "groups shown, 0 for all")
 	if fs.Parse(args) != nil {
 		return 2
 	}
-	// Written to reject NaN too.
-	if fs.NArg() > 0 || *limit < 0 || !(in.Min > 0 && in.Min <= 1) {
+	given := false
+	fs.Visit(func(f *flag.Flag) { given = given || f.Name == "min" })
+	// Written to reject NaN too. An unset --min is 0 for the service: the model's.
+	if fs.NArg() > 0 || *limit < 0 || (given && !(in.Min > 0 && in.Min <= 1)) {
 		fmt.Fprintln(a.err, usage)
 		return 2
 	}
 	r, err := svc.Duplicates(ctx, in)
+	var nt *memory.NoThresholdError
+	if errors.As(err, &nt) {
+		fmt.Fprintln(a.err, nt)
+		return 2
+	}
 	if err != nil {
 		return a.fail(err)
 	}
-	fmt.Fprint(a.out, render.Duplicates(in.Project, in.Min, r, *limit))
+	fmt.Fprint(a.out, render.Duplicates(in.Project, r.Min, r, *limit))
 	return 0
 }
 

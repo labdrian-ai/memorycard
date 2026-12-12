@@ -17,9 +17,15 @@ type fakeEmbedder struct {
 	fail  bool
 	seen  []string
 	kinds []embed.Kind
+	model string // empty: bge-m3, the one model with measured thresholds
 }
 
-func (f *fakeEmbedder) Model() string { return "fake" }
+func (f *fakeEmbedder) Model() string {
+	if f.model != "" {
+		return f.model
+	}
+	return "bge-m3"
+}
 func (f *fakeEmbedder) Embed(_ context.Context, texts []string, kind embed.Kind) ([][]float32, error) {
 	if f.fail {
 		return nil, embed.ErrUnavailable
@@ -59,7 +65,7 @@ func TestSaveStoresNormalizedVector(t *testing.T) {
 	if err := s.db.SQL().QueryRow(`select model, dim, vec from vectors where memory_id=?`, r.ID).Scan(&model, &dim, &blob); err != nil {
 		t.Fatalf("no vector stored: %v", err)
 	}
-	if model != "fake" || dim != 3 || len(blob) != 12 {
+	if model != "bge-m3" || dim != 3 || len(blob) != 12 {
 		t.Errorf("model=%q dim=%d bytes=%d", model, dim, len(blob))
 	}
 	v := decodeVec(blob)
@@ -192,8 +198,8 @@ func TestSaveHintsPossibleDuplicateWithoutBlocking(t *testing.T) {
 	if near.Action != ActionCreated {
 		t.Fatalf("near-duplicate must still be saved: %+v", near)
 	}
-	if near.Hint == nil || near.Hint.ID != first.ID || near.Hint.Score < DuplicateHintCosine {
-		t.Fatalf("hint = %+v, want pointer to %d with score >= %v", near.Hint, first.ID, DuplicateHintCosine)
+	if near.Hint == nil || near.Hint.ID != first.ID || near.Hint.Score < ThresholdsFor("bge-m3").DuplicateHint {
+		t.Fatalf("hint = %+v, want pointer to %d with score >= %v", near.Hint, first.ID, ThresholdsFor("bge-m3").DuplicateHint)
 	}
 	far := save(t, s, SaveInput{Project: "p", Title: "unrelated", Body: "text three"})
 	if far.Hint != nil {

@@ -102,6 +102,8 @@ directory's, the memories go to that repository's project. A pinned
 - A document saved in parts (`<title> (part i/N)`) comes back once, as its
   best-matching part, with the other parts' ids: `[other parts: #11, #12]`. So
   `k` results are `k` distinct documents.
+- With a model that has no confidence value (see
+  [Configuration](#configuration)) a search with results says `confidence: unknown`.
 - Confidence is judged on how similar the best match is, even when the query is
   an exact topic key. A topic-key match is still listed first, but it no longer
   marks the rest of the list "ok".
@@ -198,7 +200,9 @@ and the learnings `capture` skipped as near-duplicates.
 
 `memorycard duplicates [--project P] [--min C] [--limit N]` groups the
 near-duplicate active learnings by the cosine of their vectors, from `C`
-(default 0.89). Learnings are taken oldest first, and each one either repeats
+(default 0.89, the value measured for `bge-m3`; any other model needs `--min`,
+see [Configuration](#configuration); without `--min` it says so on stderr and
+exits 2). Learnings are taken oldest first, and each one either repeats
 the first learning of an earlier group or starts its own. So every score shown
 is against the learning the group is listed under, and with every repeat
 archived no two embedded learnings left are `C` similar. The count of repeats is
@@ -232,7 +236,8 @@ there are earlier ones. `--history` (before or after the id) adds them. MCP
 ### Save and capture
 
 When a save writes text and an embedder is on, the result lists up to 3 active
-memories of the same project and type whose meaning is close (cosine ≥ 0.75),
+memories of the same project and type whose meaning is close (cosine ≥ 0.75 with
+`bge-m3`; see [Configuration](#configuration) for other models),
 closest first:
 
 ```text
@@ -244,12 +249,12 @@ similar active memories (if one is outdated, save again with supersedes=<id>):
 To retire an outdated one, save the new memory again with `supersedes=<id>`
 (CLI: `--supersedes <id>`); the old one leaves search, the digest and these
 hints. Session summaries get no hints. The `possible duplicate of #N` line
-(cosine ≥ 0.97) stays as before.
+(cosine ≥ 0.97 with `bge-m3`) stays as before.
 
 `capture` skips items shorter than 60 characters and items with a probe marker
 (a word ending in "probe" followed by digits, such as `codexprobe1730`). With
 an embedder it also skips an item that an active memory of the project, of any
-type, already says: a cosine of 0.89 or above, and every number of the item
+type, already says: a cosine of 0.89 or above (with `bge-m3`), and every number of the item
 also in that memory, so that "the limit is 64 KB" is not taken for a repeat of
 "the limit is 16 KB". A correction whose numbers that memory already holds is
 skipped too: one that changes none, swaps two, or uses a number found there for
@@ -453,10 +458,12 @@ your agent instructions (`CLAUDE.md`, `AGENTS.md`) is enough to start:
 | `MEMORYCARD_OLLAMA_URL` | ollama endpoint |
 | `MEMORYCARD_EMBED_URL` | base URL with its version path (`https://api.openai.com/v1` for `openai`, `https://generativelanguage.googleapis.com/v1beta` for `gemini`); for ollama it wins over `MEMORYCARD_OLLAMA_URL` |
 | `MEMORYCARD_EMBED_PROVIDER` | `ollama` (default), `openai` or `gemini` |
-| `MEMORYCARD_EMBED_MODEL` | embedding model (default `bge-m3`; `text-embedding-3-small` for `openai`, `gemini-embedding-2` for `gemini`) |
+| `MEMORYCARD_EMBED_MODEL` | embedding model (default `bge-m3`; `text-embedding-3-small` for `openai`, `gemini-embedding-2` for `gemini`). See "Similarity values" below |
 | `MEMORYCARD_EMBED_API_KEY` | API key; without it `OPENAI_API_KEY` or `GEMINI_API_KEY` is used, only when the URL is the provider's official one (`https://api.openai.com/v1`, `https://generativelanguage.googleapis.com/v1beta`). Optional at any other URL |
 | `MEMORYCARD_EMBED_DIM` | output dimension, `openai` and `gemini` only (default: the model's own) |
 | `MEMORYCARD_SEARCH=dense` | rank by meaning only. The default, `hybrid`, boosts meaning with the query's keywords and a light BM25 fusion (the mode measured in [Benchmark](#benchmark)) |
+
+**Similarity values belong to a model.** These values were measured with `bge-m3` (`bge-m3:latest` is the same model), and no other model has them yet: the near-duplicate cosine 0.89 (`capture` and the default of `duplicates`), the duplicate hint 0.97, the similar-memory cosine 0.75 and the confidence cosine 0.48. With a model that has none of a value: `capture` skips no near-duplicate, `save` names no possible duplicate and no similar memory, a search with results says `confidence: unknown` (so it does not widen to other projects), and `duplicates` needs `--min C`. Saving, embedding and ranking do not change.
 
 With `MEMORYCARD_EMBED_PROVIDER=openai`, memorycard sends the text of memories and your search queries to the OpenAI embeddings API. Any OpenAI-compatible server works through `MEMORYCARD_EMBED_URL`, for example ollama's own at `http://localhost:11434/v1`. `OPENAI_API_KEY` is read only at the official URL, so it never reaches another server. With `gemini`, memorycard sends them to the Gemini API in the same way; on the free tier Google uses the content to improve its products, so use a project with active billing. What is sent is redacted with the same patterns as `session ingest`: a credential in a memory or a query is replaced by `[REDACTED]` before the request, whichever way the text is cut into windows. Detection is by shape, so a credential it does not recognise is sent. A memory over 64 KB is stored in parts and each is redacted alone, so a credential cut between two parts may be sent too. The stored text is not changed, and a local ollama, or a provider at a loopback URL, gets the text as it is. Vectors are stored under the model `openai:<model>` or `gemini:<model>` (with `@<dim>` when a dimension is set), so switching provider needs `memorycard embed`. Between two ollama models, or from ollama to a local OpenAI-compatible server, that replaces the vectors. A stored `openai:` or `gemini:` vector is kept, also when a local server made it, and so is an ollama vector when the new embedder is hosted: they are replaced only by `memorycard embed --send-stored`, or by an edit of the memory's text (see below). Whoever changes the model of a local OpenAI-compatible server runs `--send-stored` once. A failed request makes search fall back to words. When the provider limits requests (HTTP 429), `memorycard embed` waits and retries, up to six tries and never more than five minutes for one wait, except when the credit, the spend limit or the quota is exhausted; `save` and `search` never wait, and what was not embedded stays pending. The published benchmark numbers were measured with `bge-m3` only.
 

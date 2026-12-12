@@ -124,13 +124,21 @@ func run(args []string, out, errOut io.Writer, getenv func(string) string) int {
 			return 1
 		}
 		fmt.Fprintf(out, "== nearest distinct neighbour of %d memories, cosine: %s\n", len(cos), spread(cos))
-		over := 0
-		for _, c := range cos {
-			if c >= memory.DuplicateHintCosine {
-				over++
+		// Only the model's name is needed, so this also works without -gold.
+		emb, err := embed.FromEnv(getenv)
+		if err != nil || emb == nil {
+			fmt.Fprintln(out, "   at or above the duplicate hint: unknown, no embedding model is configured")
+		} else if hint := memory.ThresholdsFor(emb.Model()).DuplicateHint; hint <= 0 {
+			fmt.Fprintln(out, "   at or above the duplicate hint: not measured for this model")
+		} else {
+			over := 0
+			for _, c := range cos {
+				if c >= hint {
+					over++
+				}
 			}
+			fmt.Fprintf(out, "   at or above the duplicate hint (%.2f): %d\n", hint, over)
 		}
-		fmt.Fprintf(out, "   at or above the duplicate hint (%.2f): %d\n", memory.DuplicateHintCosine, over)
 	}
 	if len(digestProjects) > 0 {
 		cs, err := accept.DigestNoise(ctx, lexical, digestProjects)
