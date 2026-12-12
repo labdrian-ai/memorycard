@@ -375,3 +375,60 @@ func TestAFailedSaveLeavesNoMark(t *testing.T) {
 		t.Errorf("body = %q, %v: the failed save changed the text", body, err)
 	}
 }
+
+func TestEmbedInputsDoesNotSendWhatIsAlreadyStored(t *testing.T) {
+	ctx := context.Background()
+	rs := newRecordingServer()
+	defer rs.Close()
+	s := newSvc(t)
+	storedBefore(t, s) // duplicates by content, with no topic key
+	save(t, s, SaveInput{Project: "p", Title: "delta title", Body: "delta body", TopicKey: "k/delta"})
+	edited := save(t, s, SaveInput{Project: "p", Title: "foxtrot title", Body: "foxtrot body", TopicKey: "k/foxtrot"})
+	body := "edited since"
+	if _, err := s.Update(ctx, edited.ID, UpdateInput{Body: &body}); err != nil {
+		t.Fatal(err)
+	}
+	for key, title := range map[string]string{"k/golf": "golf", "k/other": "hotel"} {
+		r := save(t, s, SaveInput{Project: "p", Title: title + " title", Body: title + " body", TopicKey: key})
+		archive := true
+		if _, err := s.Update(ctx, r.ID, UpdateInput{Archive: &archive}); err != nil {
+			t.Fatal(err)
+		}
+	}
+	s.SetEmbedder(hostedAt(t, rs, "m", "embed.example"))
+
+	in := func(w, key string) SaveInput {
+		return SaveInput{Project: "p", Title: w + " title", Body: w + " body", TopicKey: key,
+			KeepExisting: true, DeferEmbed: true} // no near-duplicate gate: the server's vectors are all equal
+	}
+	ins := []SaveInput{
+		in("alpha", "k/alpha"),     // same content, another key: a duplicate
+		in("delta", "k/delta"),     // same key and content
+		in("foxtrot", "k/foxtrot"), // same key, edited since, kept as it is
+		in("golf", "k/golf"),       // archived: the save restores it
+		in("hotel", "k/hotel"),     // archived under another key: the save creates
+		in("echo", "k/echo"),       // new
+	}
+	if err := s.EmbedInputs(ctx, ins); err != nil {
+		t.Fatal(err)
+	}
+	var res []*SaveResult
+	for _, i := range ins {
+		r := save(t, s, i)
+		res = append(res, &r)
+	}
+	if err := s.FinishDeferred(ctx, res); err != nil {
+		t.Fatal(err)
+	}
+	got := sentText(rs)
+	for _, w := range []string{"alpha", "delta", "foxtrot", "golf"} {
+		if strings.Contains(got, w) {
+			t.Errorf("%s was already stored and was sent", w)
+		}
+	}
+	for i, w := range map[int]string{4: "hotel", 5: "echo"} {
+		if res[i].Action != ActionCreated || !strings.Contains(got, w) {
+			t.Errorf("%s: action %s, want it created and sent", w, res[i].Action)
+		}
+	}
+}

@@ -5,6 +5,8 @@ import (
 	"database/sql"
 	"fmt"
 	"regexp"
+
+	"github.com/labdrian-ai/memorycard/internal/embed"
 )
 
 // numberToken is a number as a learning writes it: 5, 16, 0.89, 1.26.5.
@@ -21,7 +23,8 @@ func (e *nearDuplicate) Error() string { return fmt.Sprintf("near-duplicate of #
 // DeferEmbed then stores them instead of embedding again, and can compare them
 // first (SkipNearDuplicate). The texts are the ones Save would store, so
 // <private> blocks never reach the embedder. An input Save would reject or
-// split into parts is left as it is. On error no input is changed. Without an
+// split into parts is left as it is, and so is, with a hosted embedder, one whose
+// Save would create nothing: its memory may be held (see held.go). On error no input is changed. Without an
 // embedder it does nothing.
 func (s *Service) EmbedInputs(ctx context.Context, ins []SaveInput) error {
 	if s.embedder == nil {
@@ -33,6 +36,13 @@ func (s *Service) EmbedInputs(ctx context.Context, ins []SaveInput) error {
 		n, err := normalize(in)
 		if err != nil {
 			continue
+		}
+		if embed.Hosted(s.embedder) {
+			if known, err := s.alreadyStored(ctx, n); err != nil {
+				return err
+			} else if known {
+				continue
+			}
 		}
 		chunks := s.windows(n.Title, n.Body)
 		counts[i] = len(chunks)
@@ -52,6 +62,22 @@ func (s *Service) EmbedInputs(ctx context.Context, ins []SaveInput) error {
 		}
 	}
 	return nil
+}
+
+// alreadyStored reports whether a Save of in, already normalized, would create
+// no memory, by the rules of write: its topic key is taken and the save keeps
+// what is there or says the same, or its content is stored already. Archived
+// content under another key or scope does not count, since write creates then.
+func (s *Service) alreadyStored(ctx context.Context, in SaveInput) (bool, error) {
+	hash := contentHash(in.Title, in.Body)
+	var yes bool
+	err := s.db.SQL().QueryRowContext(ctx,
+		`select exists (select 1 from memories where project = ? and (
+		   (? != '' and scope = ? and topic_key = ? and status != 'superseded' and (? or content_hash = ?))
+		   or (content_hash = ? and (status != 'archived' or (scope = ? and coalesce(topic_key, '') = ?)))))`,
+		in.Project, in.TopicKey, in.Scope, in.TopicKey, in.KeepExisting, hash,
+		hash, in.Scope, in.TopicKey).Scan(&yes)
+	return yes, err
 }
 
 // repeated returns the memory that already says what in says, or nil: the
