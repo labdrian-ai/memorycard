@@ -86,7 +86,7 @@ Skills: none needed.
 | U4a | Chunks never mix models (10) | A chunk write that lost its first window to another model stores nothing. | Done |
 | U4b | Redaction (11), after U4a | The request to a hosted provider holds no detectable credential, in a memory or a query, and the store still does; ollama gets the text as it is. | Done |
 | U4c | Held memories and `stats` (8, 13), after U4b | Held memories are not sent by `embed` nor the catch-up and are with the flag, including those saved with ollama between two uses and those imported; `stats` shows the host and the held count; migration from v5. | Done |
-| U4d | No overwriting (9), after U4c | A hosted vector survives an `embed` of another model, and an ollama vector an `embed` of a hosted one, unless the flag is given or the memory is edited. | Pending |
+| U4d | No overwriting (9), after U4c | A hosted vector survives an `embed` of another model, and an ollama vector an `embed` of a hosted one, unless the flag is given or the memory is edited. | Done |
 | U5 | Thresholds per model (12) | With an unmeasured model nothing is skipped, hinted or named and confidence is `unknown`; with `bge-m3` the output is the same as the base build. | Pending |
 | U6 | Measure and set the values for both models | The values and counts in this spec, each accepted by the owner; a real call to each service; optional integration tests that run only with a key. | Pending |
 

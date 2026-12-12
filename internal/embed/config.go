@@ -5,6 +5,7 @@ import (
 	"fmt"
 	"net"
 	"net/url"
+	"sort"
 	"strconv"
 	"strings"
 )
@@ -132,6 +133,21 @@ func remoteURL(rawURL string) bool {
 	}
 	ip := net.ParseIP(host)
 	return ip == nil || !ip.IsLoopback()
+}
+
+// HostedPrefixes are the prefixes of the stored model names of the providers
+// that may send text to a hosted service ("openai:", "gemini:"), taken from
+// the registry. A vector stored under such a name counts as made by a hosted
+// service, also when a loopback server made it.
+func HostedPrefixes() []string {
+	var out []string
+	for name, p := range registry {
+		if p.remote {
+			out = append(out, name+":")
+		}
+	}
+	sort.Strings(out)
+	return out
 }
 
 // Identity is the model name stored with vectors: the bare model for ollama,

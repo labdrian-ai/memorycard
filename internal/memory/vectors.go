@@ -190,7 +190,8 @@ func (s *Service) embedAll(ctx context.Context, texts []string, batch int) ([][]
 // that text (an edit landed during the embed call, and that edit stores its
 // own vectors), nothing is written. Nor is it when base is nil and the stored
 // chunk 0 is gone or of another model: another process replaced it meanwhile,
-// and a memory never mixes vectors of two models.
+// and a memory never mixes vectors of two models. Nor is it when the memory
+// has a protected vector (see held.go), which only SendStored replaces.
 func (s *Service) putVectors(ctx context.Context, id int64, title, body string, base []float32, extra [][]float32) error {
 	return s.writeVectors(ctx, id, title, body, base, extra, false)
 }
@@ -216,6 +217,10 @@ func (s *Service) writeVectors(ctx context.Context, id int64, title, body string
 	}
 	if curTitle != title || curBody != body {
 		return nil
+	}
+	// Another process may have stored a protected vector during the embed call.
+	if prot, err := s.hasProtected(ctx, tx, id); err != nil || prot {
+		return err
 	}
 	if onlyMissing || base == nil {
 		var n int
@@ -256,7 +261,7 @@ func (s *Service) writeVectors(ctx context.Context, id int64, title, body string
 }
 
 // EmbedPending is EmbedPendingIDs for callers that only count: it returns how
-// many memories the call wrote vectors to.
+// many memories the call handled.
 func (s *Service) EmbedPending(ctx context.Context, limit int) (int, error) {
 	ids, err := s.EmbedPendingIDs(ctx, limit)
 	return len(ids), err
@@ -267,20 +272,23 @@ func (s *Service) EmbedPending(ctx context.Context, limit int) (int, error) {
 // current model, then the further chunks of long memories that only have that
 // one. So a long memory is returned by two calls, and no further chunk is
 // embedded while a memory is still without a vector. Embedder requests carry at
-// most limit texts. It returns the ids it wrote vectors to; none means nothing
-// is pending. With a hosted embedder it leaves out the memories held back
-// (see held.go) unless SendStored was called.
+// most limit texts. It returns the ids it handled, also one whose write was
+// skipped because another process changed it meanwhile; none means nothing is
+// pending. It leaves out the memories with a protected vector of another
+// model, and with a hosted embedder the ones held back (see held.go), unless
+// SendStored was called.
 func (s *Service) EmbedPendingIDs(ctx context.Context, limit int) ([]int64, error) {
 	if s.embedder == nil {
 		return nil, nil
 	}
 	hold, holdArgs := s.notHeld()
+	keep, keepArgs := s.notProtected()
 	args := append([]any{s.embedder.Model(), s.embedder.Model(), EmbedBodyRunes}, holdArgs...)
-	args = append(args, s.embedder.Model(), limit)
+	args = append(append(args, keepArgs...), s.embedder.Model(), limit)
 	rows, err := s.db.SQL().QueryContext(ctx,
 		`select m.id, m.title, m.body, (v.memory_id is null or v.model != ?) from memories m
 		 left join vectors v on v.memory_id = m.id
-		 where `+pendingSQL+hold+`
+		 where `+pendingSQL+hold+keep+`
 		 order by (v.memory_id is null or v.model != ?) desc, m.id limit ?`, args...)
 	if err != nil {
 		return nil, err
@@ -376,7 +384,13 @@ func (s *Service) afterWrite(ctx context.Context, id int64, project, title, body
 		return
 	}
 	// A save that only restores an archived memory counts as an update too, but
-	// edits no text, so a held memory stays held.
+	// edits no text, so a held memory stays held and a protected vector stays.
+	if prot, err := s.hasProtected(ctx, s.db.SQL(), id); err != nil {
+		res.Warnings = append(res.Warnings, fmt.Sprintf("embedding pending: %v", err))
+		return
+	} else if prot {
+		return
+	}
 	if ok, err := s.maySend(ctx, id); err != nil {
 		res.Warnings = append(res.Warnings, fmt.Sprintf("embedding pending: %v", err))
 		return

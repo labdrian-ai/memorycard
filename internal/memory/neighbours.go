@@ -97,8 +97,9 @@ func (s *Service) neighbours(ctx context.Context, in SaveInput, ids []int64, res
 
 // EmbedMemories embeds the memories in ids that have no vector for the current
 // model, in one embedder call, and returns how many it embedded. Saves made
-// with DeferEmbed use it to share one batch. With a hosted embedder it leaves
-// out the memories held back (see held.go). On error nothing is stored and
+// with DeferEmbed use it to share one batch. It leaves out the memories with a
+// protected vector of another model, and with a hosted embedder the ones held
+// back (see held.go). On error nothing is stored and
 // the memories stay pending for EmbedPending.
 func (s *Service) EmbedMemories(ctx context.Context, ids []int64) (int, error) {
 	return s.embedMemories(ctx, ids, false)
@@ -115,17 +116,19 @@ func (s *Service) EmbedFirstWindows(ctx context.Context, ids []int64) (int, erro
 // for the current model, newest first, until none is left or ctx ends. Each
 // memory goes in its own request, so what was embedded when the time ran out is
 // kept, and one the embedder rejects does not keep the older ones pending. It
-// returns how many it embedded, and the last error. With a hosted embedder it
-// leaves out the memories held back (see held.go).
+// returns how many it embedded, and the last error. It leaves out the memories
+// with a protected vector of another model, and with a hosted embedder the ones
+// held back (see held.go).
 func (s *Service) CatchUp(ctx context.Context) (int, error) {
 	if s.embedder == nil {
 		return 0, nil
 	}
 	hold, holdArgs := s.notHeld()
+	keep, keepArgs := s.notProtected()
 	rows, err := s.db.SQL().QueryContext(ctx,
-		`select m.id from memories m left join vectors v on v.memory_id = m.id and v.model = ?
-		 where v.memory_id is null and m.status = 'active'`+hold+`
-		 order by m.created_at desc, m.id desc`, append([]any{s.embedder.Model()}, holdArgs...)...)
+		`select m.id from memories m left join vectors v on v.memory_id = m.id
+		 where (v.memory_id is null or v.model != ?) and m.status = 'active'`+hold+keep+`
+		 order by m.created_at desc, m.id desc`, append(append([]any{s.embedder.Model()}, holdArgs...), keepArgs...)...)
 	if err != nil {
 		return 0, err
 	}
@@ -168,11 +171,12 @@ func (s *Service) embedMemories(ctx context.Context, ids []int64, firstOnly bool
 		args = append(args, id)
 	}
 	hold, holdArgs := s.notHeld()
-	args = append(args, holdArgs...)
+	keep, keepArgs := s.notProtected()
+	args = append(append(args, holdArgs...), keepArgs...)
 	rows, err := s.db.SQL().QueryContext(ctx,
 		`select m.id, m.title, m.body from memories m
-		 left join vectors v on v.memory_id = m.id and v.model = ?
-		 where v.memory_id is null and m.id in (`+marks+`)`+hold+`
+		 left join vectors v on v.memory_id = m.id
+		 where (v.memory_id is null or v.model != ?) and m.id in (`+marks+`)`+hold+keep+`
 		 order by m.id`, args...)
 	if err != nil {
 		return 0, err

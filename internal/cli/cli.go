@@ -122,9 +122,15 @@ commands:
                            exhausted credit or quota); with a hosted provider
                            it does not send the memories saved or imported
                            while it was not the configured one, and says how
-                           many are held; --send-stored prints how many, and
+                           many are held; it keeps a vector of an openai: or
+                           gemini: model (also one a local server made), and
+                           every vector when the embedder is hosted, unless
+                           --send-stored is given or the memory is edited,
+                           and says how many it kept; --send-stored with a
+                           hosted provider prints how many are held, and
                            which host and model receive them, then sends them
-                           too
+                           too; with a local one it prints how many vectors
+                           it replaces and with which model
   import engram <path>     copy an Engram database in (read-only, resumable)
   version                  print the build version
   help
@@ -583,7 +589,7 @@ func (a *app) embed(ctx context.Context, svc *memory.Service, emb embed.Embedder
 	}
 	fs := a.flags("embed")
 	limit := fs.Int("limit", 8, "memories per embedder request (large notes time out in bigger batches)")
-	sendStored := fs.Bool("send-stored", false, "also send the memories held back: saved or imported without the hosted provider configured")
+	sendStored := fs.Bool("send-stored", false, "also embed what is left out: memories held back from a hosted provider, and vectors of another model that are kept")
 	if fs.Parse(args) != nil {
 		return 2
 	}
@@ -595,13 +601,24 @@ func (a *app) embed(ctx context.Context, svc *memory.Service, emb embed.Embedder
 	}
 	svc.SetEmbedder(retrying)
 	if *sendStored {
-		held, err := svc.HeldCount(ctx)
-		if err != nil {
-			return a.fail(err)
-		}
-		if held > 0 {
-			// Before anything is sent. No confirmation: the flag is the step.
-			fmt.Fprintf(a.out, "sending %d held memories to %s with the model %s\n", held, embed.Host(emb), emb.Model())
+		if embed.Hosted(emb) {
+			held, err := svc.HeldCount(ctx)
+			if err != nil {
+				return a.fail(err)
+			}
+			if held > 0 {
+				// Before anything is sent. No confirmation: the flag is the step.
+				fmt.Fprintf(a.out, "sending %d held memories to %s with the model %s\n", held, embed.Host(emb), emb.Model())
+			}
+		} else {
+			// A local embedder sends nothing out: it only replaces vectors.
+			kept, err := svc.ProtectedCount(ctx)
+			if err != nil {
+				return a.fail(err)
+			}
+			if kept > 0 {
+				fmt.Fprintf(a.out, "replacing %d vectors of a hosted model with the model %s\n", kept, emb.Model())
+			}
 		}
 		svc.SendStored()
 	}
@@ -623,11 +640,21 @@ func (a *app) embed(ctx context.Context, svc *memory.Service, emb embed.Embedder
 		fmt.Fprintf(a.err, "  embedded %d so far (batch %d)\n", len(seen), batch)
 	}
 	fmt.Fprintf(a.out, "embedded %d\n", len(seen))
-	if held, err := svc.HeldCount(ctx); err != nil {
+	if *sendStored {
+		return 0
+	}
+	if embed.Hosted(emb) {
+		if held, err := svc.HeldCount(ctx); err != nil {
+			return a.fail(err)
+		} else if held > 0 {
+			fmt.Fprintf(a.out, "held: %d memories are not sent: they were saved or imported without %s at %s configured, or have vectors of another model; `memorycard embed --send-stored` sends them\n",
+				held, emb.Model(), embed.Host(emb))
+		}
+	} else if kept, err := svc.ProtectedCount(ctx); err != nil {
 		return a.fail(err)
-	} else if held > 0 && !*sendStored {
-		fmt.Fprintf(a.out, "held: %d memories were saved or imported without %s at %s configured and are not sent; `memorycard embed --send-stored` sends them\n",
-			held, emb.Model(), embed.Host(emb))
+	} else if kept > 0 {
+		fmt.Fprintf(a.out, "kept: %d memories have vectors of a hosted model and were left as they are; `memorycard embed --send-stored` replaces them with %s\n",
+			kept, emb.Model())
 	}
 	return 0
 }
@@ -653,11 +680,12 @@ func (a *app) importCmd(ctx context.Context, svc *memory.Service, emb embed.Embe
 		return a.fail(err)
 	}
 	// With a hosted provider the imported memories are held: a plain embed
-	// would not send them.
+	// would not send them. The count of held memories also holds memories that
+	// have a vector of another model, so it is not a part of "without embedding".
 	if held, err := svc.HeldCount(ctx); err != nil {
 		return a.fail(err)
 	} else if held > 0 {
-		fmt.Fprintf(a.out, "without embedding: %d (%d held, not sent to %s; run `memorycard embed --send-stored` to send them)\n",
+		fmt.Fprintf(a.out, "without embedding: %d\n%d held, not sent to %s; run `memorycard embed --send-stored` to send them\n",
 			st.WithoutEmbedding, held, embed.Host(emb))
 		return 0
 	}
