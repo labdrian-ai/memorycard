@@ -5,7 +5,7 @@ Owner: Adrian Labrador (labdrian-ai).
 
 ## Open work
 
-[embed-providers](works/embed-providers/spec.md): the embedding provider becomes a setting (ollama, OpenAI, Gemini), on the branch `feat/embed-providers`. U1 to U5 are built. U6 is paused: Gemini works with real calls and invented texts; nothing of the store has been sent. Open: which memories to send to measure (the store grew from 536 to 1264, mostly one project), and the OpenAI key. Before the pull request, `CONTRIBUTING.md` asks for an issue that agrees the approach with Adrian Labrador; not opened yet.
+[embed-providers](works/embed-providers/spec.md): the embedding provider becomes a setting (ollama, OpenAI, Gemini), on the branch `feat/embed-providers`. U1 to U5 are built. U6 is paused: both providers work with real calls and invented texts; nothing of the store has been sent. Open: which memories to send to measure (the store grew from 536 to 1264, mostly one project). Before the pull request, `CONTRIBUTING.md` asks for an issue that agrees the approach with Adrian Labrador; not opened yet.
 
 Then, in order:
 
