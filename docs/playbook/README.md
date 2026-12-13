@@ -5,7 +5,7 @@ Owner: Adrian Labrador (labdrian-ai).
 
 ## Open work
 
-Nothing is being built. `v0.5.1` ([visible-on-save](works/visible-on-save/spec.md), pull requests [#36](https://github.com/labdrian-ai/memorycard/pull/36) and [#37](https://github.com/labdrian-ai/memorycard/pull/37)) was released and installed on the owner's machine on 2026-12-10, with backups of the store and the 0.5.0 binary under `~/.memorycard/`. `embed` was stopped once the pending memories had a vector, so further chunks of long memories stay pending ([visible-on-save-4](works/visible-on-save/decisions.md)).
+Open: [plugin-version-guard](works/plugin-version-guard/spec.md), accepted on 2026-12-13 after the review of pull request #33; the next step is U1, the test that the version of `plugin.json` equals the release tag. Before it, `v0.5.1` ([visible-on-save](works/visible-on-save/spec.md), pull requests [#36](https://github.com/labdrian-ai/memorycard/pull/36) and [#37](https://github.com/labdrian-ai/memorycard/pull/37)) was released and installed on the owner's machine on 2026-12-10, with backups of the store and the 0.5.0 binary under `~/.memorycard/`. `embed` was stopped once the pending memories had a vector, so further chunks of long memories stay pending ([visible-on-save-4](works/visible-on-save/decisions.md)).
 
 Next, in order:
 
