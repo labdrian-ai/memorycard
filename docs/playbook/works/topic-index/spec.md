@@ -43,6 +43,13 @@ On 2026-12-13, on a copy of the store with 1321 memories embedded with `text-emb
 - **As a first filter it works.** Pairs that share a name held by at most 3% of the project are 1.5% of all pairs, and hold 95% of the 142 pairs at 0.80 or above and 82% of the 577 from 0.70 to 0.80. In the small projects there is little to filter: 3 pairs and none at 0.80 or above.
 - Read by title only, one group of 22 memories about one program holds four pairs at 0.83 or above that state the same fact twice, one of them once in each language. Whether any pair contradicts was not judged.
 
+**The other projects of that copy are small and say less**: 168 memories in five projects (68, 61, 24, 12 and 3), and 1305 of the 1320 active memories of the whole copy are captured learnings, so decisions and hand-written notes were not explored.
+
+- 87% hold a name in the title; names held by two memories or more cover 54%.
+- There are 11 pairs at 0.70 or above in all; 9 share a name held by at most 3% of their project.
+- A web application's memories name screens and labels in prose. Taking also short quoted texts and capitalised words inside a sentence, its memories with no name go from 5 to 2 of 68 and the cover of shared names from 35% to 50%; the pairs found do not change.
+- Here the noise is another: common words in backticks (`true`, `list`, `error`, `name`). Most of the 66 names held in two or more projects are of that kind, with tool names as the exception.
+
 ## Open
 
 - Who gives a memory its topic, and what happens without an embedder.
