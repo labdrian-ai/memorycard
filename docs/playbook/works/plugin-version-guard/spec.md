@@ -36,7 +36,7 @@ Nothing new.
 
 | Unit | What | Check | Status |
 |---|---|---|---|
-| U1 | Behaviours 1 to 3 as a test, and the local command in the `Versioning:` line of `technology.md` | Written first and seen failing. The comparison is a function with a table test: `v0.5.1` with `0.5.1` passes; with `0.5.0` fails and names both; with an empty version fails; `v0.6.0-rc1` with `0.6.0-rc1` passes; `0.5.1` without `v` passes. The test that reads the environment is skipped with no tag and with `GITHUB_REF_TYPE=branch`. | Pending |
+| U1 | Behaviours 1 to 3 as a test, and the local command in the `Versioning:` line of `technology.md` | Written first and seen failing. The comparison is a function with a table test: `v0.5.1` with `0.5.1` passes; with `0.5.0` fails and names both; with an empty version fails; `v0.6.0-rc1` with `0.6.0-rc1` passes; `0.5.1` without `v` passes. The test that reads the environment is skipped with no tag and with `GITHUB_REF_TYPE=branch`. | Done |
 
 ## Done when
 
