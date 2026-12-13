@@ -1,6 +1,6 @@
 {
   "name": "memorycard",
-  "owner": { "name": "Andres Frei" },
+  "owner": { "name": "Adrian Labrador" },
   "metadata": { "description": "memorycard: local-first memory for coding agents." },
   "plugins": [
     {
