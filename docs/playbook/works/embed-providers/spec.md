@@ -70,7 +70,7 @@ Plain `net/http`, no SDK and no new dependency. Checked in the official document
 
 [`batchEmbedContents`](https://aistudio.google.com/api-reference/embeddings/batch-embed-contents) returns `embeddings[].values` in the order of the requests, and takes the dimension in `requests[].embedContentConfig.outputDimensionality`.
 
-Not documented: how many texts one `batchEmbedContents` takes, and its error body. U6 confirms both with real calls, with a refused key and, if it can be had, a 429: the client reads the `google.rpc` details (`API_KEY_INVALID`, a `PerDay` quota, `retryDelay`) as recalled, and a 429 for spend without a `PerDay` quota would be retried. Until then, requests to either hosted provider hold at most 100 texts.
+Confirmed with real calls to Gemini on 2026-12-13, with invented texts only: one `batchEmbedContents` takes at most 100 texts (101 is a 400), and a refused key is a 400 with `reason: API_KEY_INVALID` in the `google.rpc` details, which the client reports as a refused key. Saving, searching by meaning, the hold with `--send-stored`, the redaction and the fallback to words also worked. No 429 was seen: the client reads its details (a `PerDay` quota, `retryDelay`) as recalled, and a 429 for spend without a `PerDay` quota would be retried. OpenAI has had no real call yet. Requests to either hosted provider hold at most 100 texts.
 
 Skills: none needed.
 
