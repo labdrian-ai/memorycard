@@ -61,6 +61,16 @@ On 2026-12-13, on a copy of the store with 1321 memories embedded with `text-emb
 
 So one rule does not fit both stores: a short memory is indexed by the name in its title, a long one by several names it shares with another, and the writer's topic key, where there is one, is a name too.
 
+**Where the index would be used**, measured on 2026-12-13 on the Claude Code transcripts of three projects of the first machine, against the names in the titles of the memories saved before each event:
+
+| Project (memories) | Briefs to subagents that name something with a memory | Messages typed by the owner that do | File reads or edits of a file with a memory |
+|---|---|---|---|
+| Large, short learnings (1248) | 258 of 279, 92% | 6 of 121, 5% | 17% of 4269, 2 memories each (median) |
+| Small (61) | 28 of 53, 53% | 3 of 127, 2% | 4% of 423 |
+| Small, a web application (97) | 21 of 43, 49% | 5 of 153, 3% | 0% of 1074 |
+
+In the first day of the usage log on that machine there were 32 `context` events and 1 `search`. So agents rarely ask the memory, and a brief to a subagent is where the names with memories appear. Whether the memories found would have helped the task was not judged.
+
 ## Open
 
 - Who gives a memory its topic, and what happens without an embedder.
