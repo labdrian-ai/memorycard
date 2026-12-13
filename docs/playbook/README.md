@@ -9,7 +9,7 @@ Owner: Adrian Labrador (labdrian-ai).
 
 Then, in order:
 
-1. From 2026-12-14 (a proposed date), read `memorycard usage` and `memorycard duplicates`; archiving is the owner's call.
+1. From 2026-12-14 (a proposed date; on Andres Frei's machine the log starts on 2026-12-13, with 0.5.1, so from 2026-12-27), read `memorycard usage` and `memorycard duplicates`; archiving is the owner's call.
 2. Define the next axis: the playbook work as an episode, or the episode per session ([audit-2026-12-06-1](works/audit-2026-12-06/decisions.md)).
 
 Also open:
