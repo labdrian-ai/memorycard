@@ -17,6 +17,18 @@ An agent does not search for what it does not know is there. Nothing in memoryca
 - In the largest project of that store, 752 of 1153 learnings name a program of the system in their text and 293 name more than one; 35% name none.
 - `feat/embed-providers`, not merged, takes schema v6. A migration here needs the next free number when it is merged.
 
+## Measured
+
+On 2026-12-13, on a copy of the store with 1321 memories embedded with `text-embedding-3-small` ([topic-index-4](decisions.md)), session summaries left out. The memories are private, so only counts are here.
+
+**Topics found by similarity alone are not good enough.**
+
+- One similarity for every project does not exist. Entering the closest topic in the order of saving, the largest project (1145 memories) goes from one topic of 807 at 0.40 to 29% not classified at 0.60; two small ones (68 and 61) leave 67% and 37% not classified at 0.45, and 91% and 86% at 0.60.
+- k-means after subtracting the project's mean places every memory, but two runs with another seed agree little (adjusted Rand index 0.36 to 0.39 in the large project, 0.24 and 0.25 in the small ones), so the topics would change from one run to the next.
+- The names made of the most distinctive words are poor: of 25 topics, a few are clear to a reader and others join by language or by a common word.
+
+**Placing a memory in a topic that exists works as a suggestion.** On 528 memories labelled by the area of the one program they name (10 areas, a rough label; the largest holds 26%), each placed by its 7 nearest earlier ones: the first guess is right in 48%, the right one is among the first three in 75%. Taking only the guesses with 0.75 of the vote, 92% are right and 12% of the memories are placed.
+
 ## Open
 
 - Who gives a memory its topic, and what happens without an embedder.
