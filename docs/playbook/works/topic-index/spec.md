@@ -35,6 +35,14 @@ On 2026-12-13, on a copy of the store with 1321 memories embedded with `text-emb
 - In the largest project 86% of the memories share a name with an earlier one, and there are 12 earlier memories to compare on average instead of every one, leaving out names held by more than 3%.
 - The noise is words of the language in capitals or backticks (`MOVE`, `PERFORM`, `SELECT`), which are the most frequent names.
 
+**Which names are worth indexing**, explored on the same copy on 2026-12-13, with the similarity of the OpenAI vectors as the yardstick (a random pair of the largest project scores 0.33):
+
+- A name in the title is the subject of the memory: memories that share a name in their titles score 0.56, those that share it only in the body 0.49. 94% of the memories of the largest project hold a name in the title, 82% and 90% in two small ones.
+- By shape, the tightest names are fields and identifiers (upper case with hyphens 0.61, dotted 0.66, files 0.60, words in backticks 0.61). Program codes are looser (0.47) and cover the most (58% of the memories).
+- How many memories hold a name does not tell a good name from a bad one: names held by 30 or more score 0.51, those held by 2 or 3 score 0.54. The most frequent are words of the language (`MOVE`, `PERFORM`); their memories are about how the language behaves, so they are a topic, only too large to read at once (83 memories).
+- **As a first filter it works.** Pairs that share a name held by at most 3% of the project are 1.5% of all pairs, and hold 95% of the 142 pairs at 0.80 or above and 82% of the 577 from 0.70 to 0.80. In the small projects there is little to filter: 3 pairs and none at 0.80 or above.
+- Read by title only, one group of 22 memories about one program holds four pairs at 0.83 or above that state the same fact twice, one of them once in each language. Whether any pair contradicts was not judged.
+
 ## Open
 
 - Who gives a memory its topic, and what happens without an embedder.
