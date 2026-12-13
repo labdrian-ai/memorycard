@@ -50,6 +50,17 @@ On 2026-12-13, on a copy of the store with 1321 memories embedded with `text-emb
 - A web application's memories name screens and labels in prose. Taking also short quoted texts and capitalised words inside a sentence, its memories with no name go from 5 to 2 of 68 and the cover of shared names from 35% to 50%; the pairs found do not change.
 - Here the noise is another: common words in backticks (`true`, `list`, `error`, `name`). Most of the 66 names held in two or more projects are of that kind, with tool names as the exception.
 
+**A second store, of another kind**, explored on 2026-12-13 on a read-only copy: 23,954 active memories of 66 projects, nearly all imported from Engram, with no vectors: session summaries 6077, architecture 4337, discoveries 4004, decisions 3464, bug fixes 2338, and 243 captured learnings. Nothing of it was sent anywhere; the yardstick is the topic key its writers gave, grouping by its first two parts inside a project (two memories of one project share a group 1.8% of the time by chance).
+
+- These memories are long and their titles are prose. The title holds a name in 25% of the session summaries, 37% of the discoveries, 41% of the decisions and 73% of the architecture notes, against 94% in the store of short learnings. The first 1500 characters hold 11 to 21 names (median by type), against 4.
+- 15,035 memories have a topic key. Its first two parts make 8755 groups; 8002 hold one memory, and 753 hold the other 7033.
+- Names in the title alone are precise and reach little: 56% of the pairs they link are of the same group, but only 27% of the memories find another of their group.
+- One shared name anywhere in the first 1500 characters reaches 87% and is noise: 15% of the linked pairs are of the same group, with 37 memories to read for each (median).
+- **The number of shared names is the signal.** Two or more: 34% of the same group, 64% find their group, 4 to read. Three or more: 46%, 47%, 1 to read. Six or more: 70%, 20%.
+- Extracting the names of the whole store (59 MB) took 0.4 s for the titles and 8.5 s for titles and first 1500 characters, in Python.
+
+So one rule does not fit both stores: a short memory is indexed by the name in its title, a long one by several names it shares with another, and the writer's topic key, where there is one, is a name too.
+
 ## Open
 
 - Who gives a memory its topic, and what happens without an embedder.
