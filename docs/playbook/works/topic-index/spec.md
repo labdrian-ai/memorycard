@@ -29,6 +29,12 @@ On 2026-12-13, on a copy of the store with 1321 memories embedded with `text-emb
 
 **Placing a memory in a topic that exists works as a suggestion.** On 528 memories labelled by the area of the one program they name (10 areas, a rough label; the largest holds 26%), each placed by its 7 nearest earlier ones: the first guess is right in 48%, the right one is among the first three in 75%. Taking only the guesses with 0.75 of the vote, 92% are right and 12% of the memories are placed.
 
+**The names a memory holds already index it, with no model.** Taking by shape alone the code in backticks and the identifiers (a digit, `_`, inner capitals, all capitals, a file name, a hyphenated name), the memories that hold at least one are 99% of 1145 in the largest project and 91%, 95% and 96% in three small ones (68, 61, 24). All of it took 0.11 s.
+
+- Names held by two memories or more cover 93% in the largest project (774 names) and 29% to 54% in the small ones, where most names appear once.
+- In the largest project 86% of the memories share a name with an earlier one, and there are 12 earlier memories to compare on average instead of every one, leaving out names held by more than 3%.
+- The noise is words of the language in capitals or backticks (`MOVE`, `PERFORM`, `SELECT`), which are the most frequent names.
+
 ## Open
 
 - Who gives a memory its topic, and what happens without an embedder.
