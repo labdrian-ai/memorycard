@@ -1,6 +1,6 @@
 # Technology
 
-Versions are those of `go.mod` on 2026-12-07.
+Versions are those of `go.mod` on 2026-12-13.
 
 ## Stack
 
