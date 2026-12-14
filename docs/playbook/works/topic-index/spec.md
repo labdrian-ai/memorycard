@@ -59,7 +59,7 @@ Skills: none needed.
 
 | Unit | What | Check | Status |
 |---|---|---|---|
-| U1a | Name extraction: the package that finds the names of a text by their shape, and of a memory by their place ([topic-index-7](decisions.md)) | Tests on fixtures for each shape and place. On the two store copies it finds the same names as the script that measured them. | Pending |
+| U1a | Name extraction: the package that finds the names of a text by their shape, and of a memory by their place ([topic-index-7](decisions.md)) | Tests on fixtures for each shape and place. On the two store copies it finds the same names as the script that measured them. | Done: 0 of 25,274 memories differ |
 | U1b | `names` (1), after U1a | Tests: the counts of a fixture store, session summaries left out, `--project`. On the two store copies the counts match the ones below within the difference of implementation. The verb writes nothing. Then the link values are proposed from its numbers and decided. | Pending |
 | U2 | `about` (2), after U1b | Tests: a text naming a title's name returns that memory; more names first; another project's, archived and superseded memories and session summaries are not returned; no match prints nothing; one event is logged with the ids. | Pending |
 | U3 | `review` (3), after U1b | Tests on a fixture: the groups, their order, `--name`, a memory with no name listed apart; with vectors the pairs come by cosine. The verb writes nothing. | Pending |
