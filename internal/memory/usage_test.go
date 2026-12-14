@@ -266,3 +266,21 @@ func TestUsageWritesNothingAndRejectsABadDate(t *testing.T) {
 		t.Errorf("err = %v, want a DateError for until", err)
 	}
 }
+
+// An about event is counted as an event of its own, but what it printed is not
+// a return and not an open: the memory stays never-returned.
+func TestUsageDoesNotCountAboutAsReturnedOrOpened(t *testing.T) {
+	s := newSvc(t)
+	shown := learn(t, s, "p", "shown by about")
+	logAll(t, s, Event{Tool: "about", Project: "p", Query: "somename", IDs: []int64{shown}})
+	r := usageOf(t, s, UsageInput{Project: "p"})
+	if want := []ToolCount{{"about", 1}}; !reflect.DeepEqual(r.Tools, want) {
+		t.Errorf("tools = %+v, want %+v", r.Tools, want)
+	}
+	if len(r.Memories) != 0 {
+		t.Errorf("memories = %+v, want none: about is neither a return nor an open", r.Memories)
+	}
+	if want := []int64{shown}; !reflect.DeepEqual(unreturnedIDs(r), want) {
+		t.Errorf("never returned = %v, want %v", unreturnedIDs(r), want)
+	}
+}

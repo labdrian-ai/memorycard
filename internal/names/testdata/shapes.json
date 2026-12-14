@@ -1,0 +1,291 @@
+[
+ {
+  "text": "The save verb takes --defer-embed and skips the embedder",
+  "names": {
+   "defer-embed": "flag"
+  }
+ },
+ {
+  "text": "Pass -v or --k to search; -x is too short to count outside backticks",
+  "names": {}
+ },
+ {
+  "text": "`-v` in backticks is a flag, and so is `--k`",
+  "names": {}
+ },
+ {
+  "text": "Edit internal/cli/cli.go and README.md before the commit",
+  "names": {
+   "internal/cli/cli.go": "file",
+   "readme.md": "file"
+  }
+ },
+ {
+  "text": "The copybook CLIENTES.CPY is read by FACT01.cbl and by report.BAK",
+  "names": {
+   "clientes.cpy": "file",
+   "fact01.cbl": "file",
+   "report.bak": "file"
+  }
+ },
+ {
+  "text": "config.yaml, data.JSON and notes.txt are files; notes.text is dotted",
+  "names": {
+   "config.yaml": "file",
+   "data.json": "file",
+   "notes.txt": "file",
+   "notes.text": "dotted"
+  }
+ },
+ {
+  "text": "The path internal/memory holds the service, and/or is noise that counts",
+  "names": {
+   "internal/memory": "path",
+   "and/or": "path"
+  }
+ },
+ {
+  "text": "Program SJPAR07 calls AB12 and FACGEST9X but not A1 nor ABC",
+  "names": {
+   "sjpar07": "code",
+   "ab12": "code",
+   "facgest9x": "code"
+  }
+ },
+ {
+  "text": "FIELD-TERMINATOR and WS-TOTAL-2 are fields; A-B is too short outside backticks",
+  "names": {
+   "field-terminator": "upper-hyphen",
+   "ws-total-2": "upper-hyphen"
+  }
+ },
+ {
+  "text": "MAX_BODY_BYTES and HTTP_2 are constants",
+  "names": {
+   "max_body_bytes": "upper_snake",
+   "http_2": "upper_snake"
+  }
+ },
+ {
+  "text": "MOVE and PERFORM are words of the language; ADD and SQL are too short",
+  "names": {
+   "move": "upperword",
+   "perform": "upperword"
+  }
+ },
+ {
+  "text": "memory.Service and store.Open are dotted, as is v1.2.3 and key:value",
+  "names": {
+   "memory.service": "dotted",
+   "store.open": "dotted",
+   "v1.2.3": "dotted",
+   "key:value": "dotted"
+  }
+ },
+ {
+  "text": "e.g. this, i.e. that: neither e.g nor i.e is long enough",
+  "names": {}
+ },
+ {
+  "text": "embedMemories calls EmbedPendingIDs and readEvents; Service and service are plain",
+  "names": {
+   "embedmemories": "camel",
+   "embedpendingids": "camel",
+   "readevents": "camel"
+  }
+ },
+ {
+  "text": "topic_key and _private and created_at are snake case",
+  "names": {
+   "topic_key": "snake",
+   "_private": "snake",
+   "created_at": "snake"
+  }
+ },
+ {
+  "text": "bge-m3 is kebab, as are read-only and text-embedding-3-small",
+  "names": {
+   "bge-m3": "kebab",
+   "read-only": "kebab",
+   "text-embedding-3-small": "kebab"
+  }
+ },
+ {
+  "text": "Words in backticks: `list`, `true`, `error`, `go`, `id`, `a`",
+  "names": {
+   "list": "word",
+   "true": "word",
+   "error": "word"
+  }
+ },
+ {
+  "text": "A span `with two words` gives each word of three letters or more",
+  "names": {
+   "with": "word",
+   "two": "word",
+   "words": "word"
+  }
+ },
+ {
+  "text": "`SELECT * FROM memories WHERE status='active'` splits into words",
+  "names": {
+   "select": "upperword",
+   "from": "upperword",
+   "memories": "word",
+   "where": "upperword",
+   "status": "word",
+   "active": "word"
+  }
+ },
+ {
+  "text": "An unclosed `backtick does not start a span",
+  "names": {}
+ },
+ {
+  "text": "a span `that crosses\na line` is no span, but `this-one` is",
+  "names": {
+   "span": "word",
+   "but": "word",
+   "this-one": "kebab"
+  }
+ },
+ {
+  "text": "First kind wins: `README.md` then README.md; `MOVE` then MOVE; move later",
+  "names": {
+   "readme.md": "file",
+   "move": "upperword"
+  }
+ },
+ {
+  "text": "Lower case merges MaxBody, maxBody and MAXBODY into one name; the first kind is kept",
+  "names": {
+   "maxbody": "camel"
+  }
+ },
+ {
+  "text": "La función guardar_nota llama a embed.FromEnv; configuración y año no son nombres",
+  "names": {
+   "guardar_nota": "snake",
+   "embed.fromenv": "dotted"
+  }
+ },
+ {
+  "text": "See https://code.claude.com/docs/en/hooks.md for PreToolUse",
+  "names": {
+   "code.claude.com/docs/en/hooks.md": "file",
+   "pretooluse": "camel"
+  }
+ },
+ {
+  "text": "user@example.com and 192.168.0.1 and 2026-12-13 and 0.89",
+  "names": {
+   "example.com": "dotted"
+  }
+ },
+ {
+  "text": "CamelCase, mixedCase, lowercase, UPPERCASE, Titlecase, iPhone, IDs, aB",
+  "names": {
+   "camelcase": "camel",
+   "mixedcase": "camel",
+   "uppercase": "upperword",
+   "iphone": "camel"
+  }
+ },
+ {
+  "text": "x_y, a.b, a-b, AB-1, A_1 are short; `x_y`, `a.b`, `a-b`, `AB-1`, `A_1` are in backticks",
+  "names": {
+   "x_y": "snake",
+   "a.b": "dotted",
+   "a-b": "kebab",
+   "ab-1": "upper-hyphen",
+   "a_1": "upper_snake"
+  }
+ },
+ {
+  "text": "trailing dots and commas: cli.go, cli.go. (cli.go) cli.go: store.db; a/b/c/",
+  "names": {
+   "cli.go": "file",
+   "store.db": "file",
+   "a/b/c": "path"
+  }
+ },
+ {
+  "text": "double--dash and a--b; --Upper is not a flag; --a is too short; --ab-cd is",
+  "names": {
+   "dash": "flag",
+   "ab-cd": "flag"
+  }
+ },
+ {
+  "text": "snake_UPPER_mix, UPPER-lower-Mix, Kebab-Case, kebab_and-mix, A-b",
+  "names": {
+   "snake_upper_mix": "snake",
+   "kebab_and-mix": "snake"
+  }
+ },
+ {
+  "text": "mcp__plugin_memorycard__mem_save and mem_search are tool names",
+  "names": {
+   "mcp__plugin_memorycard__mem_save": "snake",
+   "mem_search": "snake"
+  }
+ },
+ {
+  "text": "Just a plain sentence with nothing that looks like a name in it",
+  "names": {}
+ },
+ {
+  "text": "",
+  "names": {}
+ },
+ {
+  "text": "```go\nfunc main() { fmt.Println(os.Args) }\n```",
+  "names": {
+   "fmt.println": "dotted",
+   "os.args": "dotted"
+  }
+ },
+ {
+  "text": "nested ``double`` ticks and ` spaced ` ones and `x`",
+  "names": {
+   "double": "word",
+   "ticks": "word",
+   "and": "word",
+   "ones": "word"
+  }
+ },
+ {
+  "text": "`aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa` is too long for a span, `bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb` is not",
+  "names": {
+   "too": "word",
+   "long": "word",
+   "for": "word",
+   "span": "word"
+  }
+ },
+ {
+  "text": "CODE12 shapes: AB1, ab12, Ab12, AB12cd, X12, ABC123DEF, AB12-CD",
+  "names": {
+   "code12": "code",
+   "abc123def": "code",
+   "ab12-cd": "upper-hyphen"
+  }
+ },
+ {
+  "text": "path/with.ext/inside.go and dir/file.md:12 and pkg:func and a:b:c:d",
+  "names": {
+   "path/with.ext/inside.go": "file",
+   "dir/file.md:12": "path",
+   "pkg:func": "dotted",
+   "a:b:c:d": "dotted"
+  }
+ },
+ {
+  "text": "ÁRBOL-BINARIO and NIÑO_2 and café-con-leche keep only their ASCII parts",
+  "names": {
+   "rbol-binario": "upper-hyphen",
+   "con-leche": "flag",
+   "ascii": "upperword"
+  }
+ }
+]

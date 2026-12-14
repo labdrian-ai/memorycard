@@ -62,7 +62,7 @@ commands:
                            "ids": [{key, memory_id}]} with memory_id null for
                            an unknown key; read-only
   usage  [--project P] [--since YYYY-MM-DD] [--until YYYY-MM-DD] [--limit N]
-                           summarise the log of searches, contexts and gets:
+                           summarise the log of searches, contexts, gets and abouts:
                            events per tool, times each memory was returned or
                            opened, and the active learnings no search returned in
                            the period; --project "" covers every project, each
@@ -74,6 +74,39 @@ commands:
                            covers every project, N groups are shown (default 20,
                            0 for all); read-only, needs the embedder's model,
                            never calls it
+  names  [--project P]     count the names the active memories of a project hold
+                           (code in backticks and identifiers, in the title, the
+                           first 1500 characters of the body, and the topic key),
+                           and the pairs of memories each candidate link rule
+                           gives, then those of the decided rule: its linked
+                           pairs and its groups (memories that are all linked
+                           to each other); counts only, never memory text;
+                           session summaries are left out; --project ""
+                           covers every project; read-only
+  about  [--project P] [<text>]
+                           print the memories whose title holds a name of the
+                           text (the arguments, or stdin when there are none;
+                           a name is code in backticks or an identifier, as in
+                           names): "#id type: title" lines, a title on one
+                           line, the memory with the most of the text's names
+                           first, ties newest first, at most 10; session
+                           summaries, archived and
+                           superseded memories and other projects are left out;
+                           nothing printed and exit 0 when none matches, empty
+                           text exits 2; --project "" covers every project;
+                           logs one about event, never calls the embedder
+  review [--project P] [--name N] [--limit N]
+                           list the groups of linked memories of a project
+                           (all linked to each other; see names), most members
+                           first, each with the names all its members hold;
+                           with the embedder configured each member shows its
+                           highest cosine to another member of its group, the
+                           pairs most likely to repeat each other first;
+                           memories with no name are listed apart; N groups
+                           and N of those are shown (default 20, 0 for all);
+                           --name N lists the memories that hold the name N
+                           (needs one project); --project "" covers every
+                           project; read-only, never calls the embedder
   context [--project P] [--query Q | <query>]
                            print the project digest: pinned, up to 3 stale
                            decisions, then recent memories, one line per
@@ -161,7 +194,7 @@ func Run(args []string, in io.Reader, out, errOut io.Writer, getenv func(string)
 		return 0
 	case "session":
 		return a.session(rest)
-	case "mcp", "save", "search", "get", "list", "resolve", "context", "usage", "duplicates", "stats", "embed", "import", "capture":
+	case "mcp", "save", "search", "get", "list", "resolve", "context", "usage", "duplicates", "names", "about", "review", "stats", "embed", "import", "capture":
 	default:
 		fmt.Fprintf(errOut, "unknown command %q\n%s", cmd, usage)
 		return 2
@@ -196,6 +229,12 @@ func Run(args []string, in io.Reader, out, errOut io.Writer, getenv func(string)
 		return a.usageReport(ctx, svc, rest)
 	case "duplicates":
 		return a.duplicates(ctx, svc, rest)
+	case "names":
+		return a.names(ctx, svc, rest)
+	case "about":
+		return a.about(ctx, svc, rest)
+	case "review":
+		return a.review(ctx, svc, rest)
 	case "stats":
 		return a.stats(ctx, svc, emb)
 	case "import":
@@ -501,6 +540,26 @@ func (a *app) duplicates(ctx context.Context, svc *memory.Service, args []string
 		return a.fail(err)
 	}
 	fmt.Fprint(a.out, render.Duplicates(in.Project, in.Min, r, *limit))
+	return 0
+}
+
+func (a *app) names(ctx context.Context, svc *memory.Service, args []string) int {
+	const usage = "usage: memorycard names [--project P]"
+	fs := a.flags("names")
+	in := memory.NamesInput{Project: a.project()}
+	fs.StringVar(&in.Project, "project", in.Project, "project")
+	if fs.Parse(args) != nil {
+		return 2
+	}
+	if fs.NArg() > 0 {
+		fmt.Fprintln(a.err, usage)
+		return 2
+	}
+	r, err := svc.Names(ctx, in)
+	if err != nil {
+		return a.fail(err)
+	}
+	fmt.Fprint(a.out, render.Names(in.Project, r))
 	return 0
 }
 

@@ -164,9 +164,10 @@ observation id. It is for tools that hold ids recorded before the import.
 
 ### Usage (`memorycard usage`)
 
-`search`, `context` and `get`, from the CLI or MCP, each add one event to a log
-kept in the same database: the time, the project, the query text (with
-`<private>` blocks redacted) and the ids returned or opened. A failed log write
+`search`, `context` and `get`, from the CLI or MCP, and `about`, from the CLI,
+each add one event to a log kept in the same database: the time, the project,
+the query text (with `<private>` blocks redacted; for `about`, the names of the
+text that a title held) and the ids returned or opened. A failed log write
 never fails the call. `memorycard usage [--project P] [--since YYYY-MM-DD]
 [--until YYYY-MM-DD] [--limit N]` summarises it: the events per tool, the number
 of queries made for the project or for every project, how often each memory was
@@ -219,6 +220,118 @@ the first 1500 characters of the body.
 - Read-only: it archives nothing (that is `mem_update`), adds no event and does
   not call the embedder. It needs the embedder on, because the configured model
   says which vectors to compare.
+
+### Names (`memorycard names`)
+
+`memorycard names [--project P]` counts the names the active memories of a
+project hold, and the pairs of memories that candidate link rules would give.
+A name is code in backticks, or an identifier of a recognisable shape (a flag, a
+file, a path, a code, `UPPER_SNAKE`, `camelCase`, `snake_case`, `kebab-case`),
+found in the title, in the first 1500 characters of the body (the text the
+embedder reads) and in the topic key (its first two `/` segments). A name belongs
+to its project: the same text in two projects is two names.
+
+The report gives how many memories hold a name (in the title or the body, in the
+title, a topic key, none), the names by place, kind and by how many memories
+hold them, and, for each of three share caps (1%, 3%, 10% of the project's
+memories, never below 3 memories), the pairs, the linked memories and the median
+number of memories each is paired with under seven rules (a name in both titles;
+1, 2, 3, 4 or 6 shared names; the topic key's name).
+
+It then gives the counts of the decided link rule. Two memories of a project are
+linked when they share a name that links and has the place title in both, or the
+topic key's name, or 3 names or more that each holds in the title or the body (a
+name one holds only as its topic key's name does not count). A name links when
+at most 3% of its project's memories hold it and at most 40, or 3 or fewer hold
+it. A group is a set of 2 memories or more that are all linked to each other;
+each memory is in at most one group, so a memory about two things joins only one
+of them. The three lines give the pairs, the linked memories and the median
+number of memories each is linked to (over all counted memories), then the
+groups, the memories in them and the largest group.
+
+- `--project` defaults to the project the other commands resolve; `""` covers
+  every project. A positional argument exits 2 with the usage line.
+- Session summaries are left out and counted in the second line.
+- It prints counts only: never a title, a body, a topic key or a name.
+- Read-only: it writes nothing (no event, no use count) and does not call the
+  embedder, so it works with `MEMORYCARD_EMBED=off`.
+
+### About (`memorycard about`)
+
+`memorycard about [--project P] [<text>]` prints the memories whose title holds
+a name of the text. The text is the arguments joined by a space, or stdin when
+there are none; text that is empty after trimming exits 2 with the usage line.
+A name is the same as for `names` (code in backticks, or an identifier of a
+recognisable shape), and a title holds it when the name is one of the title's
+names: a plain word of the title that equals a part of the name does not count.
+
+- One line per memory, in the form of a `search` title line: `#<id> <type>:
+  <title>`, the title on one line with every run of whitespace folded to one
+  space. The memory that holds more distinct names of the text comes first;
+  ties go to the newest (the higher id). At most 10 lines. With no match it
+  prints nothing and exits 0.
+- A text is read by at most 200 of its names, the first in alphabetical order,
+  so a pasted log cannot make one call run thousands of lookups. The briefs of
+  subagents hold 21 names at the median and 129 at most.
+- Session summaries, archived and superseded memories and other projects are
+  left out. `--project` defaults to the project the other commands resolve; `""`
+  covers every project.
+- It adds one `about` event to the usage log per call, also when nothing
+  matched: the project asked, the ids printed in order and, as the query, the
+  names of the text that a title held (not the text). It writes nothing else (no
+  use count, no change to a memory) and does not call the embedder, so it works
+  with `MEMORYCARD_EMBED=off`.
+
+### Review (`memorycard review`)
+
+`memorycard review [--project P] [--name N] [--limit N]` lists the groups of
+linked memories of a project, so a reader can supersede the ones that repeat
+each other. A group is a set of memories where every member is linked to every
+other. Two memories are linked in one of three ways: they share a name that both
+titles hold; or they share 3 names or more that each holds in the title or in the
+first 1500 characters of the body; or their topic keys give the same name (the
+key's first two segments). A name links only when 3 memories or fewer hold it, or
+when at most 3% of the project's memories and at most 40 do; a name held by more
+is too common to say anything. A memory about two things joins only one group.
+
+```
+project: p
+memories: 120 (4 session summaries left out)
+groups: 7, memories in them 19
+
+group of 3: area/topic, somename
+  #12 2026-11-02 learning: title (0.934 to #15)
+  ...
+
+with no name: 31
+  #3 2026-10-30 decision: title
+```
+
+- Groups come largest first, ties by the lowest member id. Each shows the names
+  all its members hold, a topic key's name among them (none, when no name is
+  held by every member: each pair of the group shares one, but not the same). The memories that hold no name are listed apart
+  under `with no name`, by id.
+- With the embedder configured, each member of a group shown carries `(<cosine>
+  to #<id>)`: its highest cosine to another member of its group, from the stored
+  first-window vectors of the configured model. Members come by that cosine,
+  highest first, so the pairs that most likely repeat each other are at the top;
+  a member with no vector of the model comes last. With `MEMORYCARD_EMBED=off`
+  the members come by id and no cosine shows. It never calls the embedder.
+- `--limit N` shows N groups, and N of the memories with no name (default 20, 0
+  for all); the counts are of the whole list. With `--name` it shows N of the
+  memories that hold the name, and the first line says `(first N shown)` when it
+  cuts the list. A negative value, or a positional
+  argument, exits 2 with the usage line.
+- `--name N` lists the memories of one name instead: the ones that hold it in
+  the title first, then the others, each by id, with the places that hold it
+  (`title`, `body`, `key`) and whether the name links. N is lower-cased with its
+  leading dashes stripped; a topic key's name is its first two segments. It needs
+  one project: with `--project ""` it exits 2.
+- `--project` defaults to the project the other commands resolve; `""` covers
+  every project in one list, each group tagged `[<project>]`.
+- Session summaries, archived and superseded memories are left out.
+- Read-only: no event, no use count, no change to a memory. Superseding and
+  archiving stay with `mem_save` and `mem_update`.
 
 ### Get (`memorycard get`, `mem_get`)
 
