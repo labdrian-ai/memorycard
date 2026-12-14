@@ -33,7 +33,7 @@ Each was a proposal the owner accepted with the spec ([topic-index-5](decisions.
 ## Behaviour
 
 1. `memorycard names [--project P]` prints counts only, never memory text: memories with a name, with one in the title, with none; names by where they are found and by how many memories hold them; how many pairs each candidate link rule gives. It is how a store is measured before the values are set.
-2. `memorycard about [--project P] [<text>]` (or text on stdin) takes the names in the text and prints the active memories of the project whose title holds one of them, those matching more names first, then the newest, one line each with the id, up to a fixed number of lines. With no match it prints nothing. It writes one event to the usage log with the ids shown, so `usage` can tell later which were opened.
+2. `memorycard about [--project P] [<text>]` (or text on stdin) takes the names in the text and prints the active memories of the project whose title holds one of them, those matching more names first, then the newest, one line each with the id, up to 10 lines ([topic-index-12](decisions.md)). With no match it prints nothing. It writes one event to the usage log with the ids shown, so `usage` can tell later which were opened.
 3. `memorycard review [--project P] [--name N] [--limit N]` lists the groups of a project, largest first, each with the names all its members hold; `--name` lists the memories of one name. With vectors of the configured model, the pairs of a group are sorted by cosine. It changes nothing: superseding and archiving stay with `mem_save` and `mem_update`.
 4. The plugin's hook, on Claude Code's `PreToolUse` event of the tool `Agent`, passes the brief to `memorycard about --from claude-pretooluse`, which returns the same input with a short block appended to the prompt: what the memory holds about the names in it, to be checked before relying on it. With no match, no binary, or any error, the brief is not touched.
 
@@ -176,3 +176,10 @@ The topic key's name (the key's first two parts), on the second store. In the fi
 | Small, a web application (97) | 21 of 43, 49% | 5 of 153, 3% | 0% of 1074 |
 
 In the first day of the usage log on that machine there were 32 `context` events and 1 `search`. So agents rarely ask the memory, and a brief to a subagent is where the names with memories appear. Whether the memories found would have helped the task was not judged.
+
+**What `about` would print**, measured on 2026-12-13 on the 336 briefs to subagents in the transcripts of the large project of the first store (1145 memories), each against the memories saved before it:
+
+- 268 briefs name something that a title holds. Such a brief names 11 things with a memory (median; 22 at the 90th percentile) and matches 28 memories (60 at the 75th percentile, 108 at the 90th, 158 at most). So the number of lines cuts the list in most briefs, and the order decides what is shown.
+- The memories that match 2 names or more are 3 (median), 6 (75th percentile) and 14 (90th). 5 lines show all of them in 73% of the briefs, 10 lines in 85%, 15 in 94%, 20 in 97%. With 10 lines, 5 of them (median) match one name only and are the newest.
+- The limit of a name ([topic-index-8](decisions.md)) is not applied by `about`, and it would change little: 6 names in a title are above it, all words, in the titles of 170 memories. With 10 lines the list is the same in 74% of the briefs, no brief loses every match, and 0.3 lines of a brief (mean) are shown only through such a name.
+- Whether the memories shown would have helped the task was not judged.
