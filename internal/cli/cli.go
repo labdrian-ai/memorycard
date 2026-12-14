@@ -74,6 +74,13 @@ commands:
                            covers every project, N groups are shown (default 20,
                            0 for all); read-only, needs the embedder's model,
                            never calls it
+  names  [--project P]     count the names the active memories of a project hold
+                           (code in backticks and identifiers, in the title, the
+                           first 1500 characters of the body, and the topic key),
+                           and the pairs of memories each candidate link rule
+                           gives; counts only, never memory text; session
+                           summaries are left out; --project "" covers every
+                           project; read-only
   context [--project P] [--query Q | <query>]
                            print the project digest: pinned, up to 3 stale
                            decisions, then recent memories, one line per
@@ -161,7 +168,7 @@ func Run(args []string, in io.Reader, out, errOut io.Writer, getenv func(string)
 		return 0
 	case "session":
 		return a.session(rest)
-	case "mcp", "save", "search", "get", "list", "resolve", "context", "usage", "duplicates", "stats", "embed", "import", "capture":
+	case "mcp", "save", "search", "get", "list", "resolve", "context", "usage", "duplicates", "names", "stats", "embed", "import", "capture":
 	default:
 		fmt.Fprintf(errOut, "unknown command %q\n%s", cmd, usage)
 		return 2
@@ -196,6 +203,8 @@ func Run(args []string, in io.Reader, out, errOut io.Writer, getenv func(string)
 		return a.usageReport(ctx, svc, rest)
 	case "duplicates":
 		return a.duplicates(ctx, svc, rest)
+	case "names":
+		return a.names(ctx, svc, rest)
 	case "stats":
 		return a.stats(ctx, svc, emb)
 	case "import":
@@ -501,6 +510,26 @@ func (a *app) duplicates(ctx context.Context, svc *memory.Service, args []string
 		return a.fail(err)
 	}
 	fmt.Fprint(a.out, render.Duplicates(in.Project, in.Min, r, *limit))
+	return 0
+}
+
+func (a *app) names(ctx context.Context, svc *memory.Service, args []string) int {
+	const usage = "usage: memorycard names [--project P]"
+	fs := a.flags("names")
+	in := memory.NamesInput{Project: a.project()}
+	fs.StringVar(&in.Project, "project", in.Project, "project")
+	if fs.Parse(args) != nil {
+		return 2
+	}
+	if fs.NArg() > 0 {
+		fmt.Fprintln(a.err, usage)
+		return 2
+	}
+	r, err := svc.Names(ctx, in)
+	if err != nil {
+		return a.fail(err)
+	}
+	fmt.Fprint(a.out, render.Names(in.Project, r))
 	return 0
 }
 

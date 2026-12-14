@@ -220,6 +220,30 @@ the first 1500 characters of the body.
   not call the embedder. It needs the embedder on, because the configured model
   says which vectors to compare.
 
+### Names (`memorycard names`)
+
+`memorycard names [--project P]` counts the names the active memories of a
+project hold, and the pairs of memories that candidate link rules would give.
+A name is code in backticks, or an identifier of a recognisable shape (a flag, a
+file, a path, a code, `UPPER_SNAKE`, `camelCase`, `snake_case`, `kebab-case`),
+found in the title, in the first 1500 characters of the body (the text the
+embedder reads) and in the topic key (its first two `/` segments). A name belongs
+to its project: the same text in two projects is two names.
+
+The report gives how many memories hold a name (in the title or the body, in the
+title, a topic key, none), the names by place, kind and by how many memories
+hold them, and, for each of three share caps (1%, 3%, 10% of the project's
+memories, never below 3 memories), the pairs, the linked memories and the median
+number of memories each is paired with under seven rules (a name in both titles;
+1, 2, 3, 4 or 6 shared names; the topic key's name).
+
+- `--project` defaults to the project the other commands resolve; `""` covers
+  every project. A positional argument exits 2 with the usage line.
+- Session summaries are left out and counted in the second line.
+- It prints counts only: never a title, a body, a topic key or a name.
+- Read-only: it writes nothing (no event, no use count) and does not call the
+  embedder, so it works with `MEMORYCARD_EMBED=off`.
+
 ### Get (`memorycard get`, `mem_get`)
 
 `memorycard get [--history] <id>` prints the current version only, ending with
