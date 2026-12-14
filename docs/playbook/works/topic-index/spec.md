@@ -1,8 +1,8 @@
 # topic-index
 
-Status: Accepted on 2026-12-13 ([topic-index-5](decisions.md)).
+Status: Accepted on 2026-12-13 ([topic-index-5](decisions.md)); every unit done and the work closed on 2026-12-14. Branches: `feat/topic-index` and `feat/topic-index-hook`, local and not pushed.
 
-Delivery: one branch and one pull request per work. Before the pull request, `CONTRIBUTING.md` asks for an issue that agrees the approach with Adrian Labrador: issue [#41](https://github.com/labdrian-ai/memorycard/issues/41), opened on 2026-12-13, not answered yet. U1 is built meanwhile on the local branch, not pushed ([topic-index-6](decisions.md)).
+Delivery: two pull requests ([topic-index-17](decisions.md)): the three verbs (U1a to U3b) on the branch `feat/topic-index`, then the plugin's hook (U4) on the branch `feat/topic-index-hook`, which holds the first and waits for Adrian Labrador to decide the points 2, 7 and 8 of his answer. Before a pull request, `CONTRIBUTING.md` asks for an issue that agrees the approach with Adrian Labrador: issue [#41](https://github.com/labdrian-ai/memorycard/issues/41), opened on 2026-12-13 and answered by him on 2026-12-14 (below, "The answer to issue #41"). The work was built meanwhile on the local branch, not pushed ([topic-index-6](decisions.md)).
 
 ## What and why
 
@@ -35,7 +35,7 @@ Each was a proposal the owner accepted with the spec ([topic-index-5](decisions.
 1. `memorycard names [--project P]` prints counts only, never memory text: memories with a name, with one in the title, with none; names by where they are found and by how many memories hold them; how many pairs each candidate link rule gives. It is how a store is measured before the values are set.
 2. `memorycard about [--project P] [<text>]` (or text on stdin) takes the names in the text and prints the active memories of the project whose title holds one of them, those matching more names first, then the newest, one line each with the id, up to 10 lines ([topic-index-12](decisions.md)). With no match it prints nothing. It writes one event to the usage log with the ids shown, so `usage` can tell later which were opened.
 3. `memorycard review [--project P] [--name N] [--limit N]` lists the groups of a project, largest first, each with the names all its members hold; `--name` lists the memories of one name. With vectors of the configured model, each member of a group comes with the member closest to it and their cosine, the closest pairs first. It changes nothing: superseding and archiving stay with `mem_save` and `mem_update`.
-4. The plugin's hook, on Claude Code's `PreToolUse` event of the tool `Agent`, passes the event to `memorycard about --from claude-pretooluse`. When a title holds a name of the brief, it answers with `permissionDecision: "allow"` and an `updatedInput` that is the whole `tool_input` with a short block appended to the prompt: what the memory holds about the names in it, to be checked before relying on it ([topic-index-14](decisions.md)). With no match, no binary, or any error, it prints nothing and the brief is not touched.
+4. The plugin's hook, on Claude Code's `PreToolUse` event of the tool `Agent`, passes the event to `memorycard about --from claude-pretooluse`. When a title holds a name of the brief, it answers with `permissionDecision: "allow"` and an `updatedInput` that is the whole `tool_input` with a short block appended to the prompt: what the memory holds about the names in it, to be checked before relying on it ([topic-index-14](decisions.md)). With no match, no binary, a brief that already holds the block, or any error, it prints nothing and the brief is not touched.
 
 ## Out of scope
 
@@ -63,6 +63,14 @@ Checked live on 2026-12-13 with Claude Code 2.1.346 and a throwaway plugin whose
 - A `SubagentStart` hook's `additionalContext` reaches the subagent in auto mode with no denial. Its input has `agent_id`, `agent_type`, `session_id` and `transcript_path`, not the brief and not the `tool_use_id`; the session's transcript already holds the brief at that moment, in a layout that is not documented.
 - In the transcripts of four projects of the first machine, 328 turns start a subagent and 66 of them start two or more of the same type at once, so the agent type does not tell which brief a `SubagentStart` belongs to in one turn of five.
 
+Checked live on 2026-12-13 with Claude Code 2.1.346, the built U4 and a scratch store, in `claude -p` sessions on Sonnet:
+
+- In the default permission mode and in auto mode the subagent's transcript starts with the brief and the block, and the call is not denied.
+- A deny rule `Agent(general-purpose)` denies the call although the hook answers "allow": "Agent type 'general-purpose' has been denied by permission rule".
+- An ask rule `Agent` still asks, so `claude -p` denies the call with and without the hook's answer; the denied input holds the block, so the hook ran before the rule.
+- Not settled: whether "allow" lets through a call that auto mode would deny. A call that auto mode denies before the change could not be produced: a `soft_deny` rule of `autoMode` that names such `Agent` calls was loaded (`claude auto-mode config` lists it) and auto mode let the unchanged call through, with the hook answering nothing.
+- The marketplace `memorycard` of this machine has this checkout as its directory source, and a session started with no `--plugin-dir` ran the new hook. So the hook of the working tree is live in every session of this machine; with the installed binary 0.5.1, which has no `about`, it prints nothing.
+
 Skills: none needed.
 
 ## Units
@@ -74,7 +82,7 @@ Skills: none needed.
 | U2 | `about` (2), after U1b | Tests: a text naming a title's name returns that memory; more names first; another project's, archived and superseded memories and session summaries are not returned; no match prints nothing; one event is logged with the ids. | Done: on a copy of the first store, for the 338 briefs of the large project's transcripts it prints the same ids in the same order as an independent script, in 18 ms each (median), and the memories are unchanged. |
 | U3a | The links and the groups of a project by the decided rules, and a line of `names` with their counts ([topic-index-13](decisions.md)), after U1b | Tests on a fixture: the three ways two memories are linked, the limit of a name, a memory about two things that does not chain two groups, the order of the groups. On the two store copies the line of `names` matches an independent script. The verb writes nothing. | Done: on both copies the counts are those of an independent script, whole and for the four largest projects of each (3983 pairs and 237 groups; 48,219 and 3165); the rest of the output and the files are unchanged; `names` takes 4.3 s on the larger, 2.2 s before. |
 | U3b | `review` (3), after U3a | Tests on a fixture: the groups in order, each with its names, `--name`, `--limit`, a memory with no name listed apart; with vectors the pairs come by cosine. The verb writes nothing. | Done: on the store copies the groups of the largest project of each, and of a third, are those of an independent script, member by member (217, 1789 and 166 groups), in 1.9 s for 9903 memories; the cosine and the pair of the 784 members of the first match an independent computation; the files are unchanged. |
-| U4 | The plugin's hook (4), after U2 | Offline tests of `--from claude-pretooluse`: the answer carries the whole input with the block appended to the prompt and `permissionDecision: "allow"`; nothing is printed on no match, on another tool or event, or on bad input. Live, in the default permission mode and in auto mode: a subagent's transcript starts with the brief and the block. Live: whether "allow" lets through an `Agent` call that a deny rule or auto mode would deny. | Pending |
+| U4 | The plugin's hook (4), after U2 | Offline tests of `--from claude-pretooluse`: the answer carries the whole input with the block appended to the prompt and `permissionDecision: "allow"`; nothing is printed on no match, on another tool or event, or on bad input. Live, in the default permission mode and in auto mode: a subagent's transcript starts with the brief and the block. Live: a deny rule and an ask rule on `Agent` hold against the hook's "allow"; whether "allow" lets through a call that auto mode alone would deny is left not checked ([topic-index-15](decisions.md)). | Done: the offline tests pass; live with Claude Code 2.1.346, in the default mode and in auto mode, the subagent's transcript starts with the brief and the block, and a deny rule and an ask rule on `Agent` hold against the hook's "allow". Read by `reviewer`: a regression of plain `about` with the word `--from` in its text and six smaller findings, all fixed; a brief that already holds the block is left as it is, and a title is printed on one line. |
 
 U2 and U3a both change the package `memory` and `README.md`, so they are built one after the other. Each unit updates the usage text and `README.md`.
 
@@ -85,6 +93,23 @@ U2 and U3a both change the package `memory` and `README.md`, so they are built o
 - The `reviewer` agent has read U4: it changes what another tool receives.
 
 Not checked by this work: whether a memory delivered to a subagent helps its task. The usage log will show how often `about` runs and how many of the memories it showed were opened; a comparison of the same task with and without them is a later work.
+
+## The answer to issue #41
+
+Adrian Labrador answered on 2026-12-14, before he could read this spec, since the branch is not on `origin`. Nothing in the answer rejects the proposal. His ten points, against what is built:
+
+| Point | What is built or measured |
+|---|---|
+| 1. `updatedInput` replaces the whole input: return `description`, `subagent_type` and `model` too, with a test that fails first | Built so: the answer is the whole `tool_input` with only `prompt` changed (`TestAboutFromAppendsTheBlockAndKeepsTheInput`). |
+| 2. Live check: is `permissionDecision` needed, and does "allow" skip a prompt configured for `Agent` | Checked live (above): without it auto mode denies the call; with "allow" an ask rule and a deny rule on `Agent` still hold. Open: a call that auto mode alone would deny ([topic-index-15](decisions.md)). |
+| 3. `SubagentStart` does not see the brief | The same finding. |
+| 4. 92% is coverage of names, not relevance of what `about` prints | Not measured by this work ("Done when"); the usage log is how it will be. |
+| 5. The 99% does not carry to every store; the cap and the order matter and the issue does not define them | Defined: at most 10 lines, the memory with the most names first, then the newest ([topic-index-12](decisions.md)). The second store here gave the same picture as his: 25% to 73% of titles hold a name. |
+| 6. FTS5 `unicode61` splits a name into its pieces | A name is looked up as a phrase in the title and each candidate is confirmed with `names.In(title)`, so a title that only holds the pieces is not returned. |
+| 7. The hook also runs for playbook's `reviewer` and `auditor`, which read without the writer's context: it needs an exclusion or an opt-in by `subagent_type` | Not built: the hook answers for every subagent type. Open. |
+| 8. What `about` stores in `query`, and whether what it prints counts as returned in `usage` | The event's `query` holds the names of the text that a matching title held, never the brief. `usage` shows `about` as a tool line of its own and does not count its memories as returned or opened. He names the new event type as his decision. |
+| 9. The hook's wall time, with the process start and the store open, is not measured | Measured on 2026-12-14, `about --from claude-pretooluse` as one process per event, on store copies: 15 ms median, 31 ms at the 90th percentile, 56 ms at most, for 300 real briefs on the first store (1536 memories; 295 matched); 11 ms median with no memory to match; 13 ms median, 29 ms and 70 ms at most on the second (24,162 memories, a project of 13,484, the text of 300 memories as the brief; 257 matched). The process start alone is 2 ms. |
+| 10. The hook and the new event type are his decisions; split the work: the three verbs first, the hook in its own pull request after he decides points 2, 7 and 8 and the wall time is measured | Decided: two pull requests ([topic-index-17](decisions.md)). The hook's code is on `feat/topic-index-hook`. |
 
 ## Measured
 
