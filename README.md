@@ -278,6 +278,55 @@ names: a plain word of the title that equals a part of the name does not count.
   use count, no change to a memory) and does not call the embedder, so it works
   with `MEMORYCARD_EMBED=off`.
 
+### Review (`memorycard review`)
+
+`memorycard review [--project P] [--name N] [--limit N]` lists the groups of
+linked memories of a project, so a reader can supersede the ones that repeat
+each other. A group is a set of memories where every member is linked to every
+other. Two memories are linked in one of three ways: they share a name that both
+titles hold; or they share 3 names or more that each holds in the title or in the
+first 1500 characters of the body; or their topic keys give the same name (the
+key's first two segments). A name links only when 3 memories or fewer hold it, or
+when at most 3% of the project's memories and at most 40 do; a name held by more
+is too common to say anything. A memory about two things joins only one group.
+
+```
+project: p
+memories: 120 (4 session summaries left out)
+groups: 7, memories in them 19
+
+group of 3: area/topic, somename
+  #12 2026-11-02 learning: title (0.934 to #15)
+  ...
+
+with no name: 31
+  #3 2026-10-30 decision: title
+```
+
+- Groups come largest first, ties by the lowest member id. Each shows the names
+  all its members hold (none, when the link is a topic key's name alone and the
+  group has no common name). The memories that hold no name are listed apart
+  under `with no name`, by id.
+- With the embedder configured, each member of a group shown carries `(<cosine>
+  to #<id>)`: its highest cosine to another member of its group, from the stored
+  first-window vectors of the configured model. Members come by that cosine,
+  highest first, so the pairs that most likely repeat each other are at the top;
+  a member with no vector of the model comes last. With `MEMORYCARD_EMBED=off`
+  the members come by id and no cosine shows. It never calls the embedder.
+- `--limit N` shows N groups, and N of the memories with no name (default 20, 0
+  for all); the counts are of the whole list. A negative value, or a positional
+  argument, exits 2 with the usage line.
+- `--name N` lists the memories of one name instead: the ones that hold it in
+  the title first, then the others, each by id, with the places that hold it
+  (`title`, `body`, `key`) and whether the name links. N is lower-cased with its
+  leading dashes stripped; a topic key's name is its first two segments. It needs
+  one project: with `--project ""` it exits 2.
+- `--project` defaults to the project the other commands resolve; `""` covers
+  every project in one list, each group tagged `[<project>]`.
+- Session summaries, archived and superseded memories are left out.
+- Read-only: no event, no use count, no change to a memory. Superseding and
+  archiving stay with `mem_save` and `mem_update`.
+
 ### Get (`memorycard get`, `mem_get`)
 
 `memorycard get [--history] <id>` prints the current version only, ending with

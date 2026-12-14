@@ -94,6 +94,18 @@ commands:
                            nothing printed and exit 0 when none matches, empty
                            text exits 2; --project "" covers every project;
                            logs one about event, never calls the embedder
+  review [--project P] [--name N] [--limit N]
+                           list the groups of linked memories of a project
+                           (all linked to each other; see names), most members
+                           first, each with the names all its members hold;
+                           with the embedder configured each member shows its
+                           highest cosine to another member of its group, the
+                           pairs most likely to repeat each other first;
+                           memories with no name are listed apart; N groups
+                           and N of those are shown (default 20, 0 for all);
+                           --name N lists the memories that hold the name N
+                           (needs one project); --project "" covers every
+                           project; read-only, never calls the embedder
   context [--project P] [--query Q | <query>]
                            print the project digest: pinned, up to 3 stale
                            decisions, then recent memories, one line per
@@ -181,7 +193,7 @@ func Run(args []string, in io.Reader, out, errOut io.Writer, getenv func(string)
 		return 0
 	case "session":
 		return a.session(rest)
-	case "mcp", "save", "search", "get", "list", "resolve", "context", "usage", "duplicates", "names", "about", "stats", "embed", "import", "capture":
+	case "mcp", "save", "search", "get", "list", "resolve", "context", "usage", "duplicates", "names", "about", "review", "stats", "embed", "import", "capture":
 	default:
 		fmt.Fprintf(errOut, "unknown command %q\n%s", cmd, usage)
 		return 2
@@ -220,6 +232,8 @@ func Run(args []string, in io.Reader, out, errOut io.Writer, getenv func(string)
 		return a.names(ctx, svc, rest)
 	case "about":
 		return a.about(ctx, svc, rest)
+	case "review":
+		return a.review(ctx, svc, rest)
 	case "stats":
 		return a.stats(ctx, svc, emb)
 	case "import":

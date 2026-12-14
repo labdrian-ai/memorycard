@@ -16,3 +16,7 @@ What the builders of each unit reported, for the close of the work to sort.
 - U3a: `Service.Groups(ctx, NamesInput) ([]ProjectGroups, error)` returns per project (ordered by name) `Groups` (`Members []int64` ascending, `Names []string`) and `NoName []int64`; `namesProject.add` is the one way both `Names` and `Groups` index a memory, and `decide()` does rules 2 to 5.
 - U3a: backtick names of one letter or `n1` do not count as names in a fixture; use words such as `xenon`, `yodel`, `nuaa`.
 - U3a: both store copies gave exactly the expected numbers; `names --project ""` on the 17877-memory copy took 4.3 s (2.2 s before), the pairs are collected once per project and checked for group joins through a map of linked pairs.
+- U3b: `Save` merges a memory whose title and body equal an active one's, so a fixture of many fillers needs a different title for each, or the counts of a project come out small and the 3% limit of a name changes what links.
+- U3b: six members of one topic-key name link only when they are at most 3% of the project (or 3 or fewer), so a test of a group with many members adds about 250 fillers with distinct titles.
+- U3b: the first-window vector of a memory is its one row in `vectors` (further chunks are in `vector_chunks`), so `review` reads it by `memory_id` and `model` with no join.
+- U3b: `render/review_test.go` was written after `render/review.go`, not before, so it did not fail first; the verb tests in `cli` and `memory` did.
