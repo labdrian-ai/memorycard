@@ -15,3 +15,10 @@ func TestAboutRendersTitleLines(t *testing.T) {
 		t.Errorf("empty = %q", got)
 	}
 }
+
+func TestAboutFoldsWhitespaceOfATitleToOneLine(t *testing.T) {
+	r := memory.AboutResult{Memories: []memory.AboutMemory{{ID: 1, Type: "learning", Title: "a\n\tb  `x-y`\r\nc "}}}
+	if got, want := About(r), "#1 learning: a b `x-y` c\n"; got != want {
+		t.Errorf("got %q, want %q", got, want)
+	}
+}

@@ -87,9 +87,10 @@ commands:
                            print the memories whose title holds a name of the
                            text (the arguments, or stdin when there are none;
                            a name is code in backticks or an identifier, as in
-                           names): "#id type: title" lines, the memory with the
-                           most of the text's names first, ties newest first,
-                           at most 10; session summaries, archived and
+                           names): "#id type: title" lines, a title on one
+                           line, the memory with the most of the text's names
+                           first, ties newest first, at most 10; session
+                           summaries, archived and
                            superseded memories and other projects are left out;
                            nothing printed and exit 0 when none matches, empty
                            text exits 2; --project "" covers every project;

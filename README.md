@@ -266,7 +266,8 @@ recognisable shape), and a title holds it when the name is one of the title's
 names: a plain word of the title that equals a part of the name does not count.
 
 - One line per memory, in the form of a `search` title line: `#<id> <type>:
-  <title>`. The memory that holds more distinct names of the text comes first;
+  <title>`, the title on one line with every run of whitespace folded to one
+  space. The memory that holds more distinct names of the text comes first;
   ties go to the newest (the higher id). At most 10 lines. With no match it
   prints nothing and exits 0.
 - Session summaries, archived and superseded memories and other projects are
