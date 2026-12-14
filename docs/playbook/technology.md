@@ -1,6 +1,6 @@
 # Technology
 
-Versions are those of `go.mod` on 2026-12-07.
+Versions are those of `go.mod` on 2026-12-13.
 
 ## Stack
 
@@ -20,4 +20,4 @@ Tagging does not install. Installing a release on the owner's machine means: bac
 
 Delivery default: one branch and one pull request per work. ([audit-2026-12-06-4](works/audit-2026-12-06/decisions.md))
 
-Versioning: Open. The plugin's `plugin.json` version equals the binary's tag and is raised in the release commit. ([claude-code-plugin-4](works/claude-code-plugin/decisions.md)) What exists today: git tags `vX.Y.Z` on the repository root, and a push of a `v*` tag runs `.github/workflows/release.yml`, which runs the tests and `goreleaser`.
+Versioning: Open. The plugin's `plugin.json` version equals the binary's tag and is raised in the release commit. ([claude-code-plugin-4](works/claude-code-plugin/decisions.md)) What exists today: git tags `vX.Y.Z` on the repository root, and a push of a `v*` tag runs `.github/workflows/release.yml`, which runs the tests and `goreleaser`. A test in `internal/plugintest` fails that run when `plugin.json`'s version differs from the tag without its `v` ([plugin-version-guard-1](works/plugin-version-guard/decisions.md)); before tagging, check it with `RELEASE_TAG=vX.Y.Z go test ./internal/plugintest`.
