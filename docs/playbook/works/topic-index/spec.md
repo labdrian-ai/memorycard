@@ -1,6 +1,6 @@
 # topic-index
 
-Status: proposed, waiting for the owner's acceptance.
+Status: Accepted on 2026-12-13 ([topic-index-5](decisions.md)).
 
 Delivery: one branch and one pull request per work. Before the pull request, `CONTRIBUTING.md` asks for an issue that agrees the approach with Adrian Labrador.
 
@@ -17,9 +17,9 @@ Most memories name concrete things: a program, a field, a function, a file. This
 - Decided: a work of its own, before U6 of `embed-providers`. ([topic-index-3](decisions.md))
 - Decided earlier: the plugin is optional and nothing in memorycard is tied to one harness. ([claude-code-plugin-9](../claude-code-plugin/decisions.md))
 
-## Proposed
+## Accepted with the spec
 
-Accepting the spec accepts these; each is a choice the owner has not been asked about one by one.
+Each was a proposal the owner accepted with the spec ([topic-index-5](decisions.md)).
 
 - **Replaces topic-index-1.** A memory belongs to the names it holds, one or several, not to one topic that someone gives it. One that holds no name is listed as such, never left out.
 - **A name** is found by its shape: code in backticks, and identifiers (a digit among letters, `_`, inner capitals, all capitals, a file name, a hyphenated or dotted name). Where it is found counts: the title (the subject of the memory), the first 1500 characters of the body, which is the embed window, or the topic key.

@@ -5,14 +5,16 @@ Owner: Adrian Labrador (labdrian-ai).
 
 ## Open work
 
-Nothing is being built. `v0.5.1` ([visible-on-save](works/visible-on-save/spec.md), pull requests [#36](https://github.com/labdrian-ai/memorycard/pull/36) and [#37](https://github.com/labdrian-ai/memorycard/pull/37)) was released and installed on the owner's machine on 2026-12-10, with backups of the store and the 0.5.0 binary under `~/.memorycard/`. `embed` was stopped once the pending memories had a vector, so further chunks of long memories stay pending ([visible-on-save-4](works/visible-on-save/decisions.md)).
+[topic-index](works/topic-index/spec.md): memorycard indexes each memory by the names it holds, to tell a subagent what is known about its task and to list the memories worth reading together. Accepted by Andres Frei on 2026-12-13, on the branch `feat/topic-index`. Next: open the issue that agrees the approach with Adrian Labrador, as `CONTRIBUTING.md` asks; then U1 (name extraction and `names`).
 
-Next, in order:
+[embed-providers](works/embed-providers/spec.md) waits on its own branch `feat/embed-providers`, not merged: U1 to U5 built, U6 (measuring the thresholds) paused.
 
-1. After one or two weeks of log (a proposed period, not decided), read `memorycard usage` and `memorycard duplicates`; archiving is the owner's call. The log started on 2026-12-07, so not before 2026-12-14.
-2. Then define the next axis of the improvement, the playbook work as an episode or the episode per session ([audit-2026-12-06-1](works/audit-2026-12-06/decisions.md)).
+Then, in order:
 
-Also open: the missing-`_meta` fault is go-sdk issue [#1583](https://github.com/modelcontextprotocol/go-sdk/issues/1583); when it is answered, unskip or drop `TestWireMissingMetaIsInvalidParams` ([mcp-spec-2026-07-28-8](works/mcp-spec-2026-07-28/decisions.md)).
+1. Read `memorycard usage` and `memorycard duplicates`; archiving is the owner's call.
+2. Define the next axis: the playbook work as an episode, or the episode per session ([audit-2026-12-06-1](works/audit-2026-12-06/decisions.md)).
+
+Also open: go-sdk issue [#1583](https://github.com/modelcontextprotocol/go-sdk/issues/1583) on the missing `_meta`; when answered, unskip or drop `TestWireMissingMetaIsInvalidParams` ([mcp-spec-2026-07-28-8](works/mcp-spec-2026-07-28/decisions.md)).
 
 ## Pages
 
