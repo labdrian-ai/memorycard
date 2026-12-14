@@ -365,10 +365,13 @@ func (p *namesProject) finish(r *NamesReport, kinds map[names.Kind]int, degrees 
 					if int(h.mem) == i {
 						continue
 					}
-					if count[h.mem] == 0 {
+					if count[h.mem] == 0 && flag[h.mem] == 0 {
 						touched = append(touched, h.mem)
 					}
-					count[h.mem]++
+					// The topic key's name is the rule of its own, not one of the shared names (topic-index-11).
+					if m.place[k]&(names.Title|names.Body) != 0 && h.places&(names.Title|names.Body) != 0 {
+						count[h.mem]++
+					}
 					if m.place[k]&names.Title != 0 && h.places&names.Title != 0 {
 						flag[h.mem] |= 1
 					}

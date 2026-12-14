@@ -1,6 +1,7 @@
 package cli
 
 import (
+	"strconv"
 	"strings"
 	"testing"
 
@@ -27,7 +28,7 @@ func memoryRows(t *testing.T, path string) string {
 		if err := rows.Scan(&id, &project, &typ, &title, &body, &key, &status, &use, &upd); err != nil {
 			t.Fatal(err)
 		}
-		b.WriteString(strings.Join([]string{project, typ, title, body, key, status, upd}, "|"))
+		b.WriteString(strings.Join([]string{project, typ, title, body, key, status, upd, strconv.Itoa(use)}, "|"))
 		b.WriteString("\n")
 	}
 	return b.String()

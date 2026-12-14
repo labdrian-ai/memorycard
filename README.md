@@ -270,6 +270,9 @@ names: a plain word of the title that equals a part of the name does not count.
   space. The memory that holds more distinct names of the text comes first;
   ties go to the newest (the higher id). At most 10 lines. With no match it
   prints nothing and exits 0.
+- A text is read by at most 200 of its names, the first in alphabetical order,
+  so a pasted log cannot make one call run thousands of lookups. The briefs of
+  subagents hold 21 names at the median and 129 at most.
 - Session summaries, archived and superseded memories and other projects are
   left out. `--project` defaults to the project the other commands resolve; `""`
   covers every project.
@@ -305,8 +308,8 @@ with no name: 31
 ```
 
 - Groups come largest first, ties by the lowest member id. Each shows the names
-  all its members hold (none, when the link is a topic key's name alone and the
-  group has no common name). The memories that hold no name are listed apart
+  all its members hold, a topic key's name among them (none, when no name is
+  held by every member: each pair of the group shares one, but not the same). The memories that hold no name are listed apart
   under `with no name`, by id.
 - With the embedder configured, each member of a group shown carries `(<cosine>
   to #<id>)`: its highest cosine to another member of its group, from the stored
@@ -315,7 +318,9 @@ with no name: 31
   a member with no vector of the model comes last. With `MEMORYCARD_EMBED=off`
   the members come by id and no cosine shows. It never calls the embedder.
 - `--limit N` shows N groups, and N of the memories with no name (default 20, 0
-  for all); the counts are of the whole list. A negative value, or a positional
+  for all); the counts are of the whole list. With `--name` it shows N of the
+  memories that hold the name, and the first line says `(first N shown)` when it
+  cuts the list. A negative value, or a positional
   argument, exits 2 with the usage line.
 - `--name N` lists the memories of one name instead: the ones that hold it in
   the title first, then the others, each by id, with the places that hold it

@@ -17,7 +17,7 @@ func reviewHead(b *strings.Builder, project string) {
 }
 
 func reviewLine(b *strings.Builder, m memory.ReviewMember, tail string) {
-	fmt.Fprintf(b, "  #%d %s %s: %s", m.ID, day(m.CreatedAt), m.Type, m.Title)
+	fmt.Fprintf(b, "  #%d %s %s: %s", m.ID, day(m.CreatedAt), m.Type, strings.Join(strings.Fields(m.Title), " "))
 	if m.Other != 0 {
 		fmt.Fprintf(b, " (%.3f to #%d)", m.Cosine, m.Other)
 	}
@@ -60,7 +60,7 @@ func Review(project string, r memory.Review) string {
 func ReviewName(project string, r memory.ReviewNameResult) string {
 	var b strings.Builder
 	reviewHead(&b, project)
-	fmt.Fprintf(&b, "name: %s, held by %d of %d memories", r.Name, r.Held, r.Memories)
+	fmt.Fprintf(&b, "name: %s, held by %d of %d memories%s", r.Name, r.Held, r.Memories, cut("first", len(r.Holders), r.Held))
 	switch {
 	case r.Held == 0:
 	case r.Links:

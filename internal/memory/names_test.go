@@ -71,7 +71,8 @@ func TestNamesOfOneProject(t *testing.T) {
 		MedianTitleBody: 1,
 		Decided:         NamesDecided{Pairs: 4, Memories: 4, Median: 2, Groups: 1, GroupMemories: 3, Largest: 3},
 	}
-	rules := [7]NamesRule{ruleOf(3, 3, 2), ruleOf(5, 5, 2), ruleOf(1, 2, 0), ruleOf(0, 0, 0), ruleOf(0, 0, 0), ruleOf(0, 0, 0), ruleOf(1, 2, 0)}
+	// The topic key's name (memories 2 and 4) is the rule of its own and is not one of the shared names of the rules 1 to 5 (topic-index-11).
+	rules := [7]NamesRule{ruleOf(3, 3, 2), ruleOf(4, 4, 2), ruleOf(1, 2, 0), ruleOf(0, 0, 0), ruleOf(0, 0, 0), ruleOf(0, 0, 0), ruleOf(1, 2, 0)}
 	for _, p := range []int{1, 3, 10} {
 		want.Shares = append(want.Shares, NamesShare{Percent: p, Rules: rules})
 	}
@@ -89,8 +90,8 @@ func TestNamesOfEveryProjectKeepsProjectsApart(t *testing.T) {
 	if r.SharedNames != 4 || r.SharedMemories != 5 {
 		t.Errorf("shared names %d in %d memories, want 4 in 5", r.SharedNames, r.SharedMemories)
 	}
-	if got := r.Shares[0].Rules[1]; got.Pairs != 5 || got.Memories != 5 {
-		t.Errorf("1 name or more at 1%%: %+v, want 5 pairs in 5 memories", got)
+	if got := r.Shares[0].Rules[1]; got.Pairs != 4 || got.Memories != 4 {
+		t.Errorf("1 name or more at 1%%: %+v, want 4 pairs in 4 memories", got)
 	}
 }
 

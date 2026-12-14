@@ -4,6 +4,7 @@ import (
 	"context"
 	"fmt"
 	"reflect"
+	"strings"
 	"testing"
 )
 
@@ -104,5 +105,47 @@ func TestAboutWritesNothing(t *testing.T) {
 	var uses int
 	if err := s.db.SQL().QueryRow(`select sum(use_count) from memories`).Scan(&uses); err != nil || uses != 0 {
 		t.Errorf("use_count %d, err %v", uses, err)
+	}
+}
+
+// A text that names more than AboutMaxNames is read by its first AboutMaxNames
+// names in alphabetical order, so a pasted log cannot make About run a query
+// for each of thousands of names. The cap comes from 450 real briefs: 21 names
+// at the median, 99 at p99 and 129 at most.
+func TestAboutReadsAtMostAboutMaxNames(t *testing.T) {
+	s := newSvc(t)
+	first := save(t, s, SaveInput{Project: "p", Type: "learning", Title: "`wname-000` held", Body: "b"}).ID
+	save(t, s, SaveInput{Project: "p", Type: "learning", Title: fmt.Sprintf("`wname-%03d` held", AboutMaxNames+4), Body: "b"})
+	var text string
+	for i := 0; i < AboutMaxNames+5; i++ {
+		text += fmt.Sprintf("`wname-%03d` ", i)
+	}
+	r := aboutOf(t, s, "p", text)
+	if got := aboutIDs(r); !reflect.DeepEqual(got, []int64{first}) {
+		t.Errorf("ids = %v, want only [%d]: the name past the cap must not be looked up", got, first)
+	}
+}
+
+// The text of a brief is not trusted: FTS5 syntax, quotes and shapes that are
+// no name must neither fail the call nor reach the query as syntax.
+func TestAboutSurvivesTextThatLooksLikeFTSSyntax(t *testing.T) {
+	s := newSvc(t)
+	a := save(t, s, SaveInput{Project: "p", Type: "learning", Title: "fix `real-name` here", Body: "b"}).ID
+	for _, text := range []string{
+		"`real-name` NEAR(a b) AND OR NOT *",
+		`"real-name" title : "x" ^ {y z} (real-name)`,
+		"`__` `\"` `-` `real-name` `\"\"`",
+		"title: real-name OR body: real-name",
+		"\xff\xfe `real-name`",
+		"",
+	} {
+		r, err := s.About(context.Background(), AboutInput{Project: "p", Text: text})
+		if err != nil {
+			t.Errorf("text %q: %v", text, err)
+			continue
+		}
+		if strings.Contains(text, "real-name") && !reflect.DeepEqual(aboutIDs(r), []int64{a}) {
+			t.Errorf("text %q: ids = %v, want [%d]", text, aboutIDs(r), a)
+		}
 	}
 }

@@ -47,7 +47,7 @@ func TestGroupsLinkRules(t *testing.T) {
 		{"three body names", [3]string{"x", "`nuaa` `nubb` `nucc`", ""}, [3]string{"y", "`nuaa` `nubb` `nucc`", ""}, true, []string{"nuaa", "nubb", "nucc"}, false},
 		{"two body names", [3]string{"x", "`nuaa` `nubb`", ""}, [3]string{"y", "`nuaa` `nubb`", ""}, false, nil, false},
 		{"title and body only", [3]string{"x `alpha`", "b", ""}, [3]string{"y", "`alpha`", ""}, false, nil, false},
-		{"two body names and a key name", [3]string{"x", "`nuaa` `nubb`", "area/one/a"}, [3]string{"y", "`nuaa` `nubb`", "area/one/b"}, true, nil, false},
+		{"two body names and a key name", [3]string{"x", "`nuaa` `nubb`", "area/one/a"}, [3]string{"y", "`nuaa` `nubb`", "area/one/b"}, true, []string{"area/one", "nuaa", "nubb"}, false},
 	}
 	for _, c := range cases {
 		s := newSvc(t)
@@ -66,6 +66,10 @@ func TestGroupsLinkRules(t *testing.T) {
 		}
 		if len(got) != 1 || !reflect.DeepEqual(got[0].Members, idList(a, b)) {
 			t.Errorf("%s: groups %+v, want {%d,%d}", c.name, got, a, b)
+			continue
+		}
+		if !reflect.DeepEqual(got[0].Names, c.groupNames) {
+			t.Errorf("%s: group names %v, want %v", c.name, got[0].Names, c.groupNames)
 		}
 	}
 }
@@ -169,4 +173,40 @@ func TestNamesDecidedCounts(t *testing.T) {
 	if r.Decided != want {
 		t.Errorf("decided %+v, want %+v", r.Decided, want)
 	}
+}
+
+// Pairs are taken from the strongest: a name in both titles comes before more
+// shared names, which come before the older memory. Taken in plain id order the
+// first pair of each case below would win instead.
+func TestGroupsJoinFromTheStrongestPair(t *testing.T) {
+	t.Run("a name in both titles before three shared names", func(t *testing.T) {
+		s := newSvc(t)
+		putIn(t, s, "p", "plain a", "`kk1` `kk2` `kk3`", "")
+		b := putIn(t, s, "p", "plain b `titlename`", "`kk1` `kk2` `kk3`", "")
+		c := putIn(t, s, "p", "plain c `titlename`", "b", "")
+		g := decidedGroups(t, s, "p")
+		if len(g) != 1 || len(g[0].Groups) != 1 || !reflect.DeepEqual(g[0].Groups[0].Members, idList(b, c)) {
+			t.Errorf("groups %+v, want {%d,%d}", g, b, c)
+		}
+	})
+	t.Run("more shared names before the older memory", func(t *testing.T) {
+		s := newSvc(t)
+		putIn(t, s, "p", "plain a", "`kk1` `kk2` `kk3`", "")
+		b := putIn(t, s, "p", "plain b", "`kk1` `kk2` `kk3` `mm1` `mm2` `mm3` `mm4`", "")
+		c := putIn(t, s, "p", "plain c", "`mm1` `mm2` `mm3` `mm4`", "")
+		g := decidedGroups(t, s, "p")
+		if len(g) != 1 || len(g[0].Groups) != 1 || !reflect.DeepEqual(g[0].Groups[0].Members, idList(b, c)) {
+			t.Errorf("groups %+v, want {%d,%d}", g, b, c)
+		}
+	})
+	t.Run("the older memory on a tie", func(t *testing.T) {
+		s := newSvc(t)
+		a := putIn(t, s, "p", "plain a", "`kk1` `kk2` `kk3`", "")
+		b := putIn(t, s, "p", "plain b", "`kk1` `kk2` `kk3` `mm1` `mm2` `mm3`", "")
+		putIn(t, s, "p", "plain c", "`mm1` `mm2` `mm3`", "")
+		g := decidedGroups(t, s, "p")
+		if len(g) != 1 || len(g[0].Groups) != 1 || !reflect.DeepEqual(g[0].Groups[0].Members, idList(a, b)) {
+			t.Errorf("groups %+v, want {%d,%d}", g, a, b)
+		}
+	})
 }

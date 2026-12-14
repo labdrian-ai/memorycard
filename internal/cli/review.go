@@ -17,7 +17,7 @@ func (a *app) review(ctx context.Context, svc *memory.Service, args []string) in
 	in := memory.ReviewInput{Project: a.project()}
 	fs.StringVar(&in.Project, "project", in.Project, "project")
 	fs.StringVar(&in.Name, "name", "", "list the memories of one name")
-	fs.IntVar(&in.Limit, "limit", 20, "groups shown, 0 for all")
+	fs.IntVar(&in.Limit, "limit", 20, "groups shown, or memories of --name, 0 for all")
 	if fs.Parse(args) != nil {
 		return 2
 	}

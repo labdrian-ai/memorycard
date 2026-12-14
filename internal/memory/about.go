@@ -12,6 +12,13 @@ import (
 // measurement of 336 briefs in the spec of topic-index.
 const AboutLines = 10
 
+// AboutMaxNames is the most names About looks up: it runs one query for each.
+// 450 briefs sent to subagents hold 21 distinct names at the median, 99 at p99
+// and 129 at most, and a lookup takes about 0.3 ms on a store of 5.8k memories,
+// so 200 leaves every real brief whole and bounds a pasted log to about 60 ms.
+// A text with more is read by its first 200 names in alphabetical order.
+const AboutMaxNames = 200
+
 // AboutInput is the text About reads the names of. An empty Project means
 // every project.
 type AboutInput struct {
@@ -39,14 +46,22 @@ type AboutResult struct {
 // memories table: it never calls the embedder and writes nothing, not even the
 // usage log, which is the entry point's.
 func (s *Service) About(ctx context.Context, in AboutInput) (AboutResult, error) {
-	asked := names.In(in.Text)
+	all := names.In(in.Text)
+	asked := make([]string, 0, len(all))
+	for name := range all {
+		asked = append(asked, name)
+	}
+	sort.Strings(asked)
+	if len(asked) > AboutMaxNames {
+		asked = asked[:AboutMaxNames]
+	}
 	type cand struct {
 		m     AboutMemory
 		count int
 	}
 	cands := map[int64]*cand{}
 	held := map[string]bool{}
-	for name := range asked {
+	for _, name := range asked {
 		phrase := `"` + strings.ReplaceAll(name, `"`, `""`) + `"`
 		rows, err := s.db.SQL().QueryContext(ctx,
 			`select m.id, m.type, m.title from fts join memories m on m.id = fts.rowid
