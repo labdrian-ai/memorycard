@@ -2,7 +2,7 @@
 
 Status: Accepted on 2026-12-13 ([topic-index-5](decisions.md)).
 
-Delivery: one branch and one pull request per work. Before the pull request, `CONTRIBUTING.md` asks for an issue that agrees the approach with Adrian Labrador.
+Delivery: one branch and one pull request per work. Before the pull request, `CONTRIBUTING.md` asks for an issue that agrees the approach with Adrian Labrador: issue [#41](https://github.com/labdrian-ai/memorycard/issues/41), opened on 2026-12-13, not answered yet.
 
 ## What and why
 
