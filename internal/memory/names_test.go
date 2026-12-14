@@ -69,6 +69,7 @@ func TestNamesOfOneProject(t *testing.T) {
 		Holding:         [5]int{0, 4, 0, 0, 0},
 		MedianTitle:     1,
 		MedianTitleBody: 1,
+		Decided:         NamesDecided{Pairs: 4, Memories: 4, Median: 2, Groups: 1, GroupMemories: 3, Largest: 3},
 	}
 	rules := [7]NamesRule{ruleOf(3, 3, 2), ruleOf(5, 5, 2), ruleOf(1, 2, 0), ruleOf(0, 0, 0), ruleOf(0, 0, 0), ruleOf(0, 0, 0), ruleOf(1, 2, 0)}
 	for _, p := range []int{1, 3, 10} {

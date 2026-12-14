@@ -17,7 +17,8 @@ func sampleNames() memory.NamesReport {
 		ByKind:      []memory.NamesKind{{Kind: "word", Names: 3}, {Kind: "key", Names: 1}},
 		Holding:     [5]int{0, 4, 0, 0, 0},
 		MedianTitle: 1, MedianTitleBody: 1,
-		Shares: []memory.NamesShare{{Percent: 1, Rules: rules}, {Percent: 3, Rules: rules}, {Percent: 10, Rules: rules}},
+		Shares:  []memory.NamesShare{{Percent: 1, Rules: rules}, {Percent: 3, Rules: rules}, {Percent: 10, Rules: rules}},
+		Decided: memory.NamesDecided{Pairs: 4, Memories: 4, Median: 2, Groups: 1, GroupMemories: 3, Largest: 3},
 	}
 }
 
@@ -51,7 +52,11 @@ candidate link rules: pairs of memories of one project that share names, leaving
 out a name held by more than a share of its project's memories (and by more than 3)
 
 share 1%
-` + rulesText + "share 3%\n" + rulesText + "share 10%\n" + rulesText
+` + rulesText + "share 3%\n" + rulesText + "share 10%\n" + rulesText + `
+decided link rule: a name in both titles, the topic key's name, or 3 names in the title or the body; a name links when at most 3% of its project's memories hold it and at most 40, or 3 or fewer
+  pairs 4, linked memories 4, median 2
+  groups 1, memories in them 3, largest 3
+`
 
 func TestNamesOneProject(t *testing.T) {
 	if got, want := Names("p", sampleNames()), "project: p\n"+namesBody; got != want {

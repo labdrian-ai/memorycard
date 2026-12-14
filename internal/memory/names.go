@@ -80,6 +80,18 @@ type NamesReport struct {
 	MedianTitle, MedianTitleBody int
 
 	Shares []NamesShare // one per NamesSharePercents
+
+	Decided NamesDecided // the decided link rule
+}
+
+// NamesDecided counts what the decided link rule gives (see Groups).
+type NamesDecided struct {
+	Pairs         int // linked pairs of memories of one project
+	Memories      int // memories in at least one pair
+	Median        int // lower median, over all counted memories, of the memories each is linked to
+	Groups        int // groups of 2 members or more
+	GroupMemories int // members of those groups
+	Largest       int // members of the largest group, 0 when none
 }
 
 type holder struct {
@@ -88,6 +100,7 @@ type holder struct {
 }
 
 type nameInfo struct {
+	name    string
 	kind    names.Kind
 	holders []holder
 }
@@ -99,12 +112,49 @@ type memNames struct {
 
 // namesProject is the counted memories of one project and its inverted index.
 type namesProject struct {
-	mems  []memNames
-	ids   map[string]int32
-	infos []nameInfo
+	memIDs []int64 // memory ids, ascending, as mems
+	noName []bool  // no name in the title or the body and no topic key
+	mems   []memNames
+	ids    map[string]int32
+	infos  []nameInfo
 }
 
 func newNamesProject() *namesProject { return &namesProject{ids: map[string]int32{}} }
+
+// add indexes one memory and returns how many of its names have the place Title
+// and Title or Body.
+func (p *namesProject) add(id int64, title, body, key string) (inTitle, inTitleBody int) {
+	found := names.Of(title, body, key)
+	m := memNames{}
+	local := int32(len(p.mems))
+	keys := make([]string, 0, len(found))
+	for n := range found {
+		keys = append(keys, n)
+	}
+	sort.Strings(keys)
+	for _, n := range keys {
+		f := found[n]
+		if f.Places&names.Title != 0 {
+			inTitle++
+		}
+		if f.Places&(names.Title|names.Body) != 0 {
+			inTitleBody++
+		}
+		nid, ok := p.ids[n]
+		if !ok {
+			nid = int32(len(p.infos))
+			p.ids[n] = nid
+			p.infos = append(p.infos, nameInfo{name: n, kind: f.Kind})
+		}
+		p.infos[nid].holders = append(p.infos[nid].holders, holder{local, f.Places})
+		m.names = append(m.names, nid)
+		m.place = append(m.place, f.Places)
+	}
+	p.mems = append(p.mems, m)
+	p.memIDs = append(p.memIDs, id)
+	p.noName = append(p.noName, inTitleBody == 0 && key == "")
+	return
+}
 
 // Names counts the names the active memories of a project hold, and the pairs
 // of memories each candidate link rule gives. It reads only and never calls the
@@ -117,7 +167,7 @@ func (s *Service) Names(ctx context.Context, in NamesInput) (NamesReport, error)
 		return r, err
 	}
 	rows, err := s.db.SQL().QueryContext(ctx,
-		`select project, type, title, body, coalesce(topic_key, '') from memories
+		`select id, project, type, title, body, coalesce(topic_key, '') from memories
 		 where status = 'active' and type <> 'session_summary' and (? = '' or project = ?)
 		 order by project, id`, in.Project, in.Project)
 	if err != nil {
@@ -132,6 +182,7 @@ func (s *Service) Names(ctx context.Context, in NamesInput) (NamesReport, error)
 	types := map[string]*NamesType{}
 	kinds := map[names.Kind]int{}
 	var perTitle, perTitleBody []int
+	var decDegrees []int
 	var degrees [3][7][]int // per share, per rule: the degree of every counted memory
 	pairs := [3][7]int{}
 	linked := [3][7]int{}
@@ -144,11 +195,27 @@ func (s *Service) Names(ctx context.Context, in NamesInput) (NamesReport, error)
 		}
 		r.Projects++
 		cur.finish(&r, kinds, &degrees, &pairs, &linked)
+		d := cur.decide()
+		r.Decided.Pairs += d.pairs
+		r.Decided.Groups += len(d.groups)
+		for _, g := range d.groups {
+			r.Decided.GroupMemories += len(g.Members)
+			if len(g.Members) > r.Decided.Largest {
+				r.Decided.Largest = len(g.Members)
+			}
+		}
+		for _, x := range d.degree {
+			if x > 0 {
+				r.Decided.Memories++
+			}
+		}
+		decDegrees = append(decDegrees, d.degree...)
 		cur = nil
 	}
 	for rows.Next() {
+		var id int64
 		var p, typ, title, body, key string
-		if err := rows.Scan(&p, &typ, &title, &body, &key); err != nil {
+		if err := rows.Scan(&id, &p, &typ, &title, &body, &key); err != nil {
 			return r, err
 		}
 		if cur == nil || p != project {
@@ -162,34 +229,7 @@ func (s *Service) Names(ctx context.Context, in NamesInput) (NamesReport, error)
 			types[typ] = ty
 		}
 		ty.Memories++
-		found := names.Of(title, body, key)
-		var inTitle, inTitleBody int
-		m := memNames{}
-		local := int32(len(cur.mems))
-		keys := make([]string, 0, len(found))
-		for n := range found {
-			keys = append(keys, n)
-		}
-		sort.Strings(keys)
-		for _, n := range keys {
-			f := found[n]
-			if f.Places&names.Title != 0 {
-				inTitle++
-			}
-			if f.Places&(names.Title|names.Body) != 0 {
-				inTitleBody++
-			}
-			id, ok := cur.ids[n]
-			if !ok {
-				id = int32(len(cur.infos))
-				cur.ids[n] = id
-				cur.infos = append(cur.infos, nameInfo{kind: f.Kind})
-			}
-			cur.infos[id].holders = append(cur.infos[id].holders, holder{local, f.Places})
-			m.names = append(m.names, id)
-			m.place = append(m.place, f.Places)
-		}
-		cur.mems = append(cur.mems, m)
+		inTitle, inTitleBody := cur.add(id, title, body, key)
 		if inTitle > 0 {
 			ty.WithTitleName++
 			r.WithNameTitle++
@@ -234,6 +274,7 @@ func (s *Service) Names(ctx context.Context, in NamesInput) (NamesReport, error)
 		}
 		return a.Kind < b.Kind
 	})
+	r.Decided.Median = lowerMedian(decDegrees)
 	r.MedianTitle = lowerMedian(perTitle)
 	r.MedianTitleBody = lowerMedian(perTitleBody)
 	for i := range r.Shares {

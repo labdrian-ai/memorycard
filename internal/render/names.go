@@ -53,6 +53,10 @@ func Names(project string, r memory.NamesReport) string {
 				labels[i], rule.Pairs, rule.Memories, percent(rule.Memories, r.Memories), rule.Median)
 		}
 	}
+	d := r.Decided
+	b.WriteString("\ndecided link rule: a name in both titles, the topic key's name, or 3 names in the title or the body; a name links when at most 3% of its project's memories hold it and at most 40, or 3 or fewer\n")
+	fmt.Fprintf(&b, "  pairs %d, linked memories %d, median %d\n", d.Pairs, d.Memories, d.Median)
+	fmt.Fprintf(&b, "  groups %d, memories in them %d, largest %d\n", d.Groups, d.GroupMemories, d.Largest)
 	return b.String()
 }
 

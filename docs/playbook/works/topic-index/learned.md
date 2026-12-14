@@ -13,3 +13,6 @@ What the builders of each unit reported, for the close of the work to sort.
 - U2: `about`'s event `Query` holds every name of the text that some matching title held, counted before the 10-line cap, so it can name a memory that was cut.
 - U2: `usage` summarises events per tool generically, so an `about` event shows as its own tool line; only the figures per memory (returned, opened) ignore it, because they filter on tools `search`, `context` and `get`.
 - U2: in a shell chain, `gofmt` is not on PATH either: use the Go bin directory after the export, or a failed `gofmt &&` silently skips the rest of the chain.
+- U3a: `Service.Groups(ctx, NamesInput) ([]ProjectGroups, error)` returns per project (ordered by name) `Groups` (`Members []int64` ascending, `Names []string`) and `NoName []int64`; `namesProject.add` is the one way both `Names` and `Groups` index a memory, and `decide()` does rules 2 to 5.
+- U3a: backtick names of one letter or `n1` do not count as names in a fixture; use words such as `xenon`, `yodel`, `nuaa`.
+- U3a: both store copies gave exactly the expected numbers; `names --project ""` on the 17877-memory copy took 4.3 s (2.2 s before), the pairs are collected once per project and checked for group joins through a map of linked pairs.

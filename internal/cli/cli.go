@@ -78,9 +78,11 @@ commands:
                            (code in backticks and identifiers, in the title, the
                            first 1500 characters of the body, and the topic key),
                            and the pairs of memories each candidate link rule
-                           gives; counts only, never memory text; session
-                           summaries are left out; --project "" covers every
-                           project; read-only
+                           gives, then those of the decided rule: its linked
+                           pairs and its groups (memories that are all linked
+                           to each other); counts only, never memory text;
+                           session summaries are left out; --project ""
+                           covers every project; read-only
   about  [--project P] [<text>]
                            print the memories whose title holds a name of the
                            text (the arguments, or stdin when there are none;

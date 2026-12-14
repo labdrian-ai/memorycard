@@ -52,12 +52,15 @@ func TestNamesPrintsCountsOnlyAndWritesNothing(t *testing.T) {
 	if code != 0 || errOut != "" {
 		t.Fatalf("names: code=%d err=%q", code, errOut)
 	}
-	for _, want := range []string{"project: p\nmemories: 2 (0 session summaries left out)\n", "names: 3\n", "held by 2 memories or more: 1, in 2 memories (100%)\n", "share 1%\n", "share 10%\n"} {
+	for _, want := range []string{"project: p\nmemories: 2 (0 session summaries left out)\n", "names: 3\n", "held by 2 memories or more: 1, in 2 memories (100%)\n", "share 1%\n", "share 10%\n", "\ndecided link rule: ", "  pairs 1, linked memories 2, median 1\n  groups 1, memories in them 2, largest 2\n"} {
 		if !strings.Contains(out, want) {
 			t.Errorf("output lacks %q:\n%s", want, out)
 		}
 	}
 	_, all, _ := run(t, db, "", "names", "--project", "")
+	if !strings.Contains(all, "  pairs 1, linked memories 2, median 1\n  groups 1, memories in them 2, largest 2\n") {
+		t.Errorf("every project lacks its decided counts:\n%s", all)
+	}
 	if !strings.HasPrefix(all, "every project: 2 projects\nmemories: 3 ") {
 		t.Errorf("every project:\n%s", all)
 	}

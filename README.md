@@ -238,6 +238,17 @@ memories, never below 3 memories), the pairs, the linked memories and the median
 number of memories each is paired with under seven rules (a name in both titles;
 1, 2, 3, 4 or 6 shared names; the topic key's name).
 
+It then gives the counts of the decided link rule. Two memories of a project are
+linked when they share a name that links and has the place title in both, or the
+topic key's name, or 3 names or more that each holds in the title or the body (a
+name one holds only as its topic key's name does not count). A name links when
+at most 3% of its project's memories hold it and at most 40, or 3 or fewer hold
+it. A group is a set of 2 memories or more that are all linked to each other;
+each memory is in at most one group, so a memory about two things joins only one
+of them. The three lines give the pairs, the linked memories and the median
+number of memories each is linked to (over all counted memories), then the
+groups, the memories in them and the largest group.
+
 - `--project` defaults to the project the other commands resolve; `""` covers
   every project. A positional argument exits 2 with the usage line.
 - Session summaries are left out and counted in the second line.
