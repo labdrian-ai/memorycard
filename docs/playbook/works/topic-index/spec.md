@@ -2,7 +2,7 @@
 
 Status: Accepted on 2026-12-13 ([topic-index-5](decisions.md)).
 
-Delivery: one branch and one pull request per work. Before the pull request, `CONTRIBUTING.md` asks for an issue that agrees the approach with Adrian Labrador: issue [#41](https://github.com/labdrian-ai/memorycard/issues/41), opened on 2026-12-13, not answered yet.
+Delivery: one branch and one pull request per work. Before the pull request, `CONTRIBUTING.md` asks for an issue that agrees the approach with Adrian Labrador: issue [#41](https://github.com/labdrian-ai/memorycard/issues/41), opened on 2026-12-13, not answered yet. U1 is built meanwhile on the local branch, not pushed ([topic-index-6](decisions.md)).
 
 ## What and why
 
@@ -59,9 +59,10 @@ Skills: none needed.
 
 | Unit | What | Check | Status |
 |---|---|---|---|
-| U1 | Name extraction and `names` (1) | Tests on fixtures for each shape and place. On the two store copies the counts match the ones below within the difference of implementation. The verb writes nothing. Then the link values are proposed from its numbers and decided. | Pending |
-| U2 | `about` (2), after U1 | Tests: a text naming a title's name returns that memory; more names first; another project's, archived and superseded memories and session summaries are not returned; no match prints nothing; one event is logged with the ids. | Pending |
-| U3 | `review` (3), after U1 | Tests on a fixture: the groups, their order, `--name`, a memory with no name listed apart; with vectors the pairs come by cosine. The verb writes nothing. | Pending |
+| U1a | Name extraction: the package that finds the names of a text by their shape, and of a memory by their place ([topic-index-7](decisions.md)) | Tests on fixtures for each shape and place. On the two store copies it finds the same names as the script that measured them. | Pending |
+| U1b | `names` (1), after U1a | Tests: the counts of a fixture store, session summaries left out, `--project`. On the two store copies the counts match the ones below within the difference of implementation. The verb writes nothing. Then the link values are proposed from its numbers and decided. | Pending |
+| U2 | `about` (2), after U1b | Tests: a text naming a title's name returns that memory; more names first; another project's, archived and superseded memories and session summaries are not returned; no match prints nothing; one event is logged with the ids. | Pending |
+| U3 | `review` (3), after U1b | Tests on a fixture: the groups, their order, `--name`, a memory with no name listed apart; with vectors the pairs come by cosine. The verb writes nothing. | Pending |
 | U4 | The plugin's hook (4), after U2 | Offline tests of `--from claude-pretooluse`: the input comes back whole with the block appended, and untouched on no match or bad input. Live: a subagent's transcript starts with the brief and the block. | Pending |
 
 U2 and U3 change different files and neither uses what the other builds. Each unit updates the usage text and `README.md`.

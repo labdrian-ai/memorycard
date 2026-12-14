@@ -5,7 +5,7 @@ Owner: Adrian Labrador (labdrian-ai).
 
 ## Open work
 
-[topic-index](works/topic-index/spec.md): memorycard indexes each memory by the names it holds, to tell a subagent what is known about its task and to list the memories worth reading together. Accepted by Andres Frei on 2026-12-13, on the branch `feat/topic-index`. Issue [#41](https://github.com/labdrian-ai/memorycard/issues/41) asks Adrian Labrador to agree the approach, as `CONTRIBUTING.md` asks; opened on 2026-12-13, not answered yet. Next: U1 (name extraction and `names`).
+[topic-index](works/topic-index/spec.md): memorycard indexes each memory by the names it holds, to tell a subagent what is known about its task and to list the memories worth reading together. Accepted by Andres Frei on 2026-12-13, on the branch `feat/topic-index`. Issue [#41](https://github.com/labdrian-ai/memorycard/issues/41) asks Adrian Labrador to agree the approach, as `CONTRIBUTING.md` asks; opened on 2026-12-13, not answered yet. Next: U1a (name extraction), then U1b (`names`), on the local branch and not pushed until he answers ([topic-index-6](works/topic-index/decisions.md)).
 
 The work `embed-providers` (spec on that branch) waits on its own branch `feat/embed-providers`, not merged: U1 to U5 built, U6 (measuring the thresholds) paused.
 
