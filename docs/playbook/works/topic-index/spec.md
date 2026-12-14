@@ -119,6 +119,25 @@ On 2026-12-13, on a copy of the store with 1321 memories embedded with `text-emb
 
 So one rule does not fit both stores: a short memory is indexed by the name in its title, a long one by several names it shares with another, and the writer's topic key, where there is one, is a name too.
 
+**The link values**, measured on 2026-12-13 with `names` and a script of the same rules on the two copies. The yardstick of the first store (1313 memories, short learnings) is the cosine of its vectors: 145 pairs of one project at 0.80 or above and 585 from 0.70 to 0.80. That of the second (17,877 memories with session summaries left out, long notes) is the topic key's first two parts, so the key's name is not counted as a shared name here: 7030 memories are in a group of two or more. "To read" is how many memories a memory is linked to, median and 90th percentile.
+
+| How common a name may be | Rule | First store: pairs found at 0.80+, at 0.70 to 0.80 | To read | Second store: linked pairs of the same group | Memories that find their group | To read |
+|---|---|---|---|---|---|---|
+| 1% of the project | title, or 2 names | 48%, 27% | 1, 7 | 28% | 67% | 3, 32 |
+| 3% | title alone | 88%, 63% | 2, 17 | 51% | 24% | 0, 5 |
+| 3% | title, or 2 names | 90%, 73% | 3, 20 | 14% | 73% | 6, 68 |
+| 3% | title, or 3 names | 89%, 67% | 2, 18 | 22% | 60% | 2, 24 |
+| 10% | title, or 2 names | 96%, 85% | 4, 39 | 13% | 77% | 10, 84 |
+| 3%, at most 40 memories | title, or 2 names | 90%, 73% | 3, 20 | 34% | 69% | 3, 21 |
+| 3%, at most 40 memories | title, or 3 names | 89%, 67% | 2, 18 | 49% | 55% | 1, 10 |
+| 3%, at most 40 memories | title, or 4 names | 88%, 64% | 2, 18 | 61% | 45% | 0, 7 |
+| 3%, at most 20 memories | title, or 2 names | 72%, 55% | 2, 13 | 43% | 66% | 2, 14 |
+
+- "Title" is a name in both titles; "N names" is N shared names in the title, the first 1500 characters or both. A name held by 3 memories or fewer always links.
+- A share alone does not fit both stores: 3% of the largest project of the first store is 34 memories, and of the second (9903 memories) it is 297, where a name that common says little. A ceiling of 40 memories leaves the first store as it was and halves what there is to read in the second.
+- In the first store the title does nearly all the work; the shared names add 2 to 10 points. In the second the title alone reaches 24% of the memories and the shared names reach the rest.
+- `names` prints the shares 1%, 3% and 10% without a ceiling; the rows with a ceiling come from the script.
+
 **Where the index would be used**, measured on 2026-12-13 on the Claude Code transcripts of three projects of the first machine, against the names in the titles of the memories saved before each event:
 
 | Project (memories) | Briefs to subagents that name something with a memory | Messages typed by the owner that do | File reads or edits of a file with a memory |
