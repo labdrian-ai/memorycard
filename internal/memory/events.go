@@ -16,11 +16,13 @@ const (
 	EventContext = "context"
 	EventGet     = "get"
 	EventCapture = "capture" // a learning capture skipped as a near-duplicate
+	EventAbout   = "about"   // the memories whose title holds a name of a text; Query is those names
 )
 
 // Event is one row of the usage log: what an entry point showed an agent
 // (EventSearch, EventContext), what it opened (EventGet), or what capture
-// did not save (EventCapture).
+// did not save (EventCapture), or the memories whose titles hold the names of
+// a text (EventAbout).
 type Event struct {
 	Tool    string
 	Project string // the project searched, "" for every project; the memory's own for EventGet; where capture filed for EventCapture

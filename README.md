@@ -164,9 +164,10 @@ observation id. It is for tools that hold ids recorded before the import.
 
 ### Usage (`memorycard usage`)
 
-`search`, `context` and `get`, from the CLI or MCP, each add one event to a log
-kept in the same database: the time, the project, the query text (with
-`<private>` blocks redacted) and the ids returned or opened. A failed log write
+`search`, `context` and `get`, from the CLI or MCP, and `about`, from the CLI,
+each add one event to a log kept in the same database: the time, the project,
+the query text (with `<private>` blocks redacted; for `about`, the names of the
+text that a title held) and the ids returned or opened. A failed log write
 never fails the call. `memorycard usage [--project P] [--since YYYY-MM-DD]
 [--until YYYY-MM-DD] [--limit N]` summarises it: the events per tool, the number
 of queries made for the project or for every project, how often each memory was
@@ -243,6 +244,28 @@ number of memories each is paired with under seven rules (a name in both titles;
 - It prints counts only: never a title, a body, a topic key or a name.
 - Read-only: it writes nothing (no event, no use count) and does not call the
   embedder, so it works with `MEMORYCARD_EMBED=off`.
+
+### About (`memorycard about`)
+
+`memorycard about [--project P] [<text>]` prints the memories whose title holds
+a name of the text. The text is the arguments joined by a space, or stdin when
+there are none; text that is empty after trimming exits 2 with the usage line.
+A name is the same as for `names` (code in backticks, or an identifier of a
+recognisable shape), and a title holds it when the name is one of the title's
+names: a plain word of the title that equals a part of the name does not count.
+
+- One line per memory, in the form of a `search` title line: `#<id> <type>:
+  <title>`. The memory that holds more distinct names of the text comes first;
+  ties go to the newest (the higher id). At most 10 lines. With no match it
+  prints nothing and exits 0.
+- Session summaries, archived and superseded memories and other projects are
+  left out. `--project` defaults to the project the other commands resolve; `""`
+  covers every project.
+- It adds one `about` event to the usage log per call, also when nothing
+  matched: the project asked, the ids printed in order and, as the query, the
+  names of the text that a title held (not the text). It writes nothing else (no
+  use count, no change to a memory) and does not call the embedder, so it works
+  with `MEMORYCARD_EMBED=off`.
 
 ### Get (`memorycard get`, `mem_get`)
 

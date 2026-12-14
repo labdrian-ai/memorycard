@@ -9,3 +9,7 @@ What the builders of each unit reported, for the close of the work to sort.
 - U1b: `Save` updates the memory that has the same topic key, so a fixture with two memories of one topic-key name gives them different third segments (`area/one/a`, `area/one/b`).
 - U1b: counting the shared names of each memory's neighbours in a map took 27 s on 24,000 dense synthetic memories; arrays indexed by the project's memories, reset through a list of those touched, took 7.7 s.
 - U1b: a store copy made with the build of `feat/embed-providers` has schema 6, which this branch refuses to open. To measure one, set `pragma user_version = 5` on a copy of the copy: `names` reads only the table `memories`.
+- U2: the lookup is one FTS5 query per name (`title : "<name>"` joined to `memories` on `fts.rowid`), each candidate confirmed with `names.In(title)`; a name has no quote character, but the phrase is escaped anyway.
+- U2: `about`'s event `Query` holds every name of the text that some matching title held, counted before the 10-line cap, so it can name a memory that was cut.
+- U2: `usage` summarises events per tool generically, so an `about` event shows as its own tool line; only the figures per memory (returned, opened) ignore it, because they filter on tools `search`, `context` and `get`.
+- U2: in a shell chain, `gofmt` is not on PATH either: use the Go bin directory after the export, or a failed `gofmt &&` silently skips the rest of the chain.

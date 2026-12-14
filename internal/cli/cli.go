@@ -62,7 +62,7 @@ commands:
                            "ids": [{key, memory_id}]} with memory_id null for
                            an unknown key; read-only
   usage  [--project P] [--since YYYY-MM-DD] [--until YYYY-MM-DD] [--limit N]
-                           summarise the log of searches, contexts and gets:
+                           summarise the log of searches, contexts, gets and abouts:
                            events per tool, times each memory was returned or
                            opened, and the active learnings no search returned in
                            the period; --project "" covers every project, each
@@ -81,6 +81,17 @@ commands:
                            gives; counts only, never memory text; session
                            summaries are left out; --project "" covers every
                            project; read-only
+  about  [--project P] [<text>]
+                           print the memories whose title holds a name of the
+                           text (the arguments, or stdin when there are none;
+                           a name is code in backticks or an identifier, as in
+                           names): "#id type: title" lines, the memory with the
+                           most of the text's names first, ties newest first,
+                           at most 10; session summaries, archived and
+                           superseded memories and other projects are left out;
+                           nothing printed and exit 0 when none matches, empty
+                           text exits 2; --project "" covers every project;
+                           logs one about event, never calls the embedder
   context [--project P] [--query Q | <query>]
                            print the project digest: pinned, up to 3 stale
                            decisions, then recent memories, one line per
@@ -168,7 +179,7 @@ func Run(args []string, in io.Reader, out, errOut io.Writer, getenv func(string)
 		return 0
 	case "session":
 		return a.session(rest)
-	case "mcp", "save", "search", "get", "list", "resolve", "context", "usage", "duplicates", "names", "stats", "embed", "import", "capture":
+	case "mcp", "save", "search", "get", "list", "resolve", "context", "usage", "duplicates", "names", "about", "stats", "embed", "import", "capture":
 	default:
 		fmt.Fprintf(errOut, "unknown command %q\n%s", cmd, usage)
 		return 2
@@ -205,6 +216,8 @@ func Run(args []string, in io.Reader, out, errOut io.Writer, getenv func(string)
 		return a.duplicates(ctx, svc, rest)
 	case "names":
 		return a.names(ctx, svc, rest)
+	case "about":
+		return a.about(ctx, svc, rest)
 	case "stats":
 		return a.stats(ctx, svc, emb)
 	case "import":
