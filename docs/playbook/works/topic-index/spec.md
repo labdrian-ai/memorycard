@@ -1,6 +1,6 @@
 # topic-index
 
-Status: Accepted on 2026-12-13 ([topic-index-5](decisions.md)); every unit done and the work closed on 2026-12-14. Branches: `feat/topic-index` and `feat/topic-index-hook`, local and not pushed.
+Status: Accepted on 2026-12-13 ([topic-index-5](decisions.md)); every unit done and the work closed on 2026-12-14. Branches: `feat/topic-index`, pushed on 2026-12-14 as the draft pull request [#42](https://github.com/labdrian-ai/memorycard/pull/42), and `feat/topic-index-hook`, local and not pushed.
 
 Delivery: two pull requests ([topic-index-17](decisions.md)): the three verbs (U1a to U3b) on the branch `feat/topic-index`, then the plugin's hook (U4) on the branch `feat/topic-index-hook`, which holds the first and waits for Adrian Labrador to decide the points 2, 7 and 8 of his answer. Before a pull request, `CONTRIBUTING.md` asks for an issue that agrees the approach with Adrian Labrador: issue [#41](https://github.com/labdrian-ai/memorycard/issues/41), opened on 2026-12-13 and answered by him on 2026-12-14 (below, "The answer to issue #41"). The work was built meanwhile on the local branch, not pushed ([topic-index-6](decisions.md)).
 
