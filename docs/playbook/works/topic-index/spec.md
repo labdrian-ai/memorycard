@@ -63,10 +63,11 @@ Skills: none needed.
 | U1a | Name extraction: the package that finds the names of a text by their shape, and of a memory by their place ([topic-index-7](decisions.md)) | Tests on fixtures for each shape and place. On the two store copies it finds the same names as the script that measured them. | Done: 0 of 25,274 memories differ |
 | U1b | `names` (1), after U1a | Tests: the counts of a fixture store, session summaries left out, `--project`. On the two store copies the counts match the ones below within the difference of implementation. The verb writes nothing. Then the link values are proposed from its numbers and decided. | Built: on both copies its output is identical to an independent script's, whole and for the four largest projects of each, in 2.2 s on the larger, and the files are unchanged. Done: the link values are decided ([topic-index-8](decisions.md), [topic-index-9](decisions.md)). |
 | U2 | `about` (2), after U1b | Tests: a text naming a title's name returns that memory; more names first; another project's, archived and superseded memories and session summaries are not returned; no match prints nothing; one event is logged with the ids. | Pending |
-| U3 | `review` (3), after U1b; `names` gains a line with the pairs of the decided rule | Tests on a fixture: the groups, their order, a memory about two things that does not chain two groups, two memories linked by the topic key's name alone, `--name`, a memory with no name listed apart; with vectors the pairs come by cosine. The verb writes nothing. | Pending |
+| U3a | The links and the groups of a project by the decided rules, and a line of `names` with their counts ([topic-index-13](decisions.md)), after U1b | Tests on a fixture: the three ways two memories are linked, the limit of a name, a memory about two things that does not chain two groups, the order of the groups. On the two store copies the line of `names` matches an independent script. The verb writes nothing. | Pending |
+| U3b | `review` (3), after U3a | Tests on a fixture: the groups in order, each with its names, `--name`, `--limit`, a memory with no name listed apart; with vectors the pairs come by cosine. The verb writes nothing. | Pending |
 | U4 | The plugin's hook (4), after U2 | Offline tests of `--from claude-pretooluse`: the input comes back whole with the block appended, and untouched on no match or bad input. Live: a subagent's transcript starts with the brief and the block. | Pending |
 
-U2 and U3 change different files and neither uses what the other builds. Each unit updates the usage text and `README.md`.
+U2 and U3a both change the package `memory` and `README.md`, so they are built one after the other. Each unit updates the usage text and `README.md`.
 
 ## Done when
 
