@@ -7,7 +7,7 @@ Owner: Adrian Labrador (labdrian-ai).
 
 [topic-index](works/topic-index/spec.md): memorycard indexes each memory by the names it holds, to tell a subagent what is known about its task and to list the memories worth reading together. Accepted by Andres Frei on 2026-12-13, on the branch `feat/topic-index`. Next: open the issue that agrees the approach with Adrian Labrador, as `CONTRIBUTING.md` asks; then U1 (name extraction and `names`).
 
-[embed-providers](works/embed-providers/spec.md) waits on its own branch `feat/embed-providers`, not merged: U1 to U5 built, U6 (measuring the thresholds) paused.
+The work `embed-providers` (spec on that branch) waits on its own branch `feat/embed-providers`, not merged: U1 to U5 built, U6 (measuring the thresholds) paused.
 
 Then, in order:
 
