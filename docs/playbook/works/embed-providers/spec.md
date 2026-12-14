@@ -2,7 +2,7 @@
 
 Learned: 2026-12-11
 
-Delivery: one branch and one pull request per work.
+Delivery: one branch and one pull request per work, as accepted ([embed-providers-7](decisions.md)). Issue [#45](https://github.com/labdrian-ai/memorycard/issues/45), opened on 2026-12-14, asks Adrian Labrador to agree the approach and proposes four pull requests instead, each on top of the one before: the config and the registry (U1a, U1b); the OpenAI and Gemini clients (U2a, U2b, U3); what leaves the machine (U4a to U4d); the thresholds per model (U5, U6). Not answered yet ([embed-providers-17](decisions.md)).
 
 ## What and why
 
