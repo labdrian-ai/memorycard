@@ -23,8 +23,8 @@ Each was a proposal the owner accepted with the spec ([topic-index-5](decisions.
 
 - **Replaces topic-index-1.** A memory belongs to the names it holds, one or several, not to one topic that someone gives it. One that holds no name is listed as such, never left out.
 - **A name** is found by its shape: code in backticks, and identifiers (a digit among letters, `_`, inner capitals, all capitals, a file name, a hyphenated or dotted name). Where it is found counts: the title (the subject of the memory), the first 1500 characters of the body, which is the embed window, or the topic key.
-- **Two memories of a project are linked** when they share a name in both titles, or 3 names in the title or the first 1500 characters of the body ([topic-index-9](decisions.md)). Only a name held by at most 3% of the project's memories, and never more than 40, links; one held by 3 memories or fewer always does ([topic-index-8](decisions.md)). Both values come from the measurements below.
-- Open: whether the topic key's name counts as one of the 3 shared names. The measurement left it out, since the key was its yardstick; `review` (U3) needs the answer.
+- **Two memories of a project are linked** when they share a name in both titles, or 3 names in the title or the first 1500 characters of the body ([topic-index-9](decisions.md)), or the name their topic keys give, which is the key's first two parts ([topic-index-11](decisions.md)). Only a name held by at most 3% of the project's memories, and never more than 40, links; one held by 3 memories or fewer always does ([topic-index-8](decisions.md)). The values come from the measurements below.
+- **A group** is a set of memories of one project where each is linked to every other, so a memory about two things does not chain the memories of both into one group ([topic-index-10](decisions.md)). Pairs are taken from the strongest: first those that share a name in both titles, then those that share more names in the title or the first 1500 characters, then those of the oldest memories. The two groups of a pair join only when every memory of one is linked to every memory of the other. Each memory ends in one group; a linked memory may end alone.
 - **No new table and no migration.** A name is looked up in the word index the store already has (0.17 ms in a store of 23,954), and the links of a project are computed when asked. A table of names would add about 16 MB to that store of 113 MB.
 - **Three read-only CLI verbs, no new MCP tool**, since each tool definition costs context in every session. Any agent or harness can call them.
 - **Session summaries are left out**: they name everything and state nothing that can go out of date.
@@ -34,7 +34,7 @@ Each was a proposal the owner accepted with the spec ([topic-index-5](decisions.
 
 1. `memorycard names [--project P]` prints counts only, never memory text: memories with a name, with one in the title, with none; names by where they are found and by how many memories hold them; how many pairs each candidate link rule gives. It is how a store is measured before the values are set.
 2. `memorycard about [--project P] [<text>]` (or text on stdin) takes the names in the text and prints the active memories of the project whose title holds one of them, those matching more names first, then the newest, one line each with the id, up to a fixed number of lines. With no match it prints nothing. It writes one event to the usage log with the ids shown, so `usage` can tell later which were opened.
-3. `memorycard review [--project P] [--name N] [--limit N]` lists the groups of linked memories of a project, largest first, each with its shared names; `--name` lists the memories of one name. With vectors of the configured model, the pairs of a group are sorted by cosine. It changes nothing: superseding and archiving stay with `mem_save` and `mem_update`.
+3. `memorycard review [--project P] [--name N] [--limit N]` lists the groups of a project, largest first, each with the names all its members hold; `--name` lists the memories of one name. With vectors of the configured model, the pairs of a group are sorted by cosine. It changes nothing: superseding and archiving stay with `mem_save` and `mem_update`.
 4. The plugin's hook, on Claude Code's `PreToolUse` event of the tool `Agent`, passes the brief to `memorycard about --from claude-pretooluse`, which returns the same input with a short block appended to the prompt: what the memory holds about the names in it, to be checked before relying on it. With no match, no binary, or any error, the brief is not touched.
 
 ## Out of scope
@@ -63,7 +63,7 @@ Skills: none needed.
 | U1a | Name extraction: the package that finds the names of a text by their shape, and of a memory by their place ([topic-index-7](decisions.md)) | Tests on fixtures for each shape and place. On the two store copies it finds the same names as the script that measured them. | Done: 0 of 25,274 memories differ |
 | U1b | `names` (1), after U1a | Tests: the counts of a fixture store, session summaries left out, `--project`. On the two store copies the counts match the ones below within the difference of implementation. The verb writes nothing. Then the link values are proposed from its numbers and decided. | Built: on both copies its output is identical to an independent script's, whole and for the four largest projects of each, in 2.2 s on the larger, and the files are unchanged. Done: the link values are decided ([topic-index-8](decisions.md), [topic-index-9](decisions.md)). |
 | U2 | `about` (2), after U1b | Tests: a text naming a title's name returns that memory; more names first; another project's, archived and superseded memories and session summaries are not returned; no match prints nothing; one event is logged with the ids. | Pending |
-| U3 | `review` (3), after U1b; `names` gains a line with the pairs of the decided rule | Tests on a fixture: the groups, their order, `--name`, a memory with no name listed apart; with vectors the pairs come by cosine. The verb writes nothing. | Pending |
+| U3 | `review` (3), after U1b; `names` gains a line with the pairs of the decided rule | Tests on a fixture: the groups, their order, a memory about two things that does not chain two groups, two memories linked by the topic key's name alone, `--name`, a memory with no name listed apart; with vectors the pairs come by cosine. The verb writes nothing. | Pending |
 | U4 | The plugin's hook (4), after U2 | Offline tests of `--from claude-pretooluse`: the input comes back whole with the block appended, and untouched on no match or bad input. Live: a subagent's transcript starts with the brief and the block. | Pending |
 
 U2 and U3 change different files and neither uses what the other builds. Each unit updates the usage text and `README.md`.
@@ -138,6 +138,34 @@ So one rule does not fit both stores: a short memory is indexed by the name in i
 - A share alone does not fit both stores: 3% of the largest project of the first store is 34 memories, and of the second (9903 memories) it is 297, where a name that common says little. A ceiling of 40 memories leaves the first store as it was and halves what there is to read in the second.
 - In the first store the title does nearly all the work; the shared names add 2 to 10 points. In the second the title alone reaches 24% of the memories and the shared names reach the rest.
 - `names` prints the shares 1%, 3% and 10% without a ceiling; the rows with a ceiling come from the script.
+
+**The groups of `review` and the topic key's name**, decided in [topic-index-10](decisions.md) and [topic-index-11](decisions.md), measured on 2026-12-13 on the same two copies with a script of the decided rules (3%, at most 40 memories; a name in both titles, or 3 names).
+
+What a group is. Sizes are median, 90th percentile and largest. The pairs at 0.80 or above and from 0.70 to 0.80 are the yardstick of the first store; "find their group" is that of the second.
+
+| A group is | First store (1313 memories, 931 linked) | Second store (17,877 memories, 10,409 linked) |
+|---|---|---|
+| Every memory reachable through links | 54 groups; one holds 798 memories | 1037 groups; one holds 4677, and the 13 above 40 hold 7236 |
+| The memories that hold one name in their titles | 429 groups of 2, 7, 23; 912 memories, each in 1 group (median) or 3 (90th percentile); they hold 88% and 63% of the pairs | 1044 groups of 2, 7, 20; 3447 memories, 19% of the store; 22% find their group |
+| The memories that hold one name anywhere and are linked to another holder | 523 groups of 3, 9, 30; 67% of the pairs inside a group are linked; 91% and 77% | 14,321 groups of 3, 9, 40; a memory is in 5 (median) or 13; 18% of the pairs inside a group are linked |
+| Every member linked to every other, joined from the strongest pair (a shared title name, then the most shared names) | 237 groups of 2, 7, 18; 827 memories, each in one group; 104 linked memories left alone; 74% and 46% | 3166 groups of 2, 5, 20; 8968 memories, each in one group; 1441 left alone; 44% find their group |
+
+- Links chain: a memory about two things joins the memories of each. Title names alone chain too in the first store (one group of 763) and not in the second (the largest is 31).
+- A group per title name does not use the 3 shared names of [topic-index-9](decisions.md), so it leaves out the long notes, whose titles are prose.
+- In the last row every group has a name that all its members hold.
+
+The topic key's name (the key's first two parts), on the second store. In the first nothing changes under any row: each of its 1307 keys gives a name held by one memory.
+
+| The key's name | Linked pairs | To read | To read, the 7030 memories of a key group | Linked pairs of the same group | Memories that find their group |
+|---|---|---|---|---|---|
+| Is not counted | 29,007 | 1, 10 | 2, 13 | 49% | 55% |
+| Counts as one of the 3 shared names | 30,893 | 1, 11 | 3, 14 | 54% | 64% |
+| Links alone, as a name in both titles does | 48,222 | 2, 16 | 8, 24 | 77% | 81% |
+| Links alone, however many memories hold it | 208,044 | 3, 45 | 16, 143 | 96% | 100% |
+
+- The last two columns are circular: the key is the yardstick, so counting it raises them by construction. The cost is what the measurement shows: the pairs and what there is to read.
+- The first three rows hold the key's name to the same limit as any name. 72 key groups are above the limit of their project and hold 2274 memories; 59 of them, with 832 memories, are in projects of fewer than 1334 memories, where 3% is under 40.
+- With groups where every member is linked to every other: not counted gives 3166 groups, 25 of them of 11 or more, the largest 20, and 44% find their group; one of the 3 names gives 3254 groups and 49%; linking alone gives 3165 groups, 78 of 11 or more, the largest 31, and 67%, with 54% of the pairs inside a group linked by names.
 
 **Where the index would be used**, measured on 2026-12-13 on the Claude Code transcripts of three projects of the first machine, against the names in the titles of the memories saved before each event:
 
