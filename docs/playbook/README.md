@@ -5,7 +5,7 @@ Owner: Adrian Labrador (labdrian-ai).
 
 ## Open work
 
-Nothing is being built. The release `v0.5.2` is prepared on the branch `chore/release-0.5.2` (the version raised in `plugin.json` and `README.md`, on top of the work [plugin-version-guard](works/plugin-version-guard/spec.md) and the audit of 2026-12-13) and waits for the owner's push, pull request, merge and tag; the tag push is the first to run the guard of `plugin-version-guard`. `v0.5.1` ([visible-on-save](works/visible-on-save/spec.md), pull requests [#36](https://github.com/labdrian-ai/memorycard/pull/36) and [#37](https://github.com/labdrian-ai/memorycard/pull/37)) was released and installed on the owner's machine on 2026-12-10, with backups of the store and the 0.5.0 binary under `~/.memorycard/`. `embed` was stopped once the pending memories had a vector, so further chunks of long memories stay pending ([visible-on-save-4](works/visible-on-save/decisions.md)).
+Nothing is being built. `v0.5.2` ([plugin-version-guard](works/plugin-version-guard/spec.md), pull request [#39](https://github.com/labdrian-ai/memorycard/pull/39)) was released on 2026-12-13: its tag push was the first to run the guard on a real tag, and the release workflow passed. It was installed on the owner's machine the same day, built from the tag, with backups of the store and the 0.5.1 binary under `~/.memorycard/`. `embed` was stopped once the pending memories had a vector, so further chunks of long memories stay pending ([visible-on-save-4](works/visible-on-save/decisions.md)).
 
 Next, in order:
 
