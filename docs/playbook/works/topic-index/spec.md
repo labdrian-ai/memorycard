@@ -1,21 +1,78 @@
 # topic-index
 
-Status: being defined, not accepted.
+Status: proposed, waiting for the owner's acceptance.
 
-Delivery: one branch and one pull request per work.
+Delivery: one branch and one pull request per work. Before the pull request, `CONTRIBUTING.md` asks for an issue that agrees the approach with Adrian Labrador.
 
 ## What and why
 
-An agent does not search for what it does not know is there. Nothing in memorycard says what a project's memory covers: the digest shows the newest memories, and a search answers only a question. On 2026-12-13 Andres Frei's store held 1321 memories, 1306 of them captured learnings, whose `topic_key` is a hash of their own text and groups nothing.
+A memory nobody reads is worth nothing, and agents rarely ask: on the first day of the usage log of one machine there were 32 `context` events and 1 `search`. Memories also pile up with repeats, and nothing says what a project's memory covers.
 
-- Decided: every memory belongs to a topic of its project. ([topic-index-1](decisions.md))
+Most memories name concrete things: a program, a field, a function, a file. This work treats those names as the index of the memory, computed from the text, with no model and no network, and uses it twice:
+
+1. **Tell an agent what is known about the things its task names.** 92% of the briefs to subagents in a large project named something that already had a memory.
+2. **List the memories worth reading together**, so a person or an agent can supersede the repeats and move to the wiki what belongs there.
+
 - Decided: the index is a map, never a filter of search. ([topic-index-2](decisions.md))
+- Decided: a work of its own, before U6 of `embed-providers`. ([topic-index-3](decisions.md))
+- Decided earlier: the plugin is optional and nothing in memorycard is tied to one harness. ([claude-code-plugin-9](../claude-code-plugin/decisions.md))
 
-## What is known
+## Proposed
 
-- `topic_key` cannot hold the topic: it is unique among the live memories of a project and scope, so it names one memory.
-- In the largest project of that store, 752 of 1153 learnings name a program of the system in their text and 293 name more than one; 35% name none.
-- `feat/embed-providers`, not merged, takes schema v6. A migration here needs the next free number when it is merged.
+Accepting the spec accepts these; each is a choice the owner has not been asked about one by one.
+
+- **Replaces topic-index-1.** A memory belongs to the names it holds, one or several, not to one topic that someone gives it. One that holds no name is listed as such, never left out.
+- **A name** is found by its shape: code in backticks, and identifiers (a digit among letters, `_`, inner capitals, all capitals, a file name, a hyphenated or dotted name). Where it is found counts: the title (the subject of the memory), the first 1500 characters of the body, which is the embed window, or the topic key.
+- **Two memories of a project are linked** when they share a name in their titles, or several names anywhere. How many, and how common a name may be, are set from U1's numbers on store copies, each value decided by the owner.
+- **No new table and no migration.** A name is looked up in the word index the store already has (0.17 ms in a store of 23,954), and the links of a project are computed when asked. A table of names would add about 16 MB to that store of 113 MB.
+- **Three read-only CLI verbs, no new MCP tool**, since each tool definition costs context in every session. Any agent or harness can call them.
+- **Session summaries are left out**: they name everything and state nothing that can go out of date.
+- **Only the Claude Code plugin delivers by itself**: before a subagent starts, a hook adds to its brief the memories about what the brief names.
+
+## Behaviour
+
+1. `memorycard names [--project P]` prints counts only, never memory text: memories with a name, with one in the title, with none; names by where they are found and by how many memories hold them; how many pairs each candidate link rule gives. It is how a store is measured before the values are set.
+2. `memorycard about [--project P] [<text>]` (or text on stdin) takes the names in the text and prints the active memories of the project whose title holds one of them, those matching more names first, then the newest, one line each with the id, up to a fixed number of lines. With no match it prints nothing. It writes one event to the usage log with the ids shown, so `usage` can tell later which were opened.
+3. `memorycard review [--project P] [--name N] [--limit N]` lists the groups of linked memories of a project, largest first, each with its shared names; `--name` lists the memories of one name. With vectors of the configured model, the pairs of a group are sorted by cosine. It changes nothing: superseding and archiving stay with `mem_save` and `mem_update`.
+4. The plugin's hook, on Claude Code's `PreToolUse` event of the tool `Agent`, passes the brief to `memorycard about --from claude-pretooluse`, which returns the same input with a short block appended to the prompt: what the memory holds about the names in it, to be checked before relying on it. With no match, no binary, or any error, the brief is not touched.
+
+## Out of scope
+
+- A topic chosen by the agent or found by clustering vectors; both were measured and dropped (below).
+- The map in the session digest, and a hint at save time: after the usage log shows whether `about` is used.
+- Any change to search ranking, to `save`, or to the six MCP tools.
+- Archiving or superseding anything automatically; expiry or weight by age.
+- Turning off the automatic capture of subagents' learnings: a work of its own.
+- Judging whether two memories contradict each other: `review` gives the short list, a reader judges.
+
+## Technology and skills
+
+Same stack, no new dependency. Checked on 2026-12-13 in the [hooks reference of Claude Code](https://code.claude.com/docs/en/hooks.md):
+
+- `SubagentStart` receives `agent_id` and `agent_type` with the common fields, not the brief; its `additionalContext` is "added to the subagent's context at the start of its conversation". So it can add context but cannot know what the brief names.
+- `PreToolUse` of the tool `Agent` receives `tool_input` with `prompt`, `description`, `subagent_type` and `model`, and may return `updatedInput`, which "replaces the entire input object, so include unchanged fields alongside modified ones". Its `additionalContext` reaches the main session, not the subagent.
+- Not documented: whether a plugin's hook may return `updatedInput` for `Agent`, and a key that links a `PreToolUse` to the `SubagentStart` that follows. U4 checks the first live.
+
+Skills: none needed.
+
+## Units
+
+| Unit | What | Check | Status |
+|---|---|---|---|
+| U1 | Name extraction and `names` (1) | Tests on fixtures for each shape and place. On the two store copies the counts match the ones below within the difference of implementation. The verb writes nothing. Then the link values are proposed from its numbers and decided. | Pending |
+| U2 | `about` (2), after U1 | Tests: a text naming a title's name returns that memory; more names first; another project's, archived and superseded memories and session summaries are not returned; no match prints nothing; one event is logged with the ids. | Pending |
+| U3 | `review` (3), after U1 | Tests on a fixture: the groups, their order, `--name`, a memory with no name listed apart; with vectors the pairs come by cosine. The verb writes nothing. | Pending |
+| U4 | The plugin's hook (4), after U2 | Offline tests of `--from claude-pretooluse`: the input comes back whole with the block appended, and untouched on no match or bad input. Live: a subagent's transcript starts with the brief and the block. | Pending |
+
+U2 and U3 change different files and neither uses what the other builds. Each unit updates the usage text and `README.md`.
+
+## Done when
+
+- `go vet ./...`, `go test ./...` and `CGO_ENABLED=0 go build ./cmd/memorycard` pass.
+- With no new verb called and the hook off, every command gives the same output as the base build.
+- The `reviewer` agent has read U4: it changes what another tool receives.
+
+Not checked by this work: whether a memory delivered to a subagent helps its task. The usage log will show how often `about` runs and how many of the memories it showed were opened; a comparison of the same task with and without them is a later work.
 
 ## Measured
 
@@ -70,10 +127,3 @@ So one rule does not fit both stores: a short memory is indexed by the name in i
 | Small, a web application (97) | 21 of 43, 49% | 5 of 153, 3% | 0% of 1074 |
 
 In the first day of the usage log on that machine there were 32 `context` events and 1 `search`. So agents rarely ask the memory, and a brief to a subagent is where the names with memories appear. Whether the memories found would have helped the task was not judged.
-
-## Open
-
-- Who gives a memory its topic, and what happens without an embedder.
-- From what similarity a memory enters a topic, and whether the topics found make sense to a person. Both are measured on a copy of the store.
-- One topic for each memory, or one main topic and others.
-- Where the index is shown.
