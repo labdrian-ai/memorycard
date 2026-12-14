@@ -1,6 +1,6 @@
 # Technology
 
-Versions are those of `go.mod` on 2026-12-07.
+Versions are those of `go.mod` on 2026-12-13.
 
 ## Stack
 
@@ -12,7 +12,7 @@ Versions are those of `go.mod` on 2026-12-07.
 
 ## How a change is checked
 
-Checks: `go vet ./...`, `go test ./...` and `CGO_ENABLED=0 go build ./cmd/memorycard`, the three steps of `.github/workflows/ci.yml`. A change to retrieval is also measured with `cmd/mc-accept` on the gold sets `gold`, `gold2`, `gold3` and `gold5` in `~/memorycard-lab/`, with `-include-old=false -project @target -hybrid`: run the base build and the branch, each on its own copy of the store, and compare. ([audit-2026-12-07-1](works/audit-2026-12-07/decisions.md)) A change that must leave an existing command as it was is also checked by running that command with the base build and with the new one, each on a scratch store: stdout, stderr and exit code are identical. ([audit-2026-12-07-2](works/audit-2026-12-07/decisions.md)) A change to the plugin or the MCP server is also checked live in Claude Code, with the plugin installed from a local checkout and a scratch `MEMORYCARD_DB`: `/mcp` shows the server connected and its six tools, a session start shows the digest, a `/compact` leaves one session summary, and a subagent that learns something leaves learnings. ([audit-2026-12-10-2](works/audit-2026-12-10/decisions.md)) No test or measurement touches the real store `~/.memorycard/memory.db`; they work on a copy made with `.backup`. ([audit-2026-12-06-5](works/audit-2026-12-06/decisions.md))
+Checks: `go vet ./...`, `go test ./...` and `CGO_ENABLED=0 go build ./cmd/memorycard`, the three steps of `.github/workflows/ci.yml`. A change to retrieval is also measured with `cmd/mc-accept` on the gold sets `gold`, `gold2`, `gold3` and `gold5` in `~/memorycard-lab/`, with `-include-old=false -project @target -hybrid`: run the base build and the branch, each on its own copy of the store, and compare. ([audit-2026-12-07-1](works/audit-2026-12-07/decisions.md)) A change that must leave an existing command as it was is also checked by running that command with the base build and with the new one, each on a scratch store: stdout, stderr and exit code are identical. ([audit-2026-12-07-2](works/audit-2026-12-07/decisions.md)) A change to the plugin or the MCP server is also checked live in Claude Code, with the plugin installed from a local checkout and a scratch `MEMORYCARD_DB`: `/mcp` shows the server connected and its six tools, a session start shows the digest, a `/compact` leaves one session summary, and a subagent that learns something leaves learnings. ([audit-2026-12-10-2](works/audit-2026-12-10/decisions.md)) A change to a rule of name extraction (`internal/names`) changes the numbers of the spec of `topic-index`: it is measured on a store copy before `internal/names/testdata/shapes.json` is edited. ([topic-index-5](works/topic-index/decisions.md), [topic-index-16](works/topic-index/decisions.md)) No test or measurement touches the real store `~/.memorycard/memory.db`; they work on a copy made with `.backup`. ([audit-2026-12-06-5](works/audit-2026-12-06/decisions.md))
 
 ## Delivery and versions
 
@@ -20,4 +20,4 @@ Tagging does not install. Installing a release on the owner's machine means: bac
 
 Delivery default: one branch and one pull request per work. ([audit-2026-12-06-4](works/audit-2026-12-06/decisions.md))
 
-Versioning: Open. The plugin's `plugin.json` version equals the binary's tag and is raised in the release commit. ([claude-code-plugin-4](works/claude-code-plugin/decisions.md)) What exists today: git tags `vX.Y.Z` on the repository root, and a push of a `v*` tag runs `.github/workflows/release.yml`, which runs the tests and `goreleaser`.
+Versioning: Open. The plugin's `plugin.json` version equals the binary's tag and is raised in the release commit. ([claude-code-plugin-4](works/claude-code-plugin/decisions.md)) What exists today: git tags `vX.Y.Z` on the repository root, and a push of a `v*` tag runs `.github/workflows/release.yml`, which runs the tests and `goreleaser`. A test in `internal/plugintest` fails that run when `plugin.json`'s version differs from the tag without its `v` ([plugin-version-guard-1](works/plugin-version-guard/decisions.md)); before tagging, check it with `RELEASE_TAG=vX.Y.Z go test ./internal/plugintest`.
