@@ -163,8 +163,9 @@ commands:
                            --send-stored is given or the memory is edited,
                            and says how many it kept; --send-stored with a
                            hosted provider prints how many are held, and
-                           which host and model receive them, then sends them
-                           too; with a local one it prints how many vectors
+                           which host and model receive them, then sends what
+                           was stored when it started; with a local one it
+                           prints how many vectors
                            it replaces and with which model
   import engram <path>     copy an Engram database in (read-only, resumable)
   version                  print the build version
@@ -182,7 +183,9 @@ environment:
   MEMORYCARD_EMBED_PROVIDER  ollama (default), openai or gemini; the last two
                            send memory text and queries to that service,
                            with detectable credentials redacted
-  MEMORYCARD_EMBED_URL     base URL; for ollama it wins over MEMORYCARD_OLLAMA_URL
+  MEMORYCARD_EMBED_URL     base URL; for ollama it wins over MEMORYCARD_OLLAMA_URL;
+                           one of another machine needs
+                           MEMORYCARD_EMBED_PROVIDER set by name
   MEMORYCARD_EMBED_MODEL   embedding model (default bge-m3; for openai,
                            text-embedding-3-small; for gemini, gemini-embedding-2).
                            The similarity values (hint 0.97, near-duplicate
@@ -676,6 +679,10 @@ func (a *app) embed(ctx context.Context, svc *memory.Service, emb embed.Embedder
 	}
 	svc.SetEmbedder(retrying)
 	if *sendStored {
+		// First, so that the count below holds everything that will be sent.
+		if err := svc.SendStored(ctx); err != nil {
+			return a.fail(err)
+		}
 		if embed.Hosted(emb) {
 			held, err := svc.HeldCount(ctx)
 			if err != nil {
@@ -695,7 +702,6 @@ func (a *app) embed(ctx context.Context, svc *memory.Service, emb embed.Embedder
 				fmt.Fprintf(a.out, "replacing %d vectors of a hosted model with the model %s\n", kept, emb.Model())
 			}
 		}
-		svc.SendStored()
 	}
 	// A long memory comes back twice, for its first window and for the further
 	// chunks, and is counted once.

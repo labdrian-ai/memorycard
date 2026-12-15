@@ -63,6 +63,7 @@ type Service struct {
 	hybrid     bool           // fuse dense and lexical rankings when searching
 	embedErr   error          // why there is no embedder when its configuration is invalid
 	sendStored bool           // held memories may be embedded: see held.go
+	stored     string         // the memories of SendStored, a JSON object of id to version
 }
 
 // New returns a Service over db.

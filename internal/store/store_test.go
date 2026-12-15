@@ -311,6 +311,7 @@ func TestUpgradeToV6KeepsRowsAndAddsMarks(t *testing.T) {
 		`insert into memories(project,title,body,content_hash,created_at,updated_at) values('p','c','d','h2','x','x')`,
 		`insert into vectors(memory_id, model, dim, vec) values (1, 'm', 1, x'0000803f')`,
 		`insert into events(at, tool, project) values ('x', 'search', 'p')`,
+		`drop trigger memories_marks_au`,
 		`drop table embed_marks`,
 		`pragma user_version = 5`, // what a database created by the v5 build looks like
 	} {
@@ -326,7 +327,7 @@ func TestUpgradeToV6KeepsRowsAndAddsMarks(t *testing.T) {
 	}
 	defer db.Close()
 	var v int
-	if err := db.SQL().QueryRow(`pragma user_version`).Scan(&v); err != nil || v != 6 {
+	if err := db.SQL().QueryRow(`pragma user_version`).Scan(&v); err != nil || v != SchemaVersion {
 		t.Fatalf("user_version = %d (%v), want 6", v, err)
 	}
 	for table, want := range map[string]int{"memories": 2, "vectors": 1, "events": 1, "embed_marks": 0} {

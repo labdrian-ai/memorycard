@@ -63,6 +63,12 @@ func ConfigFromEnv(getenv func(string) string) (*Config, error) {
 	}
 	name := strings.TrimSpace(getenv("MEMORYCARD_EMBED_PROVIDER"))
 	if name == "" {
+		// ollama is never treated as hosted, so another machine's URL must not
+		// fall to it by default: a hosted service whose provider was forgotten
+		// would get every text, neither redacted nor held.
+		if u := getenv("MEMORYCARD_EMBED_URL"); u != "" && remoteURL(u) {
+			return nil, errors.New("MEMORYCARD_EMBED_URL names another machine: set MEMORYCARD_EMBED_PROVIDER to ollama, openai or gemini")
+		}
 		name = "ollama"
 	}
 	p, ok := registry[name]

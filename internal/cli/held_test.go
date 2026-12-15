@@ -5,6 +5,8 @@ import (
 	"io"
 	"net/http"
 	"net/http/httptest"
+	"os"
+	"path/filepath"
 	"strings"
 	"sync"
 	"testing"
@@ -343,7 +345,13 @@ func TestAnUnchangedSessionSummaryOfAHeldMemoryIsNotSent(t *testing.T) {
 	db := newDB(t)
 	srv := &textsServer{}
 	env := srv.start(t)
-	event := hook(t, nil)
+	// A transcript with a time keeps the summary's date line the same in both
+	// ingests; without one it is the time of the ingest.
+	transcript := filepath.Join(t.TempDir(), "transcript.jsonl")
+	if err := os.WriteFile(transcript, []byte(`{"timestamp":"2026-01-02T03:04:05Z"}`+"\n"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	event := hook(t, map[string]any{"transcript_path": transcript})
 	if code, _, e := ingest(t, db, nil, event); code != 0 { // embedder off: held afterwards
 		t.Fatal(e)
 	}

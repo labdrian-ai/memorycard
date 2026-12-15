@@ -17,7 +17,9 @@ import (
 // server, and what an import brought in. A held memory is not sent until
 // SendStored is called, not even by its id: a save that changes nothing
 // returns the id of an old memory. New and edited memories, and queries, are
-// sent. A missing mark holds, so a failure to write one fails closed.
+// sent. A missing mark holds, so a failure to write one fails closed. A
+// trigger (schema v6) takes the mark off any change of title or body, so an
+// edit by a running process of an older build holds too.
 //
 // A vector of another model is protected too: when the current embedder is
 // hosted, or the stored model is a hosted identity ("openai:" or "gemini:",
@@ -48,13 +50,23 @@ func destination(e embed.Embedder) (model, host string, hosted bool) {
 	return e.Model(), embed.Host(e), true
 }
 
-// notHeld is an " and <marked>" condition over memories m to add to a query
-// of pending memories, with its arguments; empty when nothing is held back:
-// no hosted embedder, or SendStored was called.
+// versionSQL is how many times the text of memory m has been edited.
+const versionSQL = `(select coalesce(max(version), 0) from memory_versions where memory_id = m.id)`
+
+// storedSQL is the condition, over memories m, of a memory whose text is the
+// one it had when SendStored was called. Its argument is s.stored.
+const storedSQL = `(m.id, ` + versionSQL + `) in (select cast(key as integer), value from json_each(?))`
+
+// notHeld is an " and <may be sent>" condition over memories m to add to a
+// query of pending memories, with its arguments: marked, or unchanged since
+// SendStored. Empty without a hosted embedder, which holds nothing back.
 func (s *Service) notHeld() (string, []any) {
 	model, host, hosted := destination(s.embedder)
-	if !hosted || s.sendStored {
+	switch {
+	case !hosted:
 		return "", nil
+	case s.sendStored:
+		return " and (" + markedSQL + " or " + storedSQL + ")", []any{model, host, s.stored}
 	}
 	return " and " + markedSQL, []any{model, host}
 }
@@ -113,11 +125,22 @@ func (s *Service) maySend(ctx context.Context, id int64) (bool, error) {
 	return ok, err
 }
 
-// SendStored lifts the hold and the protection of vectors for this service:
-// the embed calls send the held memories too and replace the vectors of other
-// models. It is the step "memorycard embed --send-stored" takes. It writes no
-// mark, so an interrupted run leaves the rest held.
-func (s *Service) SendStored() { s.sendStored = true }
+// SendStored lifts the hold and the protection of vectors for the memories
+// stored now: the embed calls of this service send the held ones too and
+// replace the vectors of other models. It is the step "memorycard embed
+// --send-stored" takes. A memory saved or edited afterwards is held or sent by
+// its mark, as always. It writes no mark, so an interrupted run leaves the
+// rest held.
+func (s *Service) SendStored(ctx context.Context) error {
+	var stored string
+	err := s.db.SQL().QueryRowContext(ctx,
+		`select json_group_object(m.id, `+versionSQL+`) from memories m`).Scan(&stored)
+	if err != nil {
+		return err
+	}
+	s.sendStored, s.stored = true, stored
+	return nil
+}
 
 // mark records, in tx, that the text of memory id was written under the
 // current configuration: with a hosted embedder the memory gets the mark of

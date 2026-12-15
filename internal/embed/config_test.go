@@ -53,7 +53,8 @@ func TestConfigOllamaURLPrecedence(t *testing.T) {
 	if got := cfgOf(t, map[string]string{"MEMORYCARD_OLLAMA_URL": "http://a:1"}); got.URL != "http://a:1" {
 		t.Errorf("OLLAMA_URL alone: %q", got.URL)
 	}
-	got := cfgOf(t, map[string]string{"MEMORYCARD_OLLAMA_URL": "http://a:1", "MEMORYCARD_EMBED_URL": "http://b:2"})
+	// A remote MEMORYCARD_EMBED_URL needs the provider by name.
+	got := cfgOf(t, map[string]string{"MEMORYCARD_EMBED_PROVIDER": "ollama", "MEMORYCARD_OLLAMA_URL": "http://a:1", "MEMORYCARD_EMBED_URL": "http://b:2"})
 	if got.URL != "http://b:2" {
 		t.Errorf("EMBED_URL must win: %q", got.URL)
 	}

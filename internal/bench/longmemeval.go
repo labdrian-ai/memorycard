@@ -266,7 +266,10 @@ func build(ctx context.Context, q Question, setup Setup, dir string) (*haystack,
 	if setup.Embedder != nil {
 		// The memories were saved before the embedder was set, so they carry no
 		// mark: the store is the bench's own and they are all to be embedded.
-		h.svc.SendStored()
+		if err := h.svc.SendStored(ctx); err != nil {
+			db.Close()
+			return nil, fmt.Errorf("%s: embed: %w", q.ID, err)
+		}
 		h.svc.SetEmbedder(setup.Embedder)
 		h.svc.SetHybrid(setup.Hybrid)
 		for {

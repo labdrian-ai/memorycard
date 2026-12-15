@@ -96,7 +96,9 @@ func TestMemoriesSavedWithoutTheProviderAreHeld(t *testing.T) {
 
 	// With the explicit step they go out, nothing is held after, and no mark
 	// was written: an interrupted run would have left the rest held.
-	s.SendStored()
+	if err := s.SendStored(context.Background()); err != nil {
+		t.Fatal(err)
+	}
 	drain(t, s)
 	for _, w := range []string{"alpha", "bravo", "charlie"} {
 		if !strings.Contains(sentText(rs), w) {

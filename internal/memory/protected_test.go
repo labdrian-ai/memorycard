@@ -192,7 +192,9 @@ func TestSendStoredReplacesProtectedVectorsWithChunksOfTheNewModelOnly(t *testin
 				s := newSvc(t)
 				id := storedWith(t, s, c.stored, "k")
 				s.SetEmbedder(c.current)
-				s.SendStored()
+				if err := s.SendStored(context.Background()); err != nil {
+					t.Fatal(err)
+				}
 				if err := op(s, id); err != nil {
 					t.Fatal(err)
 				}
