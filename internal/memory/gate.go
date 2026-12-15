@@ -5,6 +5,8 @@ import (
 	"database/sql"
 	"fmt"
 	"regexp"
+
+	"github.com/labdrian-ai/memorycard/internal/embed"
 )
 
 // numberToken is a number as a learning writes it: 5, 16, 0.89, 1.26.5.
@@ -21,7 +23,8 @@ func (e *nearDuplicate) Error() string { return fmt.Sprintf("near-duplicate of #
 // DeferEmbed then stores them instead of embedding again, and can compare them
 // first (SkipNearDuplicate). The texts are the ones Save would store, so
 // <private> blocks never reach the embedder. An input Save would reject or
-// split into parts is left as it is. On error no input is changed. Without an
+// split into parts is left as it is, and so is, with a hosted embedder, one whose
+// Save would create nothing: its memory may be held (see held.go). On error no input is changed. Without an
 // embedder it does nothing.
 func (s *Service) EmbedInputs(ctx context.Context, ins []SaveInput) error {
 	if s.embedder == nil {
@@ -34,7 +37,14 @@ func (s *Service) EmbedInputs(ctx context.Context, ins []SaveInput) error {
 		if err != nil {
 			continue
 		}
-		chunks := embedChunks(n.Title, n.Body)
+		if embed.Hosted(s.embedder) {
+			if known, err := s.alreadyStored(ctx, n); err != nil {
+				return err
+			} else if known {
+				continue
+			}
+		}
+		chunks := s.windows(n.Title, n.Body)
 		counts[i] = len(chunks)
 		texts = append(texts, chunks...)
 	}
@@ -54,15 +64,36 @@ func (s *Service) EmbedInputs(ctx context.Context, ins []SaveInput) error {
 	return nil
 }
 
+// alreadyStored reports whether a Save of in, already normalized, would create
+// no memory, by the rules of write: its topic key is taken and the save keeps
+// what is there or says the same, or its content is stored already. Archived
+// content under another key or scope does not count, since write creates then.
+func (s *Service) alreadyStored(ctx context.Context, in SaveInput) (bool, error) {
+	hash := contentHash(in.Title, in.Body)
+	var yes bool
+	err := s.db.SQL().QueryRowContext(ctx,
+		`select exists (select 1 from memories where project = ? and (
+		   (? != '' and scope = ? and topic_key = ? and status != 'superseded' and (? or content_hash = ?))
+		   or (content_hash = ? and (status != 'archived' or (scope = ? and coalesce(topic_key, '') = ?)))))`,
+		in.Project, in.TopicKey, in.Scope, in.TopicKey, in.KeepExisting, hash,
+		hash, in.Scope, in.TopicKey).Scan(&yes)
+	return yes, err
+}
+
 // repeated returns the memory that already says what in says, or nil: the
 // closest active memory of its project, of any type, that is at least
-// NearDuplicateCosine similar and holds every number in holds. The numbers
+// the model's NearDuplicate threshold similar and holds every number in holds.
+// With none measured nothing is repeated, whatever the cosine. The numbers
 // matter because the cosine does not tell "the limit is 16 KB" from "the limit
 // is 64 KB": a learning with a number the older memory lacks may correct it, so
 // it is not taken for a repeat. A correction whose numbers the memory all holds
 // is still skipped: one that changes none, that swaps two, or whose new number
 // appears there for something else (the 5 of "v5").
 func (s *Service) repeated(ctx context.Context, tx *sql.Tx, in SaveInput) (*Hint, error) {
+	min := s.Thresholds().NearDuplicate
+	if min <= 0 {
+		return nil, nil
+	}
 	rows, err := tx.QueryContext(ctx,
 		`select m.id, m.title, m.body, v.vec from vectors v join memories m on m.id = v.memory_id
 		 where m.project = ? and m.status = 'active' and v.model = ?
@@ -87,7 +118,7 @@ func (s *Service) repeated(ctx context.Context, tx *sql.Tx, in SaveInput) (*Hint
 			continue
 		}
 		h.Score = dot(v, other)
-		if h.Score < NearDuplicateCosine || (best != nil && h.Score <= best.Score) {
+		if h.Score < min || (best != nil && h.Score <= best.Score) {
 			continue
 		}
 		if holdsNumbers(h.Title+"\n"+body, numbers) {

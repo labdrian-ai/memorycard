@@ -12,6 +12,7 @@ import (
 	"path/filepath"
 	"strconv"
 	"strings"
+	"time"
 
 	"github.com/modelcontextprotocol/go-sdk/mcp"
 
@@ -24,7 +25,7 @@ import (
 	"github.com/labdrian-ai/memorycard/internal/store"
 )
 
-var usage = fmt.Sprintf(usageText, memory.NearDuplicateCosine)
+var usage = fmt.Sprintf(usageText, memory.ThresholdsFor("bge-m3").NearDuplicate)
 
 const usageText = `usage: memorycard <command> [flags]
 
@@ -72,8 +73,9 @@ commands:
                            repeat has a cosine of C or more (default %g) to the
                            older learning its group starts with; --project ""
                            covers every project, N groups are shown (default 20,
-                           0 for all); read-only, needs the embedder's model,
-                           never calls it
+                           0 for all); the default is the value measured for
+                           bge-m3, another model needs --min; read-only, needs
+                           the embedder's model, never calls it
   names  [--project P]     count the names the active memories of a project hold
                            (code in backticks and identifiers, in the title, the
                            first 1500 characters of the body, and the topic key),
@@ -118,7 +120,8 @@ commands:
                            items under 60 characters or with a probe marker are
                            skipped; with the embedder on, so is an item an
                            active memory of the project already says (cosine
-                           0.89 or above and no new number), which is logged;
+                           0.89 or above, as measured for bge-m3, and no new
+                           number), which is logged;
                            no block or no items saves nothing;
                            --transcript FILE files them under the repository
                            the subagent's transcript names most;
@@ -140,13 +143,30 @@ commands:
                            prints nothing and exits 0 even on bad input (reason
                            on stderr)
   project                print the project the other commands resolve
-  stats                    counts and embedding backlog
-  embed  [--limit N]       embed what is pending, N memories per batch: first the
+  stats                    counts and embedding backlog; with a hosted provider
+                           also the host that receives memory text and how many
+                           memories are held
+  embed  [--limit N] [--send-stored]
+                           embed what is pending, N memories per batch: first the
                            first window of every memory that has no vector yet,
                            then the further chunks, so that in the end
                            long memories get one vector per chunk (windows of
                            1500 characters with 200 of overlap, each with the
-                           title)
+                           title); with a hosted provider it waits and retries
+                           when the provider limits requests (not for an
+                           exhausted credit or quota); with a hosted provider
+                           it does not send the memories saved or imported
+                           while it was not the configured one, and says how
+                           many are held; it keeps a vector of an openai: or
+                           gemini: model (also one a local server made), and
+                           every vector when the embedder is hosted, unless
+                           --send-stored is given or the memory is edited,
+                           and says how many it kept; --send-stored with a
+                           hosted provider prints how many are held, and
+                           which host and model receive them, then sends what
+                           was stored when it started; with a local one it
+                           prints how many vectors
+                           it replaces and with which model
   import engram <path>     copy an Engram database in (read-only, resumable)
   version                  print the build version
   help
@@ -157,8 +177,27 @@ environment:
                            directory or above, the git remote name, the git root
                            name, then the directory name
   MEMORYCARD_EMBED         "off" disables the embedder (text search only)
+                           an invalid embedder configuration works as "off", with
+                           the reason on stderr; embed and duplicates fail with it
   MEMORYCARD_OLLAMA_URL    ollama address (default http://localhost:11434)
-  MEMORYCARD_EMBED_MODEL   embedding model (default bge-m3)
+  MEMORYCARD_EMBED_PROVIDER  ollama (default), openai or gemini; the last two
+                           send memory text and queries to that service,
+                           with detectable credentials redacted
+  MEMORYCARD_EMBED_URL     base URL; for ollama it wins over MEMORYCARD_OLLAMA_URL;
+                           one of another machine needs
+                           MEMORYCARD_EMBED_PROVIDER set by name
+  MEMORYCARD_EMBED_MODEL   embedding model (default bge-m3; for openai,
+                           text-embedding-3-small; for gemini, gemini-embedding-2).
+                           The similarity values (hint 0.97, near-duplicate
+                           0.89, similar 0.75, confidence 0.48) are measured
+                           for bge-m3 only. With another model no
+                           near-duplicate is skipped, no hint or similar
+                           memory is named, confidence is unknown (so a search
+                           does not widen to other projects) and duplicates
+                           needs --min
+  MEMORYCARD_EMBED_API_KEY API key; OPENAI_API_KEY and GEMINI_API_KEY are
+                           used only at the provider's official URL
+  MEMORYCARD_EMBED_DIM     output dimension (openai and gemini only)
   MEMORYCARD_SEARCH        "dense" ranks by meaning only (default "hybrid":
                            meaning boosted by the query's keywords)
 `
@@ -206,6 +245,9 @@ func Run(args []string, in io.Reader, out, errOut io.Writer, getenv func(string)
 		return 1
 	}
 	defer closeDB()
+	if cmd != "embed" && cmd != "duplicates" {
+		a.noticeText(svc)
+	}
 
 	ctx := context.Background()
 	switch cmd {
@@ -238,9 +280,18 @@ func Run(args []string, in io.Reader, out, errOut io.Writer, getenv func(string)
 	case "stats":
 		return a.stats(ctx, svc, emb)
 	case "import":
-		return a.importCmd(ctx, svc, rest)
+		return a.importCmd(ctx, svc, emb, rest)
 	default: // embed
 		return a.embed(ctx, svc, emb, rest)
+	}
+}
+
+// noticeText says on stderr, once, that an invalid embedder configuration
+// leaves memorycard working by text. stdout may be a protocol or a hook's
+// output, so it is never written here.
+func (a *app) noticeText(svc *memory.Service) {
+	if err := svc.EmbedderError(); err != nil {
+		fmt.Fprintf(a.err, "memorycard: %v; saving and searching by text only\n", err)
 	}
 }
 
@@ -267,6 +318,10 @@ func (a *app) dbPath() string {
 	return filepath.Join(a.getenv("HOME"), ".memorycard", "memory.db")
 }
 
+// wrapEmbedder, when set, wraps the embedder open builds. Tests use it to make
+// an embedder at a loopback httptest URL count as hosted.
+var wrapEmbedder func(embed.Embedder) embed.Embedder
+
 // open returns the service, the embedder (nil when off) and a closer.
 func (a *app) open() (*memory.Service, embed.Embedder, func(), error) {
 	path := a.dbPath()
@@ -277,9 +332,16 @@ func (a *app) open() (*memory.Service, embed.Embedder, func(), error) {
 	if err != nil {
 		return nil, nil, nil, err
 	}
+	// An invalid configuration does not stop memorycard: it works by text, as
+	// with MEMORYCARD_EMBED=off, and the service holds the reason.
+	emb, embErr := embed.FromEnv(a.getenv)
+	if emb != nil && wrapEmbedder != nil {
+		emb = wrapEmbedder(emb)
+	}
 	svc := memory.New(db)
-	emb := embed.FromEnv(a.getenv)
-	if emb != nil {
+	if embErr != nil {
+		svc.SetEmbedderError(embErr)
+	} else if emb != nil {
 		svc.SetEmbedder(emb)
 	}
 	svc.SetHybrid(a.getenv("MEMORYCARD_SEARCH") != "dense")
@@ -525,21 +587,28 @@ func (a *app) duplicates(ctx context.Context, svc *memory.Service, args []string
 	fs := a.flags("duplicates")
 	in := memory.DuplicatesInput{Project: a.project()}
 	fs.StringVar(&in.Project, "project", in.Project, "project")
-	fs.Float64Var(&in.Min, "min", memory.NearDuplicateCosine, "cosine from which a learning repeats an older one")
+	fs.Float64Var(&in.Min, "min", 0, "cosine from which a learning repeats an older one (default: the model's, if measured)")
 	limit := fs.Int("limit", 20, "groups shown, 0 for all")
 	if fs.Parse(args) != nil {
 		return 2
 	}
-	// Written to reject NaN too.
-	if fs.NArg() > 0 || *limit < 0 || !(in.Min > 0 && in.Min <= 1) {
+	given := false
+	fs.Visit(func(f *flag.Flag) { given = given || f.Name == "min" })
+	// Written to reject NaN too. An unset --min is 0 for the service: the model's.
+	if fs.NArg() > 0 || *limit < 0 || (given && !(in.Min > 0 && in.Min <= 1)) {
 		fmt.Fprintln(a.err, usage)
 		return 2
 	}
 	r, err := svc.Duplicates(ctx, in)
+	var nt *memory.NoThresholdError
+	if errors.As(err, &nt) {
+		fmt.Fprintln(a.err, nt)
+		return 2
+	}
 	if err != nil {
 		return a.fail(err)
 	}
-	fmt.Fprint(a.out, render.Duplicates(in.Project, in.Min, r, *limit))
+	fmt.Fprint(a.out, render.Duplicates(in.Project, r.Min, r, *limit))
 	return 0
 }
 
@@ -571,20 +640,68 @@ func (a *app) stats(ctx context.Context, svc *memory.Service, emb embed.Embedder
 	model := "off"
 	if emb != nil {
 		model = emb.Model()
+	} else if err := svc.EmbedderError(); err != nil {
+		model = "invalid configuration: " + err.Error()
 	}
 	fmt.Fprintf(a.out, "db: %s\nmemories: %d\nactive: %d\nsuperseded: %d\narchived: %d\nwithout embedding: %d\nembedder: %s\n",
 		a.dbPath(), st.Total, st.Active, st.Superseded, st.Archived, st.WithoutEmbedding, model)
+	if embed.Hosted(emb) {
+		held, err := svc.HeldCount(ctx)
+		if err != nil {
+			return a.fail(err)
+		}
+		fmt.Fprintf(a.out, "sends memory text to: %s\nheld: %d\n", embed.Host(emb), held)
+	}
 	return 0
 }
 
+// retrySleep replaces the real wait of the embed command's retries; tests set it.
+var retrySleep func(ctx context.Context, d time.Duration) error
+
 func (a *app) embed(ctx context.Context, svc *memory.Service, emb embed.Embedder, args []string) int {
 	if emb == nil {
+		if err := svc.EmbedderError(); err != nil {
+			return a.fail(err)
+		}
 		return a.fail(errors.New("the embedder is off (MEMORYCARD_EMBED=off)"))
 	}
 	fs := a.flags("embed")
 	limit := fs.Int("limit", 8, "memories per embedder request (large notes time out in bigger batches)")
+	sendStored := fs.Bool("send-stored", false, "also embed what is left out: memories held back from a hosted provider, and vectors of another model that are kept")
 	if fs.Parse(args) != nil {
 		return 2
+	}
+	retrying := embed.WithRetry(emb, func(wait time.Duration, _ error) {
+		fmt.Fprintf(a.err, "  the provider is limiting requests, waiting %s before trying again\n", wait.Round(100*time.Millisecond))
+	})
+	if retrySleep != nil {
+		retrying.SetSleep(retrySleep)
+	}
+	svc.SetEmbedder(retrying)
+	if *sendStored {
+		// First, so that the count below holds everything that will be sent.
+		if err := svc.SendStored(ctx); err != nil {
+			return a.fail(err)
+		}
+		if embed.Hosted(emb) {
+			held, err := svc.HeldCount(ctx)
+			if err != nil {
+				return a.fail(err)
+			}
+			if held > 0 {
+				// Before anything is sent. No confirmation: the flag is the step.
+				fmt.Fprintf(a.out, "sending %d held memories to %s with the model %s\n", held, embed.Host(emb), emb.Model())
+			}
+		} else {
+			// A local embedder sends nothing out: it only replaces vectors.
+			kept, err := svc.ProtectedCount(ctx)
+			if err != nil {
+				return a.fail(err)
+			}
+			if kept > 0 {
+				fmt.Fprintf(a.out, "replacing %d vectors of a hosted model with the model %s\n", kept, emb.Model())
+			}
+		}
 	}
 	// A long memory comes back twice, for its first window and for the further
 	// chunks, and is counted once.
@@ -604,10 +721,26 @@ func (a *app) embed(ctx context.Context, svc *memory.Service, emb embed.Embedder
 		fmt.Fprintf(a.err, "  embedded %d so far (batch %d)\n", len(seen), batch)
 	}
 	fmt.Fprintf(a.out, "embedded %d\n", len(seen))
+	if *sendStored {
+		return 0
+	}
+	if embed.Hosted(emb) {
+		if held, err := svc.HeldCount(ctx); err != nil {
+			return a.fail(err)
+		} else if held > 0 {
+			fmt.Fprintf(a.out, "held: %d memories are not sent: they were saved or imported without %s at %s configured, or have vectors of another model; `memorycard embed --send-stored` sends them\n",
+				held, emb.Model(), embed.Host(emb))
+		}
+	} else if kept, err := svc.ProtectedCount(ctx); err != nil {
+		return a.fail(err)
+	} else if kept > 0 {
+		fmt.Fprintf(a.out, "kept: %d memories have vectors of a hosted model and were left as they are; `memorycard embed --send-stored` replaces them with %s\n",
+			kept, emb.Model())
+	}
 	return 0
 }
 
-func (a *app) importCmd(ctx context.Context, svc *memory.Service, args []string) int {
+func (a *app) importCmd(ctx context.Context, svc *memory.Service, emb embed.Embedder, args []string) int {
 	if len(args) != 2 || args[0] != "engram" {
 		fmt.Fprintln(a.err, "usage: memorycard import engram <path-to-engram.db>")
 		return 2
@@ -626,6 +759,16 @@ func (a *app) importCmd(ctx context.Context, svc *memory.Service, args []string)
 	st, err := svc.Stats(ctx)
 	if err != nil {
 		return a.fail(err)
+	}
+	// With a hosted provider the imported memories are held: a plain embed
+	// would not send them. The count of held memories also holds memories that
+	// have a vector of another model, so it is not a part of "without embedding".
+	if held, err := svc.HeldCount(ctx); err != nil {
+		return a.fail(err)
+	} else if held > 0 {
+		fmt.Fprintf(a.out, "without embedding: %d\n%d held, not sent to %s; run `memorycard embed --send-stored` to send them\n",
+			st.WithoutEmbedding, held, embed.Host(emb))
+		return 0
 	}
 	fmt.Fprintf(a.out, "without embedding: %d (run `memorycard embed` to index them)\n", st.WithoutEmbedding)
 	return 0

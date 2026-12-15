@@ -15,6 +15,7 @@ import (
 	"unicode/utf8"
 
 	"github.com/labdrian-ai/memorycard/internal/embed"
+	"github.com/labdrian-ai/memorycard/internal/redaction"
 	"github.com/labdrian-ai/memorycard/internal/store"
 )
 
@@ -31,7 +32,7 @@ const (
 	MaxVersions = 5
 
 	maxTopicKeyBytes = 120
-	redactionMarker  = "[REDACTED]"
+	redactionMarker  = redaction.Marker
 )
 
 // Actions reported by Save.
@@ -54,14 +55,15 @@ var (
 	ErrArchivedLater   = errors.New("the memory this save would restore was archived after it")
 )
 
-var privateTag = regexp.MustCompile(`(?s)<private>.*?</private>`)
-
 // Service runs memory operations against a store.
 type Service struct {
-	db       *store.DB
-	now      func() time.Time
-	embedder embed.Embedder // optional; nil means text-only
-	hybrid   bool           // fuse dense and lexical rankings when searching
+	db         *store.DB
+	now        func() time.Time
+	embedder   embed.Embedder // optional; nil means text-only
+	hybrid     bool           // fuse dense and lexical rankings when searching
+	embedErr   error          // why there is no embedder when its configuration is invalid
+	sendStored bool           // held memories may be embedded: see held.go
+	stored     string         // the memories of SendStored, a JSON object of id to version
 }
 
 // New returns a Service over db.
@@ -227,6 +229,9 @@ func (s *Service) Save(ctx context.Context, in SaveInput) (SaveResult, error) {
 		s.afterWrite(ctx, ids[i], p.Project, p.Title, p.Body, actions[i], &r)
 		res.Warnings = append(res.Warnings, r.Warnings...)
 	}
+	if res.Action == ActionCreated || res.Action == ActionUpdated {
+		s.warnPending(&res)
+	}
 	s.neighbours(ctx, in, ids, &res)
 	return res, nil
 }
@@ -391,8 +396,12 @@ func (s *Service) write(ctx context.Context, tx *sql.Tx, in SaveInput, hash, sta
 	if err != nil {
 		return 0, "", false, err
 	}
-	id, err = r.LastInsertId()
-	return id, ActionCreated, false, err
+	if id, err = r.LastInsertId(); err != nil {
+		return 0, "", false, err
+	}
+	// The mark goes in the transaction of the text: a hosted embedder may send
+	// what it marks, and a failed save leaves neither.
+	return id, ActionCreated, false, s.mark(ctx, tx, id)
 }
 
 // restore reactivates archived memory id for a save stamped stamp, only when
@@ -439,8 +448,11 @@ func (s *Service) update(ctx context.Context, tx *sql.Tx, id int64, oldTitle, ol
 	// The stored vector describes the old text. Drop it with the edit, so a
 	// failed re-embed leaves the memory pending for EmbedPending instead of
 	// searchable by a stale vector.
-	_, err := tx.ExecContext(ctx, `delete from vectors where memory_id=?`, id)
-	return err
+	if _, err := tx.ExecContext(ctx, `delete from vectors where memory_id=?`, id); err != nil {
+		return err
+	}
+	// The edited text is the one written under this configuration.
+	return s.mark(ctx, tx, id)
 }
 
 // normalize validates and cleans in for a single memory, size cap included.
@@ -481,7 +493,7 @@ func normalizeFields(in SaveInput) (SaveInput, error) {
 	return in, nil
 }
 
-func redact(s string) string { return privateTag.ReplaceAllString(s, redactionMarker) }
+func redact(s string) string { return redaction.Private(s) }
 
 func topicKey(k string) string {
 	k = strings.ToLower(strings.Join(strings.Fields(k), "-"))

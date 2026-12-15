@@ -232,7 +232,7 @@ func TestUsageCountsAVectorOfAnotherModelAsNotEmbedded(t *testing.T) {
 	s := newSvc(t)
 	old := learn(t, s, "p", "old model")
 	current := learn(t, s, "p", "current model")
-	s.SetEmbedder(&fakeEmbedder{})
+	s.SetEmbedder(&fakeEmbedder{model: "fake"})
 	if _, err := s.db.SQL().Exec(`insert into vectors(memory_id, model, dim, vec)
 		values (?, 'm', 1, x'00000000'), (?, 'fake', 1, x'00000000')`, old, current); err != nil {
 		t.Fatal(err)

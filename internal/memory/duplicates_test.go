@@ -67,8 +67,8 @@ func TestDuplicatesGroupsAroundTheOldestWithoutChaining(t *testing.T) {
 	if !r.Groups[1].Repeats[0].Pinned || r.Groups[1].First.Pinned {
 		t.Errorf("pinned: first = %v, repeat = %v, want only the repeat", r.Groups[1].First.Pinned, r.Groups[1].Repeats[0].Pinned)
 	}
-	if r.Model != "fake" {
-		t.Errorf("model = %q, want fake", r.Model)
+	if r.Model != "bge-m3" {
+		t.Errorf("model = %q, want bge-m3", r.Model)
 	}
 	if r.Learnings != 6 || r.NoVector != 0 {
 		t.Errorf("learnings = %d, no vector = %d, want 6 and 0", r.Learnings, r.NoVector)

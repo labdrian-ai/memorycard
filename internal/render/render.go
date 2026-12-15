@@ -10,7 +10,7 @@ import (
 )
 
 // Search formats a search result. Notes appear only when something is off
-// (lexical fallback, low confidence), so the common answer is just the hits.
+// (lexical fallback, low or unknown confidence), so the common answer is just the hits.
 func Search(r memory.SearchResult) string {
 	var b strings.Builder
 	if r.Mode == memory.ModeLexical {
@@ -18,6 +18,9 @@ func Search(r memory.SearchResult) string {
 	}
 	if r.Confidence == memory.ConfidenceLow && len(r.Hits) > 0 {
 		b.WriteString("confidence: low (results may not answer the query)\n")
+	}
+	if r.Confidence == memory.ConfidenceUnknown && r.Mode != memory.ModeLexical {
+		b.WriteString("confidence: unknown (not measured for this embedding model)\n")
 	}
 	if r.Widened {
 		b.WriteString("note: nothing relevant in this project; showing all projects\n")

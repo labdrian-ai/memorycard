@@ -121,3 +121,6 @@ func decode(b []byte) []float32 {
 	}
 	return v
 }
+
+// Unwrap returns the embedder the cache sits in front of.
+func (c *Cache) Unwrap() embed.Embedder { return c.inner }

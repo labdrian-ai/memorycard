@@ -35,7 +35,7 @@ Status: v0.6.0, episodic memory (decisions, fixes, discoveries, session summarie
   the exact fact asked for (no retrieval score separates those cases), so the
   agent reading the results decides that.
 - **No services.** Pure-Go SQLite (no cgo), no daemon, no network except the
-  local embedder.
+  embedder: a local one by default, a hosted provider only if you set one.
 
 ## Install
 
@@ -102,6 +102,8 @@ directory's, the memories go to that repository's project. A pinned
 - A document saved in parts (`<title> (part i/N)`) comes back once, as its
   best-matching part, with the other parts' ids: `[other parts: #11, #12]`. So
   `k` results are `k` distinct documents.
+- With a model that has no confidence value (see
+  [Configuration](#configuration)) a search with results says `confidence: unknown`.
 - Confidence is judged on how similar the best match is, even when the query is
   an exact topic key. A topic-key match is still listed first, but it no longer
   marks the rest of the list "ok".
@@ -187,7 +189,8 @@ and the learnings `capture` skipped as near-duplicates.
 - A never-returned line ends with what argues against archiving it: `opened N`
   (opened without being returned), `pinned`, or `not embedded` (it has no vector
   of the configured model, so a search by meaning cannot reach it; check
-  `MEMORYCARD_EMBED_MODEL`, then run `memorycard embed`).
+  `MEMORYCARD_EMBED_MODEL`, then run `memorycard embed`, which says when
+  `--send-stored` is needed).
 - A skipped learning is listed newest first with its day, the memory it matched,
   the cosine and its whole text, which is its only copy. Compare it with
   `memorycard get <id>`; if it said something new, save it.
@@ -198,7 +201,9 @@ and the learnings `capture` skipped as near-duplicates.
 
 `memorycard duplicates [--project P] [--min C] [--limit N]` groups the
 near-duplicate active learnings by the cosine of their vectors, from `C`
-(default 0.89). Learnings are taken oldest first, and each one either repeats
+(default 0.89, the value measured for `bge-m3`; any other model needs `--min`,
+see [Configuration](#configuration); without `--min` it says so on stderr and
+exits 2). Learnings are taken oldest first, and each one either repeats
 the first learning of an earlier group or starts its own. So every score shown
 is against the learning the group is listed under, and with every repeat
 archived no two embedded learnings left are `C` similar. The count of repeats is
@@ -216,7 +221,8 @@ the first 1500 characters of the body.
 - A learning with no vector of the configured model is left out and counted in
   the header. If the count is nearly all of them, check
   `MEMORYCARD_EMBED_MODEL` first: `memorycard embed` with another model replaces
-  the stored vectors.
+  the stored vectors, the ones a hosted provider is involved in only with
+  `--send-stored` (see [Configuration](#configuration)).
 - Read-only: it archives nothing (that is `mem_update`), adds no event and does
   not call the embedder. It needs the embedder on, because the configured model
   says which vectors to compare.
@@ -343,7 +349,8 @@ there are earlier ones. `--history` (before or after the id) adds them. MCP
 ### Save and capture
 
 When a save writes text and an embedder is on, the result lists up to 3 active
-memories of the same project and type whose meaning is close (cosine ≥ 0.75),
+memories of the same project and type whose meaning is close (cosine ≥ 0.75 with
+`bge-m3`; see [Configuration](#configuration) for other models),
 closest first:
 
 ```text
@@ -355,12 +362,12 @@ similar active memories (if one is outdated, save again with supersedes=<id>):
 To retire an outdated one, save the new memory again with `supersedes=<id>`
 (CLI: `--supersedes <id>`); the old one leaves search, the digest and these
 hints. Session summaries get no hints. The `possible duplicate of #N` line
-(cosine ≥ 0.97) stays as before.
+(cosine ≥ 0.97 with `bge-m3`) stays as before.
 
 `capture` skips items shorter than 60 characters and items with a probe marker
 (a word ending in "probe" followed by digits, such as `codexprobe1730`). With
 an embedder it also skips an item that an active memory of the project, of any
-type, already says: a cosine of 0.89 or above, and every number of the item
+type, already says: a cosine of 0.89 or above (with `bge-m3`), and every number of the item
 also in that memory, so that "the limit is 64 KB" is not taken for a repeat of
 "the limit is 16 KB". A correction whose numbers that memory already holds is
 skipped too: one that changes none, swaps two, or uses a number found there for
@@ -400,7 +407,9 @@ of their 10 s embedding the first window of the other active memories that have
 none, newest first, in any project. While there is a backlog, they take the
 full 10 s; `memorycard embed` clears it. A memory the embedder rejects is passed
 over. "None" means none of the configured model: with another
-`MEMORYCARD_EMBED_MODEL` these commands replace stored vectors, as `embed` does.
+`MEMORYCARD_EMBED_MODEL` these commands replace stored vectors, as `embed` does,
+except a vector of a hosted model, which is kept. With a hosted provider they
+leave out the memories held back (see [Configuration](#configuration)).
 
 ### Session ingest (`memorycard session ingest`)
 
@@ -472,9 +481,15 @@ chunk per second on a CPU-only ollama).
 ### Database schema
 
 Opening the store migrates it, and an older build then refuses to open it. The
-last two migrations only add a table, so dropping it returns the database to
-the version before:
+last four migrations only add something, so dropping it returns the database to
+an earlier version:
 
+- v6 added `embed_marks`, which marks the memories a hosted embedder may send
+  (see [Configuration](#configuration)), and v7 a trigger that takes the mark
+  off an edited memory. The trigger names the table, so drop both. To return to
+  v5, which forgets the marks, so every memory is held for a hosted embedder
+  until `memorycard embed --send-stored`:
+  `sqlite3 memory.db "drop trigger if exists memories_marks_au; drop table embed_marks; pragma user_version = 5"`.
 - v5 added `events`, the usage log. To return to v4, which discards the log and
   with it the only copy of the learnings `capture` skipped:
   `sqlite3 memory.db "drop table events; pragma user_version = 4"`.
@@ -555,8 +570,20 @@ your agent instructions (`CLAUDE.md`, `AGENTS.md`) is enough to start:
 | `MEMORYCARD_PROJECT` | project name; if unset it is resolved as: a `.memorycard` file (first line) in the directory or above, the git `origin` remote name, the git root name, the directory name; a linked worktree resolves as its main checkout. Every agent started inside the same repository, worktrees included, shares one project |
 | `MEMORYCARD_EMBED=off` | disable the embedder (lexical only) |
 | `MEMORYCARD_OLLAMA_URL` | ollama endpoint |
-| `MEMORYCARD_EMBED_MODEL` | embedding model (default `bge-m3`) |
+| `MEMORYCARD_EMBED_URL` | base URL with its version path (`https://api.openai.com/v1` for `openai`, `https://generativelanguage.googleapis.com/v1beta` for `gemini`); for ollama it wins over `MEMORYCARD_OLLAMA_URL`. A URL of another machine needs `MEMORYCARD_EMBED_PROVIDER` set by name, else the configuration is invalid |
+| `MEMORYCARD_EMBED_PROVIDER` | `ollama` (default), `openai` or `gemini` |
+| `MEMORYCARD_EMBED_MODEL` | embedding model (default `bge-m3`; `text-embedding-3-small` for `openai`, `gemini-embedding-2` for `gemini`). See "Similarity values" below |
+| `MEMORYCARD_EMBED_API_KEY` | API key; without it `OPENAI_API_KEY` or `GEMINI_API_KEY` is used, only when the URL is the provider's official one (`https://api.openai.com/v1`, `https://generativelanguage.googleapis.com/v1beta`). Optional at any other URL |
+| `MEMORYCARD_EMBED_DIM` | output dimension, `openai` and `gemini` only (default: the model's own) |
 | `MEMORYCARD_SEARCH=dense` | rank by meaning only. The default, `hybrid`, boosts meaning with the query's keywords and a light BM25 fusion (the mode measured in [Benchmark](#benchmark)) |
+
+**Similarity values belong to a model.** These values were measured with `bge-m3` (`bge-m3:latest` is the same model), and no other model has them yet: the near-duplicate cosine 0.89 (`capture` and the default of `duplicates`), the duplicate hint 0.97, the similar-memory cosine 0.75 and the confidence cosine 0.48. With a model that has none of a value: `capture` skips no near-duplicate, `save` names no possible duplicate and no similar memory, a search with results says `confidence: unknown` (so it does not widen to other projects), and `duplicates` needs `--min C`. Saving, embedding and ranking do not change.
+
+With `MEMORYCARD_EMBED_PROVIDER=openai`, memorycard sends the text of memories and your search queries to the OpenAI embeddings API. Any OpenAI-compatible server works through `MEMORYCARD_EMBED_URL`, for example ollama's own at `http://localhost:11434/v1`. `OPENAI_API_KEY` is read only at the official URL, so it never reaches another server. With `gemini`, memorycard sends them to the Gemini API in the same way; on the free tier Google uses the content to improve its products, so use a project with active billing. What is sent is redacted with the same patterns as `session ingest`: a credential in a memory or a query is replaced by `[REDACTED]` before the request, whichever way the text is cut into windows. Detection is by shape, so a credential it does not recognise is sent. A memory over 64 KB is stored in parts and each is redacted alone, so a credential cut between two parts, or by the title an import derives for them, may be sent too. The stored text is not changed. ollama, wherever its URL points, and a provider at a loopback URL get the text as it is. Vectors are stored under the model `openai:<model>` or `gemini:<model>` (with `@<dim>` when a dimension is set), so switching provider needs `memorycard embed`. Between two ollama models, or from ollama to a local OpenAI-compatible server, that replaces the vectors. A stored `openai:` or `gemini:` vector is kept, also when a local server made it, and so is an ollama vector when the new embedder is hosted: they are replaced only by `memorycard embed --send-stored`, or by an edit of the memory's text (see below). Whoever changes the model of a local OpenAI-compatible server runs `--send-stored` once. A failed request makes search fall back to words. When the provider limits requests (HTTP 429), `memorycard embed` waits and retries, up to six tries and never more than five minutes for one wait, except when the credit, the spend limit or the quota is exhausted; `save` and `search` never wait, and what was not embedded stays pending. The published benchmark numbers were measured with `bge-m3` only.
+
+**Memories saved without the hosted provider are not sent.** Saving or editing a memory while a hosted provider (`openai` or `gemini`, unless its URL is a loopback address) is configured marks it for that model and host. A memory without the mark of the current model and host is held: it stays on your machine. That covers what was stored before you chose the provider, what you saved with ollama or with `MEMORYCARD_EMBED=off` between two uses, what was saved for another model or another server, and what `import engram` brought in (the import says how many are held). `memorycard embed`, the catch-up of `capture` and `session ingest`, and the plugin's `embed` at session start leave held memories out, and `embed` says how many there are. Memories saved or edited while the provider is configured, and queries, are sent; a pin, an archive or a restore changes no mark, only an edit of the text does, and an edit made with another configuration removes the mark. `memorycard embed --send-stored` prints how many are held and which host and model receive them, then sends what was stored when it started; a memory saved or edited while it runs follows the rule above. It asks nothing, the command is the step, and it writes no mark, so an interrupted run leaves the rest held. An archived memory is sent like any other. `memorycard stats` shows the host that receives memory text and how many memories are held. Memories that already have a vector of another model are left out in the same way: `embed` says how many, `--send-stored` replaces them, and with ollama it prints how many vectors of a hosted model it replaces, and sends nothing to a hosted provider. A text `capture` finds already stored is not sent again. If a mark is missing for any reason the memory is held. With `ollama`, or a loopback URL, nothing is held.
+
+An invalid embedder configuration (an unknown `MEMORYCARD_EMBED_PROVIDER`, a missing API key, or a bad `MEMORYCARD_EMBED_DIM`) does not stop memorycard: it works by text, as with `MEMORYCARD_EMBED=off`, and says why on stderr, in `stats` and in the warning `embedding pending: <reason>` of a save. `embed` and `duplicates` fail with the reason.
 
 ## Importing existing memories
 
@@ -567,6 +594,9 @@ sqlite3 ~/.engram/engram.db ".backup engram-copy.db"
 memorycard import engram engram-copy.db
 memorycard embed
 ```
+
+With a hosted provider the imported memories are held, and the last step is
+`memorycard embed --send-stored` (see [Configuration](#configuration)).
 
 The import is read-only on the source, resumable, merges exact duplicates,
 splits oversized notes into parts instead of truncating, and maps judged

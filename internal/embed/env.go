@@ -3,16 +3,16 @@ package embed
 // DefaultModel is the embedding model memorycard is measured with.
 const DefaultModel = "bge-m3"
 
-// FromEnv builds the embedder described by the environment, or nil when
-// MEMORYCARD_EMBED is "off". MEMORYCARD_OLLAMA_URL and MEMORYCARD_EMBED_MODEL
-// override the defaults.
-func FromEnv(getenv func(string) string) Embedder {
-	if getenv("MEMORYCARD_EMBED") == "off" {
-		return nil
+// FromEnv builds the embedder described by the environment, or nil, nil when
+// MEMORYCARD_EMBED is "off". An invalid configuration is an error.
+func FromEnv(getenv func(string) string) (Embedder, error) {
+	c, err := ConfigFromEnv(getenv)
+	if err != nil || c == nil {
+		return nil, err
 	}
-	model := getenv("MEMORYCARD_EMBED_MODEL")
-	if model == "" {
-		model = DefaultModel
+	e, err := c.New()
+	if err != nil {
+		return nil, err
 	}
-	return NewOllama(getenv("MEMORYCARD_OLLAMA_URL"), model)
+	return e, nil
 }

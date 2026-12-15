@@ -61,7 +61,10 @@ func run() int {
 	qs, _ = bench.Split(qs, *split)
 	qs = bench.Sample(qs, *sample, *seed)
 
-	inner := embed.FromEnv(os.Getenv)
+	inner, err := embed.FromEnv(os.Getenv)
+	if err != nil {
+		return fail(err)
+	}
 	if inner == nil {
 		return fail(fmt.Errorf("the embedder is off (MEMORYCARD_EMBED=off)"))
 	}

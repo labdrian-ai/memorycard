@@ -130,6 +130,11 @@ func fakeOllama(t *testing.T) string {
 // goldDB is digestDB with every memory embedded and "5" superseded by "6".
 func goldDB(t *testing.T, url string) string {
 	t.Helper()
+	return goldDBModel(t, url, "fake")
+}
+
+func goldDBModel(t *testing.T, url, model string) string {
+	t.Helper()
 	path := digestDB(t)
 	db, err := store.Open(path)
 	if err != nil {
@@ -140,7 +145,7 @@ func goldDB(t *testing.T, url string) string {
 	if _, err := svc.Import(context.Background(), nil, []memory.ImportLink{{Source: "engram", Replacement: "6", Replaced: "5"}}); err != nil {
 		t.Fatal(err)
 	}
-	svc.SetEmbedder(embed.NewOllama(url, "fake"))
+	svc.SetEmbedder(embed.NewOllama(url, model))
 	if _, err := svc.EmbedPending(context.Background(), 100); err != nil {
 		t.Fatal(err)
 	}
@@ -186,5 +191,39 @@ func TestProjectFlagRejectsAnEmptyListEntry(t *testing.T) {
 	_, errOut, code := exec(t, env("MEMORYCARD_EMBED", "off"), "-db", digestDB(t), "-digest", "d,,x")
 	if code != 2 || !strings.Contains(errOut, "-digest: empty project name") {
 		t.Errorf("exit %d stderr %q, want 2 and the empty-name error", code, errOut)
+	}
+}
+
+func TestNeighboursCountsAtTheModelsDuplicateHint(t *testing.T) {
+	url := fakeOllama(t)
+	dir := t.TempDir()
+	os.WriteFile(filepath.Join(dir, "queries.tsv"), []byte("id\tquery\tlang\n5\tplain note\ten\n"), 0o644)
+	for model, want := range map[string]string{
+		"bge-m3": "   at or above the duplicate hint (0.97): ",
+		"fake":   "   at or above the duplicate hint: not measured for this model\n",
+	} {
+		db := goldDBModel(t, url, model)
+		out, _, _ := exec(t, env("MEMORYCARD_OLLAMA_URL", url, "MEMORYCARD_EMBED_MODEL", model), "-db", db, "-gold", dir, "-neighbors", "1")
+		if !strings.Contains(out, want) {
+			t.Errorf("%s: output lacks %q:\n%s", model, want, out)
+		}
+	}
+}
+
+func TestNeighboursWithoutGoldReadsTheConfiguredModel(t *testing.T) {
+	url := fakeOllama(t)
+	db := goldDBModel(t, url, "bge-m3")
+	for name, c := range map[string]struct {
+		env  func(string) string
+		want string
+	}{
+		"default model": {env("MEMORYCARD_OLLAMA_URL", url), "   at or above the duplicate hint (0.97): "},
+		"embedder off":  {env("MEMORYCARD_EMBED", "off"), "   at or above the duplicate hint: unknown, no embedding model is configured\n"},
+		"invalid":       {env("MEMORYCARD_EMBED_PROVIDER", "nope"), "   at or above the duplicate hint: unknown, no embedding model is configured\n"},
+	} {
+		out, errOut, code := exec(t, c.env, "-db", db, "-digest", "d", "-neighbors", "1")
+		if code != 0 || !strings.Contains(out, c.want) {
+			t.Errorf("%s: exit %d stderr %q, output lacks %q:\n%s", name, code, errOut, c.want, out)
+		}
 	}
 }

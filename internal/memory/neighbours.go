@@ -2,16 +2,14 @@ package memory
 
 import (
 	"context"
+	"errors"
 	"sort"
 	"strings"
+
+	"github.com/labdrian-ai/memorycard/internal/embed"
 )
 
 const (
-	// NeighbourCosine is the similarity from which Save names an active memory
-	// of the same project and type, so the agent can supersede it when the new
-	// one makes it outdated. On the 2026-11-04 snapshot about half of all
-	// saves name at least one at this value.
-	NeighbourCosine = 0.75
 	// MaxNeighbours caps how many similar memories one save names.
 	MaxNeighbours = 3
 	// CaptureEmbedBatch caps the texts of one embedder request when the
@@ -20,17 +18,21 @@ const (
 )
 
 // similar returns up to MaxNeighbours active memories of project and typ whose
-// stored vector is at least NeighbourCosine to memory id's, closest first.
-// Ids in skip are left out. Without a vector for id, it returns nothing.
+// stored vector is at least the model's Neighbour threshold to memory id's,
+// closest first; with none measured it returns nothing. Ids in skip are left
+// out. Without a vector for id, it returns nothing.
 func (s *Service) similar(ctx context.Context, id int64, project, typ string, skip map[int64]bool) ([]Hint, error) {
-	return s.closest(ctx, id, project, typ, NeighbourCosine, MaxNeighbours, skip)
+	return s.closest(ctx, id, project, typ, s.Thresholds().Neighbour, MaxNeighbours, skip)
 }
 
 // closest returns up to limit active memories of project, and of typ unless
 // typ is empty, whose stored vector is at least min to memory id's, closest
-// first; equal scores keep id order. Ids in skip are left out. Without a
-// vector for id, it returns an error.
+// first; equal scores keep id order. An unset min (0) finds none, with no
+// scan. Ids in skip are left out. Without a vector for id, it returns an error.
 func (s *Service) closest(ctx context.Context, id int64, project, typ string, min float64, limit int, skip map[int64]bool) ([]Hint, error) {
+	if min <= 0 {
+		return nil, nil
+	}
 	var blob []byte
 	err := s.db.SQL().QueryRowContext(ctx,
 		`select vec from vectors where memory_id = ? and model = ?`, id, s.embedder.Model()).Scan(&blob)
@@ -94,7 +96,9 @@ func (s *Service) neighbours(ctx context.Context, in SaveInput, ids []int64, res
 
 // EmbedMemories embeds the memories in ids that have no vector for the current
 // model, in one embedder call, and returns how many it embedded. Saves made
-// with DeferEmbed use it to share one batch. On error nothing is stored and
+// with DeferEmbed use it to share one batch. It leaves out the memories with a
+// protected vector of another model, and with a hosted embedder the ones held
+// back (see held.go). On error nothing is stored and
 // the memories stay pending for EmbedPending.
 func (s *Service) EmbedMemories(ctx context.Context, ids []int64) (int, error) {
 	return s.embedMemories(ctx, ids, false)
@@ -111,15 +115,19 @@ func (s *Service) EmbedFirstWindows(ctx context.Context, ids []int64) (int, erro
 // for the current model, newest first, until none is left or ctx ends. Each
 // memory goes in its own request, so what was embedded when the time ran out is
 // kept, and one the embedder rejects does not keep the older ones pending. It
-// returns how many it embedded, and the last error.
+// returns how many it embedded, and the last error. It leaves out the memories
+// with a protected vector of another model, and with a hosted embedder the ones
+// held back (see held.go).
 func (s *Service) CatchUp(ctx context.Context) (int, error) {
 	if s.embedder == nil {
 		return 0, nil
 	}
+	hold, holdArgs := s.notHeld()
+	keep, keepArgs := s.notProtected()
 	rows, err := s.db.SQL().QueryContext(ctx,
-		`select m.id from memories m left join vectors v on v.memory_id = m.id and v.model = ?
-		 where v.memory_id is null and m.status = 'active'
-		 order by m.created_at desc, m.id desc`, s.embedder.Model())
+		`select m.id from memories m left join vectors v on v.memory_id = m.id
+		 where (v.memory_id is null or v.model != ?) and m.status = 'active'`+hold+keep+`
+		 order by m.created_at desc, m.id desc`, append(append([]any{s.embedder.Model()}, holdArgs...), keepArgs...)...)
 	if err != nil {
 		return 0, err
 	}
@@ -143,7 +151,8 @@ func (s *Service) CatchUp(ctx context.Context) (int, error) {
 		total += n
 		if err != nil {
 			failed = err
-			if ctx.Err() != nil {
+			var rl *embed.RateLimitError
+			if ctx.Err() != nil || errors.As(err, &rl) {
 				break
 			}
 		}
@@ -160,10 +169,13 @@ func (s *Service) embedMemories(ctx context.Context, ids []int64, firstOnly bool
 	for _, id := range ids {
 		args = append(args, id)
 	}
+	hold, holdArgs := s.notHeld()
+	keep, keepArgs := s.notProtected()
+	args = append(append(args, holdArgs...), keepArgs...)
 	rows, err := s.db.SQL().QueryContext(ctx,
 		`select m.id, m.title, m.body from memories m
-		 left join vectors v on v.memory_id = m.id and v.model = ?
-		 where v.memory_id is null and m.id in (`+marks+`)
+		 left join vectors v on v.memory_id = m.id
+		 where (v.memory_id is null or v.model != ?) and m.id in (`+marks+`)`+hold+keep+`
 		 order by m.id`, args...)
 	if err != nil {
 		return 0, err
@@ -179,7 +191,7 @@ func (s *Service) embedMemories(ctx context.Context, ids []int64, firstOnly bool
 			rows.Close()
 			return 0, err
 		}
-		cs := embedChunks(title, body)
+		cs := s.windows(title, body)
 		if firstOnly {
 			cs = cs[:1]
 		}
@@ -271,7 +283,7 @@ func (s *Service) deferredHints(ctx context.Context, r *SaveResult, later map[in
 		return
 	}
 	if r.Action == ActionCreated {
-		if hs, err := s.closest(ctx, r.ID, project, "", DuplicateHintCosine, 1, later); err == nil && len(hs) > 0 {
+		if hs, err := s.closest(ctx, r.ID, project, "", s.Thresholds().DuplicateHint, 1, later); err == nil && len(hs) > 0 {
 			r.Hint = &hs[0]
 		}
 	}

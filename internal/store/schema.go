@@ -1,7 +1,7 @@
 package store
 
 // SchemaVersion is the number of entries in migrations.
-const SchemaVersion = 5
+const SchemaVersion = 7
 
 // migrations[i] upgrades a database from version i to i+1.
 var migrations = [...]string{
@@ -130,5 +130,33 @@ create table if not exists events (
 	score   real
 );
 create index if not exists idx_events_at on events(at);
+`,
+	// v6: which memories may be embedded by a hosted embedder. A memory saved
+	// or edited while a hosted embedder is configured gets a row with that
+	// embedder's model identity and the host that receives memory text; an edit
+	// under any other configuration deletes it. A memory with no row for the
+	// current model and host is held: "memorycard embed" does not send it
+	// until "memorycard embed --send-stored". Keyed by memory, so a save
+	// for another model or host replaces the row. Additive and reversible (see
+	// the next migration): dropping it returns the database to v5 with no other
+	// change (every memory is then held for a hosted embedder).
+	`
+create table if not exists embed_marks (
+	memory_id integer primary key references memories(id) on delete cascade,
+	model     text    not null,
+	host      text    not null
+);
+`,
+	// v6 -> v7: the trigger takes the mark off a changed title or body whoever
+	// writes it, a running process of an older build included. A migration of
+	// its own, so a store that reached v6 before it existed gets it too.
+	// Reversible: "drop trigger memories_marks_au; drop table embed_marks;
+	// pragma user_version = 5" returns the database to v5. The trigger names the
+	// table, so both go together.
+	`
+create trigger if not exists memories_marks_au after update of title, body on memories
+when old.title is not new.title or old.body is not new.body begin
+	delete from embed_marks where memory_id = old.id;
+end;
 `,
 }
