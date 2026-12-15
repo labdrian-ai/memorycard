@@ -1,6 +1,6 @@
 # topic-index
 
-Status: Accepted on 2026-12-13 ([topic-index-5](decisions.md)); every unit done and the work closed on 2026-12-14. Branches: `feat/topic-index`, pushed on 2026-12-14 as the draft pull request [#42](https://github.com/labdrian-ai/memorycard/pull/42), and `feat/topic-index-hook`, local and not pushed.
+Status: Accepted on 2026-12-13 ([topic-index-5](decisions.md)); every unit done and the work closed on 2026-12-14. The three verbs were merged on 2026-12-14 as pull request [#42](https://github.com/labdrian-ai/memorycard/pull/42) and released in `v0.6.0`. The branch `feat/topic-index` is no longer on `origin`; `feat/topic-index-hook` is local and not pushed.
 
 Delivery: two pull requests ([topic-index-17](decisions.md)): the three verbs (U1a to U3b) on the branch `feat/topic-index`, then the plugin's hook (U4) on the branch `feat/topic-index-hook`, which holds the first and waits for Adrian Labrador to decide the points 2, 7 and 8 of his answer. Before a pull request, `CONTRIBUTING.md` asks for an issue that agrees the approach with Adrian Labrador: issue [#41](https://github.com/labdrian-ai/memorycard/issues/41), opened on 2026-12-13 and answered by him on 2026-12-14 (below, "The answer to issue #41"). The work was built meanwhile on the local branch, not pushed ([topic-index-6](decisions.md)).
 
@@ -110,6 +110,13 @@ Adrian Labrador answered on 2026-12-14, before he could read this spec, since th
 | 8. What `about` stores in `query`, and whether what it prints counts as returned in `usage` | The event's `query` holds the names of the text that a matching title held, never the brief. `usage` shows `about` as a tool line of its own and does not count its memories as returned or opened. He names the new event type as his decision. |
 | 9. The hook's wall time, with the process start and the store open, is not measured | Measured on 2026-12-14, `about --from claude-pretooluse` as one process per event, on store copies: 15 ms median, 31 ms at the 90th percentile, 56 ms at most, for 300 real briefs on the first store (1536 memories; 295 matched); 11 ms median with no memory to match; 13 ms median, 29 ms and 70 ms at most on the second (24,162 memories, a project of 13,484, the text of 300 memories as the brief; 257 matched). The process start alone is 2 ms. |
 | 10. The hook and the new event type are his decisions; split the work: the three verbs first, the hook in its own pull request after he decides points 2, 7 and 8 and the wall time is measured | Decided: two pull requests ([topic-index-17](decisions.md)). The hook's code is on `feat/topic-index-hook`. |
+
+## The review of the pull request #42
+
+On 2026-12-14 a second reader (the `reviewer` agent) read the three verbs before they were merged and found no loss of data and no security fault. Fixed in the same pull request: `names` no longer counts the topic key's name as one of the shared names of its candidate rules ([topic-index-11](decisions.md)); `review --name` says `(first N shown)` when `--limit` cuts its list; `about` looks up at most 200 names of a text ([topic-index-18](decisions.md)); `review` folds a title onto one line; tests were added for `usage` not counting `about`, the order of the pairs of a group, `about` with text that looks like FTS5 syntax and the names a group shows. Left open, because each needs a decision or a measurement:
+
+- `about`, `names` and `review` read only the memories of the project, while `search` and `context` also read those of scope `global`. The spec says "of the project", so this is as written; whether `about` should include the global ones is Adrian Labrador's decision.
+- The name extraction (`internal/names`) has floors of length (4 characters outside a backtick span, 3 inside, a span of at most 80) with no measurement recorded; text outside ASCII splits a name (`configuración-inicial` gives `n-inicial`); an absolute path in a brief does not match the relative path in a title. A change of the rule changes the counts the link values were set on, so it needs the measurement of the two stores again.
 
 ## Measured
 
