@@ -52,3 +52,51 @@ func TestAnEditByAnOlderBuildTakesTheMarkOff(t *testing.T) {
 		t.Errorf("sent %q", got)
 	}
 }
+
+// Search reads only active memories, so a hosted provider is sent only those:
+// an archived memory is the owner's delete, and it must not leave the machine.
+func TestAHostedProviderIsSentOnlyActiveMemories(t *testing.T) {
+	ctx := context.Background()
+	rs := newRecordingServer()
+	defer rs.Close()
+	s := newSvc(t)
+	ids := storedBefore(t, s) // alpha, bravo, charlie, held
+	hosted := hostedAt(t, rs, "m", "embed.example")
+	s.SetEmbedder(hosted)
+	late := save(t, s, SaveInput{Project: "p", Title: "delta title", Body: "delta body", DeferEmbed: true}).ID
+	yes := true
+	for _, id := range []int64{ids[0], late} {
+		if _, err := s.Update(ctx, id, UpdateInput{Archive: &yes}); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if _, err := s.db.SQL().Exec(`update memories set status = 'superseded' where id = ?`, ids[1]); err != nil {
+		t.Fatal(err)
+	}
+	if n := held(t, s); n != 1 {
+		t.Errorf("held = %d, want only the active charlie", n)
+	}
+	if err := s.SendStored(ctx); err != nil {
+		t.Fatal(err)
+	}
+	drain(t, s)
+	got := sentText(rs)
+	for _, w := range []string{"alpha", "bravo", "delta"} {
+		if strings.Contains(got, w) {
+			t.Errorf("%s is not active and was sent", w)
+		}
+	}
+	if !strings.Contains(got, "charlie") {
+		t.Errorf("the active memory was not sent: %q", got)
+	}
+
+	// Restored, a memory that was marked is sent again.
+	no := false
+	if _, err := s.Update(ctx, late, UpdateInput{Archive: &no}); err != nil {
+		t.Fatal(err)
+	}
+	drain(t, s)
+	if !strings.Contains(sentText(rs), "delta") {
+		t.Errorf("a restored marked memory was not sent: %q", sentText(rs))
+	}
+}

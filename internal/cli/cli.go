@@ -164,9 +164,10 @@ commands:
                            and says how many it kept; --send-stored with a
                            hosted provider prints how many are held, and
                            which host and model receive them, then sends what
-                           was stored when it started; with a local one it
-                           prints how many vectors
-                           it replaces and with which model
+                           was stored when it started; a hosted provider is
+                           sent active memories only; with a local one it
+                           prints how many vectors it replaces and with which
+                           model
   import engram <path>     copy an Engram database in (read-only, resumable)
   version                  print the build version
   help

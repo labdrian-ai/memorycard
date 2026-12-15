@@ -33,7 +33,7 @@ the title an import derives for them, may be too. The stored text is not changed
 (before you chose it, with ollama or no embedder in between, for another model
 or server, or imported) are held: they are not sent until you run
 `memorycard embed --send-stored`, which says how many and to which host first
-and sends what was stored when it started, archived memories included.
+and sends what was stored when it started. Only active memories are sent: an archived or superseded one is not.
 Memories saved or edited while it is configured, and queries, are sent. A hosted provider
 does not follow redirects, and no error or output holds the key. Reports that
 matter most:
