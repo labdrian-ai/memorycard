@@ -375,7 +375,8 @@ func TestImportedMemoriesAreHeldAndTheImportSaysSo(t *testing.T) {
 	if code != 0 {
 		t.Fatalf("code=%d err=%q", code, errOut)
 	}
-	for _, want := range []string{"imported: 2", "2 held", standInHost, "memorycard embed --send-stored"} {
+	for _, want := range []string{"imported: 2", "1 held", standInHost, // one of the two is superseded, and not sent
+		"memorycard embed --send-stored"} {
 		if !strings.Contains(out, want) {
 			t.Errorf("import output lacks %q: %q", want, out)
 		}

@@ -156,7 +156,7 @@ func TestImportDoesNotCountHeldMemoriesAsWithoutEmbedding(t *testing.T) {
 	srv := &textsServer{}
 	env := srv.start(t)
 	code, out, _ := runEnv(t, db, env, "", "import", "engram", src)
-	if code != 0 || !strings.Contains(out, "without embedding: 2\n") || !strings.Contains(out, "\n5 held") || !strings.Contains(out, "--send-stored") {
+	if code != 0 || !strings.Contains(out, "without embedding: 2\n") || !strings.Contains(out, "\n4 held") || !strings.Contains(out, "--send-stored") {
 		t.Errorf("code=%d out=%q", code, out)
 	}
 }

@@ -57,18 +57,24 @@ const versionSQL = `(select coalesce(max(version), 0) from memory_versions where
 // one it had when SendStored was called. Its argument is s.stored.
 const storedSQL = `(m.id, ` + versionSQL + `) in (select cast(key as integer), value from json_each(?))`
 
+// activeSQL is the condition of a memory a hosted embedder may be sent at all.
+// Search and the neighbours read active memories only, so sending any other
+// is a waste, and an archived memory is the owner's delete.
+const activeSQL = `m.status = 'active'`
+
 // notHeld is an " and <may be sent>" condition over memories m to add to a
-// query of pending memories, with its arguments: marked, or unchanged since
-// SendStored. Empty without a hosted embedder, which holds nothing back.
+// query of pending memories, with its arguments: active, and marked or
+// unchanged since SendStored. Empty without a hosted embedder, which holds
+// nothing back.
 func (s *Service) notHeld() (string, []any) {
 	model, host, hosted := destination(s.embedder)
 	switch {
 	case !hosted:
 		return "", nil
 	case s.sendStored:
-		return " and (" + markedSQL + " or " + storedSQL + ")", []any{model, host, s.stored}
+		return " and " + activeSQL + " and (" + markedSQL + " or " + storedSQL + ")", []any{model, host, s.stored}
 	}
-	return " and " + markedSQL, []any{model, host}
+	return " and " + activeSQL + " and " + markedSQL, []any{model, host}
 }
 
 // protectedSQL is the condition, over vectors v, of a vector that is protected
@@ -159,8 +165,8 @@ func (s *Service) mark(ctx context.Context, tx *sql.Tx, id int64) error {
 }
 
 // HeldCount is how many memories plain embed leaves out and SendStored would
-// send: something is pending, and the memory is not marked for the hosted
-// embedder or has a protected vector. 0 when it is not hosted.
+// send: something is pending, the memory is active, and it is not marked for
+// the hosted embedder or has a protected vector. 0 when it is not hosted.
 func (s *Service) HeldCount(ctx context.Context) (int, error) {
 	model, host, hosted := destination(s.embedder)
 	if !hosted {
@@ -170,7 +176,7 @@ func (s *Service) HeldCount(ctx context.Context) (int, error) {
 	var n int
 	err := s.db.SQL().QueryRowContext(ctx,
 		`select count(*) from memories m left join vectors v on v.memory_id = m.id
-		 where `+pendingSQL+` and (not `+markedSQL+` or `+prot+`)`,
+		 where `+pendingSQL+` and `+activeSQL+` and (not `+markedSQL+` or `+prot+`)`,
 		append([]any{model, EmbedBodyRunes, model, host}, protArgs...)...).Scan(&n)
 	return n, err
 }
