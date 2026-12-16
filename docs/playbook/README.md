@@ -5,7 +5,7 @@ Owner: Adrian Labrador (labdrian-ai).
 
 ## Open work
 
-- [session-episode](works/session-episode/spec.md), branch `feat/session-episode`: U1 is built. Next: U2.
+- [session-episode](works/session-episode/spec.md), branch `feat/session-episode`: U1 and U2 are built. Next: U3, after the questions under Open in its spec.
 - [embed-providers](works/embed-providers/decisions.md), installed as `v0.7.1`: U6 is open, so hosted models have no thresholds (only `bge-m3` has); a 429 retry resends a call of over 100 texts; `captureTitle` can store part of a `<private>` block in a title.
 - [topic-index](works/topic-index/spec.md): the hook waits for the owner on Andres Frei's local branch `feat/topic-index-hook` (issue [#41](https://github.com/labdrian-ai/memorycard/issues/41)): its `permissionDecision: "allow"`, whether it leaves out `reviewer` and `auditor`, whether the `about` event stays. Also open: whether `names`, `about` and `review` read `global` memories, and the measurement of the name extraction.
 - Further chunks of long memories are pending ([visible-on-save-4](works/visible-on-save/decisions.md)).
