@@ -531,9 +531,12 @@ Claude Code, with the plugin (this repository is its marketplace):
 /plugin install memorycard@memorycard
 ```
 
-It sets up the MCP server, a session summary on each compaction, background
-`memorycard embed` at session start, and the project digest at session start.
-The `memorycard` binary must be on `PATH`; without it the hooks do nothing.
+It sets up the MCP server, a session summary on each compaction and when a
+session ends, background `memorycard embed` at session start, and the project
+digest at session start.
+The `memorycard` binary must be on `PATH`; without it the hooks do nothing, and
+with a binary that has no `--from claude-session-end` a session that ends saves
+nothing.
 The plugin also asks subagents to end their report with a Key Learnings section and saves it;
 saving those learnings needs memorycard v0.5.0 or newer.
 

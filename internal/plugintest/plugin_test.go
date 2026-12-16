@@ -17,6 +17,7 @@ var scripts = []struct {
 	stdin    string
 }{
 	{"post-compact.sh", "session ingest --from claude-postcompact", `{"session_id":"s1"}`},
+	{"session-end.sh", "session ingest --from claude-session-end", `{"session_id":"s1"}`},
 	{"session-start-context.sh", "context", ""},
 	{"session-start-embed.sh", "embed", ""},
 	{"subagent-capture.sh", "capture --from claude-subagent", `{"hook_event_name":"SubagentStop"}`},
@@ -176,6 +177,7 @@ func TestManifests(t *testing.T) {
 	}
 	want := map[string]map[string]hookWant{
 		"PostCompact":   {"post-compact.sh": {}},
+		"SessionEnd":    {"session-end.sh": {}},
 		"SessionStart":  {"session-start-context.sh": {}, "session-start-embed.sh": {async: true}},
 		"SubagentStart": {"subagent-start.sh": {}},
 		"SubagentStop":  {"subagent-capture.sh": {async: true}},
