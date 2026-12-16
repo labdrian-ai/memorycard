@@ -402,8 +402,8 @@ embedding` until `memorycard embed`, or the catch-up below, indexes it.
 ### Catching up pending memories
 
 A memory without a vector cannot be returned by a search by meaning. After
-embedding their own memories, `capture` and `session ingest` spend what is left
-of their 10 s embedding the first window of the other active memories that have
+embedding their own memories, `capture` and `session ingest --from
+claude-postcompact` spend what is left of their 10 s embedding the first window of the other active memories that have
 none, newest first, in any project. While there is a backlog, they take the
 full 10 s; `memorycard embed` clears it. A memory the embedder rejects is passed
 over. "None" means none of the configured model: with another
@@ -434,7 +434,7 @@ ignored. Only a bad `--from` or a missing verb exits 2.
   or the ingest time (UTC) when it cannot be read.
 - Project: resolved from `cwd`; inside a git worktree it is the main checkout's
   project. `MEMORYCARD_PROJECT` still wins.
-- Secrets are replaced by `[REDACTED]` on this command only: values of
+- Secrets are replaced by `[REDACTED]` on `session ingest` only: values of
   KEY/PASSWORD/SECRET/TOKEN assignments, `Bearer` tokens, `ghp_`/`gho_`/
   `github_pat_`, `sk-` and AWS `AKIA` keys, JWTs, PEM blocks and `user:pass@`
   in URLs.
@@ -445,6 +445,30 @@ ignored. Only a bad `--from` or a missing verb exits 2.
   goes to stderr). A later catch-up or `memorycard embed` indexes it; only
   `embed` adds the further chunks of a long summary.
 - In what is left of those 10 s, it catches up other memories (see below).
+
+`memorycard session ingest --from claude-session-end` reads a Claude Code
+SessionEnd hook event on stdin (`session_id`, `cwd`, `transcript_path`) and saves
+the session's episode: the same `session_summary` memory and topic_key, made from
+the transcript with no model call, so a session ended before it ever compacted
+leaves one too. It prints nothing and always exits 0.
+
+- Which sessions: interactive ones with 10 or more tool calls. A headless run, a
+  shorter session and one where the agent finished no turn and Claude Code wrote
+  no recap save nothing.
+- Body: the `Date:` line, the last recap Claude Code wrote, if any, then the text
+  with which the agent ended each turn, oldest first. API errors and subagent
+  messages are left out. Over 8 KB, the oldest turn ends are dropped.
+- Title: as above, ending in Claude Code's title of the session, else the first
+  line of the recap, else the first line of the longest turn end.
+- A session that compacted keeps its compaction summary, and the turn ends since
+  the last compaction go after it, 8 KB at most. When the same session ends
+  again, the memory is updated in place.
+- A memory under the session's key is left as it is when it is archived or
+  superseded, when something else wrote it (`mem_session`), and when a hosted
+  provider holds it back, since an edit would send its whole text.
+- Project and redaction are as above. It does not call the embedder, because
+  Claude Code gives a SessionEnd hook 1.5 s: the memory has no vector until a
+  catch-up or `memorycard embed`.
 
 ### Session digest (`memorycard context`, `mem_context`)
 

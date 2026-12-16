@@ -142,6 +142,17 @@ commands:
                            in all; a subagent event (agent_id) is ignored;
                            prints nothing and exits 0 even on bad input (reason
                            on stderr)
+  session ingest --from claude-session-end
+                           read a SessionEnd hook event on stdin and keep the
+                           same memory for the session that ended, from its
+                           transcript: Claude Code's recap and the text the agent
+                           ended each turn with, the newest that fit in 8 KB,
+                           secrets redacted; a session that compacted keeps its
+                           summary and gets the turn ends since then after it;
+                           a headless session and one with fewer than 10 tool
+                           calls get none; never calls the embedder, so embed
+                           indexes it later; prints nothing and exits 0 even on
+                           bad input (reason on stderr)
   project                print the project the other commands resolve
   stats                    counts and embedding backlog; with a hosted provider
                            also the host that receives memory text and how many
