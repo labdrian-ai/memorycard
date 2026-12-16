@@ -17,6 +17,7 @@ The change: when a session ends, memorycard reads its transcript and saves one m
 - A Claude Code `SessionEnd` hook saves the episode, with no model call. ([session-episode-1](decisions.md))
 - The episode holds the text with which the agent ended each turn, capped, plus the session title and the recap Claude Code wrote when the transcript has them. ([session-episode-2](decisions.md))
 - The sessions that already ended get theirs too, as the last unit, tried first on a copy of the store. ([session-episode-3](decisions.md))
+- An episode lost to a write lock that another process holds on the store when the session ends is not retried: `session backfill` makes it while the transcript is on disk. The hook waits for the lock up to `busy_timeout` (5 s) and Claude Code kills it at 1.5 s; reproduced on 2026-12-16 with the lock held 8 s. ([session-episode-5](decisions.md))
 
 ## Proposed
 
@@ -35,7 +36,6 @@ Accepting the spec accepts these; the owner was not asked about each.
 
 - Before U3: a memory created while a hosted embedder is configured is marked for it, so a backfill run with `openai` or `gemini` would send the episodes of past sessions to that provider, while what an import brings in is held. Not asked yet.
 
-- A write lock that another process holds on the store when a session ends loses that session's episode: the hook waits for the lock up to `busy_timeout` (5 s), Claude Code kills it at 1.5 s, and nothing retries. Reproduced on 2026-12-16 on a scratch store with the lock held 8 s; the same transcript saved with no lock. Not asked yet.
 
 ## Out of scope
 
