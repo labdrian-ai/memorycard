@@ -19,4 +19,4 @@ Owner: Adrian Labrador (labdrian-ai).
 
 [product](product.md), [technology](technology.md), [skills](skills.md), and [works](works/), each work's decisions and spec; the first nine predate the playbook ([audit-2026-12-06-2](works/audit-2026-12-06/decisions.md)).
 
-Last audit: 2026-12-13, after work plugin-version-guard. Contradictions: 3, resolved: 3.
+Last audit: 2026-12-17, after work repeated-questions. Contradictions: 0, resolved: 0.
