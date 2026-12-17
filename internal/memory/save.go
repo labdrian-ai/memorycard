@@ -92,6 +92,11 @@ type SaveInput struct {
 	// capturing a learning again never overwrites an edit made to it.
 	KeepExisting bool
 
+	// KeepHeld stores the text without the mark of a hosted embedder, so the
+	// memory is held (held.go) whatever is configured. It is for a new version
+	// of a memory that is held already.
+	KeepHeld bool
+
 	// SkipNearDuplicate makes a save that would create a memory a no-op
 	// (ActionNearDuplicate) when an active memory of the project already says
 	// it (see repeated). It needs the vectors of EmbedInputs; without them it
@@ -401,7 +406,7 @@ func (s *Service) write(ctx context.Context, tx *sql.Tx, in SaveInput, hash, sta
 	}
 	// The mark goes in the transaction of the text: a hosted embedder may send
 	// what it marks, and a failed save leaves neither.
-	return id, ActionCreated, false, s.mark(ctx, tx, id)
+	return id, ActionCreated, false, s.markSaved(ctx, tx, id, in)
 }
 
 // restore reactivates archived memory id for a save stamped stamp, only when
@@ -452,7 +457,7 @@ func (s *Service) update(ctx context.Context, tx *sql.Tx, id int64, oldTitle, ol
 		return err
 	}
 	// The edited text is the one written under this configuration.
-	return s.mark(ctx, tx, id)
+	return s.markSaved(ctx, tx, id, in)
 }
 
 // normalize validates and cleans in for a single memory, size cap included.

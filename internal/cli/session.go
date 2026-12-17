@@ -231,19 +231,28 @@ func transcriptStart(path string) (time.Time, bool) {
 	return time.Time{}, false
 }
 
-// session runs "session <verb>". Only "ingest" exists.
+// session runs "session <verb>": "ingest", a hook, or "backfill".
 func (a *app) session(args []string) (code int) {
+	if len(args) > 0 && args[0] == "backfill" {
+		return a.backfill(args[1:])
+	}
 	if len(args) == 0 || args[0] != "ingest" {
-		fmt.Fprintln(a.err, "usage: memorycard session ingest --from claude-postcompact")
+		fmt.Fprintln(a.err, "usage: memorycard session ingest --from claude-postcompact|claude-session-end\n       "+backfillUsage)
 		return 2
 	}
 	fs := a.flags("session ingest")
-	from := fs.String("from", "", "hook event format: claude-postcompact")
+	from := fs.String("from", "", "hook event format: claude-postcompact or claude-session-end")
 	if fs.Parse(args[1:]) != nil {
 		return 2
 	}
-	if *from != "claude-postcompact" {
-		fmt.Fprintf(a.err, "unknown --from %q (want claude-postcompact)\n", *from)
+	var ingest func(context.Context) error
+	switch *from {
+	case "claude-postcompact":
+		ingest = a.ingest
+	case "claude-session-end":
+		ingest = a.episode
+	default:
+		fmt.Fprintf(a.err, "unknown --from %q (want claude-postcompact or claude-session-end)\n", *from)
 		return 2
 	}
 	// A hook must never fail the session: every error below ends in exit 0.
@@ -253,10 +262,37 @@ func (a *app) session(args []string) (code int) {
 			code = 0
 		}
 	}()
-	if err := a.ingest(context.Background()); err != nil {
+	if err := ingest(context.Background()); err != nil {
 		fmt.Fprintf(a.err, "session ingest skipped: %v\n", err)
 	}
 	return 0
+}
+
+// projectOf is the project of a hook event's cwd, a worktree being its main
+// checkout's. MEMORYCARD_PROJECT wins.
+func (a *app) projectOf(cwd string) string {
+	proj := a.getenv("MEMORYCARD_PROJECT")
+	if cwd != "" {
+		return project.ResolveMain(cwd, proj)
+	}
+	if proj == "" {
+		return a.project()
+	}
+	return proj
+}
+
+// sessionTitle is the title of a session's memory; what may be empty.
+func sessionTitle(start time.Time, proj, what string) string {
+	title := fmt.Sprintf("Session %s · %s", start.Format("2006-01-02"), proj)
+	if what != "" {
+		title += " · " + what
+	}
+	return title
+}
+
+// dateLine is the first line of the body of a session's memory.
+func dateLine(start time.Time, ev hookEvent) string {
+	return fmt.Sprintf("Date: %s · cwd: %s · transcript: %s", start.Format(time.RFC3339), ev.CWD, ev.TranscriptPath)
 }
 
 // ingest saves the compact summary of one PostCompact event as the session's
@@ -286,20 +322,11 @@ func (a *app) ingest(ctx context.Context) error {
 	if !ok {
 		start = time.Now().UTC().Truncate(time.Second)
 	}
-	proj := a.getenv("MEMORYCARD_PROJECT")
-	if ev.CWD != "" {
-		proj = project.ResolveMain(ev.CWD, proj)
-	} else if proj == "" {
-		proj = a.project()
-	}
+	proj := a.projectOf(ev.CWD)
 
 	body, request := summaryBody(summary)
-	title := fmt.Sprintf("Session %s · %s", start.Format("2006-01-02"), proj)
-	if request = cutRunes(request, titleRunes); request != "" {
-		title += " · " + request
-	}
-	dateLine := fmt.Sprintf("Date: %s · cwd: %s · transcript: %s", start.Format(time.RFC3339), ev.CWD, ev.TranscriptPath)
-	body = cutBytes(memory.RedactSecrets(dateLine+"\n\n"+body), memory.HardCapBytes)
+	title := sessionTitle(start, proj, cutRunes(request, titleRunes))
+	body = cutBytes(memory.RedactSecrets(dateLine(start, ev)+"\n\n"+body), memory.HardCapBytes)
 
 	svc, _, closeDB, err := a.open()
 	if err != nil {

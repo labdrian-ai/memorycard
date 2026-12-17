@@ -14,7 +14,8 @@ import (
 // destination is held: embedding it would send its text to a service nobody
 // agreed to send it to. That covers what was stored before the provider was
 // chosen, with ollama or no embedder between two uses, for another model or
-// server, and what an import brought in. A held memory is not sent until
+// server, what an import brought in, and the episodes of past sessions
+// (SavePast). A held memory is not sent until
 // SendStored is called, not even by its id: a save that changes nothing
 // returns the id of an old memory. New and edited memories, and queries, are
 // sent. A missing mark holds, so a failure to write one fails closed. A
@@ -162,6 +163,16 @@ func (s *Service) mark(ctx context.Context, tx *sql.Tx, id int64) error {
 	_, err := tx.ExecContext(ctx,
 		`insert or replace into embed_marks(memory_id, model, host) values (?,?,?)`, id, model, host)
 	return err
+}
+
+// markSaved is mark for the text in saved as memory id, unless in keeps the
+// memory held.
+func (s *Service) markSaved(ctx context.Context, tx *sql.Tx, id int64, in SaveInput) error {
+	if in.KeepHeld {
+		_, err := tx.ExecContext(ctx, `delete from embed_marks where memory_id = ?`, id)
+		return err
+	}
+	return s.mark(ctx, tx, id)
 }
 
 // HeldCount is how many memories plain embed leaves out and SendStored would

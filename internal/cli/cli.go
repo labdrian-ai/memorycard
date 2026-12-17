@@ -142,6 +142,34 @@ commands:
                            in all; a subagent event (agent_id) is ignored;
                            prints nothing and exits 0 even on bad input (reason
                            on stderr)
+  session ingest --from claude-session-end
+                           read a SessionEnd hook event on stdin and keep the
+                           same memory for the session that ended, from its
+                           transcript: Claude Code's recap and the text the agent
+                           ended each turn with, the newest that fit in 8 KB,
+                           secrets redacted; a session that compacted keeps its
+                           summary and gets the turn ends since then after it;
+                           a headless session and one with fewer than 10 tool
+                           calls get none; never calls the embedder, so embed
+                           indexes it later; prints nothing and exits 0 even on
+                           bad input (reason on stderr)
+  session backfill [--dry-run] [--dir DIR ...]
+                           save the episode that --from claude-session-end makes,
+                           for each past session whose transcript is on disk
+                           under DIR/projects (DIR is a Claude Code config
+                           directory, repeatable; default $CLAUDE_CONFIG_DIR, else
+                           ~/.claude), dated when the session ran; the project
+                           is that of the last directory the session worked in
+                           that still exists, not MEMORYCARD_PROJECT, and when
+                           none exists the directory is listed with the project
+                           it gets, which a .memorycard file in a directory above
+                           it changes; a session is left out when a memory has its key (session/<id>, in any project, also
+                           archived or superseded) and when its transcript was
+                           written in the last 24 hours, since it may be open;
+                           prints the episodes per project and why the other
+                           sessions got none; --dry-run prints that and saves
+                           nothing; never calls the embedder, so embed indexes
+                           them; with a hosted provider they are held
   project                print the project the other commands resolve
   stats                    counts and embedding backlog; with a hosted provider
                            also the host that receives memory text and how many
@@ -156,8 +184,8 @@ commands:
                            when the provider limits requests (not for an
                            exhausted credit or quota); with a hosted provider
                            it does not send the memories saved or imported
-                           while it was not the configured one, and says how
-                           many are held; it keeps a vector of an openai: or
+                           while it was not the configured one, nor the episodes
+                           of session backfill, and says how many are held; it keeps a vector of an openai: or
                            gemini: model (also one a local server made), and
                            every vector when the embedder is hosted, unless
                            --send-stored is given or the memory is edited,
@@ -729,7 +757,7 @@ func (a *app) embed(ctx context.Context, svc *memory.Service, emb embed.Embedder
 		if held, err := svc.HeldCount(ctx); err != nil {
 			return a.fail(err)
 		} else if held > 0 {
-			fmt.Fprintf(a.out, "held: %d memories are not sent: they were saved or imported without %s at %s configured, or have vectors of another model; `memorycard embed --send-stored` sends them\n",
+			fmt.Fprintf(a.out, "held: %d memories are not sent: they were saved or imported without %s at %s configured, are episodes of past sessions, or have vectors of another model; `memorycard embed --send-stored` sends them\n",
 				held, emb.Model(), embed.Host(emb))
 		}
 	} else if kept, err := svc.ProtectedCount(ctx); err != nil {
