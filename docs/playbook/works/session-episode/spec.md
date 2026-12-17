@@ -19,6 +19,8 @@ The change: when a session ends, memorycard reads its transcript and saves one m
 - The sessions that already ended get theirs too, as the last unit, tried first on a copy of the store. ([session-episode-3](decisions.md))
 - An episode lost to a write lock that another process holds on the store when the session ends is not retried: `session backfill` makes it while the transcript is on disk. The hook waits for the lock up to `busy_timeout` (5 s) and Claude Code kills it at 1.5 s; reproduced on 2026-12-16 with the lock held 8 s. ([session-episode-5](decisions.md))
 
+- The episodes of past sessions are held for a hosted embedding provider, also when it is already configured: `embed --send-stored` sends them. ([session-episode-6](decisions.md))
+
 ## Proposed
 
 Accepting the spec accepts these; the owner was not asked about each.
@@ -31,11 +33,6 @@ Accepting the spec accepts these; the owner was not asked about each.
 - **The hook does not embed**, because it has 1.5 seconds. The `embed` that already runs at session start gives the episode its vector.
 - **A past session's episode is dated the day of the session**, so a search by date finds it and the digest does not show it as recent.
 - **If search gets worse, the load waits.** When a gold set loses a hit with the past episodes in the copy, the owner sees the numbers before anything is loaded into their store.
-
-## Open
-
-- Before U3: a memory created while a hosted embedder is configured is marked for it, so a backfill run with `openai` or `gemini` would send the episodes of past sessions to that provider, while what an import brings in is held. Not asked yet.
-
 
 ## Out of scope
 
