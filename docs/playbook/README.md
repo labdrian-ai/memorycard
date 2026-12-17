@@ -5,7 +5,7 @@ Owner: Adrian Labrador (labdrian-ai).
 
 ## Open work
 
-- [repeated-questions](works/repeated-questions/spec.md): accepted on 2026-12-17, branch `feat/repeated-questions`. Next: U3, closing a topic; the digest line was dropped.
+- [repeated-questions](works/repeated-questions/spec.md): accepted on 2026-12-17, branch `feat/repeated-questions`. U1 and U2 built; U3 postponed, the digest line dropped. Next: close the work.
 - [session-episode](works/session-episode/spec.md): installed as `v0.8.0`; two checks are left in its spec.
 - [embed-providers](works/embed-providers/spec.md): U6 and two faults are left in its spec.
 - [topic-index](works/topic-index/spec.md): the hook, on the local branch `feat/topic-index-hook`, waits for Adrian Labrador (issue #41).

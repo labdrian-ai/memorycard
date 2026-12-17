@@ -1,6 +1,6 @@
 # repeated-questions
 
-Status: Accepted on 2026-12-17 ([repeated-questions-4](decisions.md)). Next: U3.
+Status: Accepted on 2026-12-17 ([repeated-questions-4](decisions.md)). U3 postponed and U4 dropped ([repeated-questions-7](decisions.md), [repeated-questions-5](decisions.md)). Next: close the work, then the owner runs `repeats` by hand on daylis and coopera.
 
 Delivery: one branch and one pull request per work, `feat/repeated-questions` (the default of [technology](../../technology.md)). No issue comes before it ([repeated-questions-3](decisions.md)).
 
@@ -83,7 +83,7 @@ Each is built after the one before it, test first and seen failing.
 |---|---|---|---|
 | U1 | `repeats` lists the question topics | Tests of the word rule, the minimum, the two days and one project; of the memories of a topic, in order, without the digest lines of a `context` event; on a copy of A it lists exactly the topics of 7 and 3; on a copy of B, none | Done on 2026-12-17. On the copies: A lists `q378` (7 questions on 2 days, 30 memories returned) and `q402` (3 on 2 days, 11), both of `coopera`; B none; neither copy gained an event. An event of project `""` is no question; the common words are those of the measurement scripts, and accents fold as in search (`foldAccents`), which gave the same topics and fact groups on both copies as the scripts' folding. |
 | U2 | `repeats` lists the fact topics | Tests, a skipped learning that counts for its memory included; every group on both copies is read, and the values are kept only if each states one fact; otherwise the owner chooses again | Done on 2026-12-17. On the copies: A lists 13 fact topics (largest 4), B 20 (largest 9, the `CONT` fact); neither copy gained an event. 6 of the 33 mix facts; the owner kept 0.5 ([repeated-questions-6](decisions.md)). Groups are cliques built from the best linked pair down, ties by lower ids; memories of project `""` are left out. The measurement script with those two changes gives the same 13 and 20 (it gave 12 and 19 before). |
-| U3 | `repeats --close` | Tests of `no`, of `skill` coming back, of an unknown id; `usage` gives the same figures per memory before and after a close | Pending |
+| U3 | `repeats --close` | Tests of `no`, of `skill` coming back, of an unknown id; `usage` gives the same figures per memory before and after a close | Postponed ([repeated-questions-7](decisions.md)) |
 | U4 | The line in the digest | Tests; the digest with no open topic is identical to the base build's; the time of `context` on both copies, base and branch, is measured; live in Claude Code with a scratch store | Dropped ([repeated-questions-5](decisions.md)) |
 
 Every unit also updates the usage text and `README.md`, and passes `go vet ./...`, `go test ./...` and `CGO_ENABLED=0 go build ./cmd/memorycard`.
