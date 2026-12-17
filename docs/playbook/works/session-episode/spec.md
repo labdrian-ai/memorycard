@@ -1,6 +1,6 @@
 # session-episode
 
-Status: Accepted on 2026-12-16 ([session-episode-4](decisions.md)). Branch: `feat/session-episode`. U1 to U3 are built. U4 waits for the owner's go.
+Status: Accepted on 2026-12-16 ([session-episode-4](decisions.md)). Branch: `feat/session-episode`. U1 to U4 are done.
 
 Learned: 2026-12-16
 
@@ -91,7 +91,7 @@ Each fits one short session. U2 and U3 need U1; U4 needs U3.
 | U1 | `memorycard session ingest --from claude-session-end` reads a `SessionEnd` event and saves the episode. | Tests written first and seen failing, on fixtures shaped like real transcripts: turn ends in order and capped; the title with and without Claude Code's; the recap; an API error left out; a session that compacted; a headless and a short session save nothing; a second run updates the same id; an unreadable transcript exits 0. `--from claude-postcompact` answers as the base build. On a store copy, the largest transcript on disk is ingested in under 1 s. | Done on 2026-12-16. The largest (179 MB) took 0.14 to 0.16 s, on a copy flushed to disk first. Over the 226 transcripts of the last 14 days it made 163 episodes, and a second run changed nothing. |
 | U2 | The plugin runs it on `SessionEnd`. | Live, with the plugin from the checkout and a scratch `MEMORYCARD_DB` ([audit-2026-12-10-2](../audit-2026-12-10/decisions.md)): a session with work closed by `/clear` leaves one episode, one closed by exiting leaves another, and both have a vector after the next session start. | Done on 2026-12-16. The hook took 17 ms on `/clear` and 35 ms on `/exit`. A session that compacted kept its summary and got the later turn end after it. |
 | U3 | `memorycard session backfill` makes the episodes of the transcripts on disk, with a dry run that counts them per project. | Tests: an episode is dated the session's day; a session that has a summary is untouched; a second run creates nothing. `mc-accept` on `gold`, `gold2`, `gold3` and `gold5`, on a `.backup` copy with the past episodes loaded and embedded against the same copy without them; the numbers are written in this spec. | Done on 2026-12-17. No gold question ranks lower with the past episodes (see Measured). |
-| U4 | The past sessions are loaded into the owner's store. | On the owner's go, after a `.backup` of the store: the count created equals the dry run's, and a search by date on an old session's day returns its episode. | Pending |
+| U4 | The past sessions are loaded into the owner's store. | On the owner's go, after a `.backup` of the store: the count created equals the dry run's, and a search by date on an old session's day returns its episode. | Done on 2026-12-17 ([session-episode-7](decisions.md)). 297 created, as the dry run said, and a second dry run found none left; a search on 2026-10-25 returns that day's episode. The store before the load: `~/memorycard-lab/backups/memory-before-session-backfill-2026-12-17.db`. |
 
 ## Done when
 
