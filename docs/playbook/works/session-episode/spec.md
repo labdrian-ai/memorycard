@@ -1,6 +1,6 @@
 # session-episode
 
-Status: Accepted on 2026-12-16 ([session-episode-4](decisions.md)). Branch: `feat/session-episode`. U1 and U2 are built.
+Status: Accepted on 2026-12-16 ([session-episode-4](decisions.md)). Branch: `feat/session-episode`. U1 to U3 are built. U4 waits for the owner's go.
 
 Learned: 2026-12-16
 
@@ -63,6 +63,25 @@ Of the transcripts modified in the last 14 days:
 
 Of all the transcripts still on disk: 308 interactive sessions with 10 or more tool calls are without a summary, the oldest from 2026-08-11. `cleanupPeriodDays` is 365 in `~/.claude` and unset in the `playbook` instance, where Claude Code deletes a transcript after 30 days (the default, checked in https://code.claude.com/docs/en/claude-directory); its oldest one is from 2026-11-20.
 
+### U3, on 2026-12-17
+
+`session backfill` over the three Claude Code config directories on the owner's machine (587 transcripts), on a `.backup` copy of the store: 297 episodes in 6 s, the same as its dry run, and a second run created none. Of the other 290 sessions, 60 already had a memory, 101 are headless, 106 have fewer than 10 tool calls, 1 said nothing and 22 had written in the last 24 hours. `embed` took 25 minutes for the 297, with `bge-m3` on the CPU.
+
+- 24 hours is how long a transcript is taken to be of a session still open: of the 369 interactive sessions with 10 or more tool calls, 44% went on after an hour of silence, 29% after six hours, 8% after a day and 1% after three days.
+- 5 episodes are of sessions whose directories are all gone, worktrees under `~/labdrian-sdd-overlay-worktrees/`. They are filed under the worktrees' names (4 projects) unless a `.memorycard` file in that directory names the project before the run.
+- 217 of the 297 come from the `playbook` instance, where Claude Code deletes a transcript after 30 days.
+
+`mc-accept` (`-include-old=false -project @target -hybrid`), in percent, the copy without the episodes against the same copy with them embedded:
+
+| Set | Questions | hit@1 | hit@3 | hit@5 | hit@10 | MRR |
+|---|---|---|---|---|---|---|
+| `gold` | 60 | 63 → 63 | 78 → 78 | 82 → 82 | 88 → 88 | 0.71 → 0.71 |
+| `gold2` | 40 | 63 → 63 | 70 → 73 | 80 → 80 | 85 → 85 | 0.68 → 0.68 |
+| `gold3` | 90 | 78 → 78 | 90 → 90 | 91 → 91 | 91 → 92 | 0.84 → 0.84 |
+| `gold5` | 40 | 75 → 75 | 83 → 83 | 83 → 83 | 90 → 90 | 0.80 → 0.80 |
+
+Question by question (`-misses`), none of the 230 ranks lower and 3 rank higher.
+
 ## Units
 
 Each fits one short session. U2 and U3 need U1; U4 needs U3.
@@ -71,7 +90,7 @@ Each fits one short session. U2 and U3 need U1; U4 needs U3.
 |---|---|---|---|
 | U1 | `memorycard session ingest --from claude-session-end` reads a `SessionEnd` event and saves the episode. | Tests written first and seen failing, on fixtures shaped like real transcripts: turn ends in order and capped; the title with and without Claude Code's; the recap; an API error left out; a session that compacted; a headless and a short session save nothing; a second run updates the same id; an unreadable transcript exits 0. `--from claude-postcompact` answers as the base build. On a store copy, the largest transcript on disk is ingested in under 1 s. | Done on 2026-12-16. The largest (179 MB) took 0.14 to 0.16 s, on a copy flushed to disk first. Over the 226 transcripts of the last 14 days it made 163 episodes, and a second run changed nothing. |
 | U2 | The plugin runs it on `SessionEnd`. | Live, with the plugin from the checkout and a scratch `MEMORYCARD_DB` ([audit-2026-12-10-2](../audit-2026-12-10/decisions.md)): a session with work closed by `/clear` leaves one episode, one closed by exiting leaves another, and both have a vector after the next session start. | Done on 2026-12-16. The hook took 17 ms on `/clear` and 35 ms on `/exit`. A session that compacted kept its summary and got the later turn end after it. |
-| U3 | `memorycard session backfill` makes the episodes of the transcripts on disk, with a dry run that counts them per project. | Tests: an episode is dated the session's day; a session that has a summary is untouched; a second run creates nothing. `mc-accept` on `gold`, `gold2`, `gold3` and `gold5`, on a `.backup` copy with the past episodes loaded and embedded against the same copy without them; the numbers are written in this spec. | Pending |
+| U3 | `memorycard session backfill` makes the episodes of the transcripts on disk, with a dry run that counts them per project. | Tests: an episode is dated the session's day; a session that has a summary is untouched; a second run creates nothing. `mc-accept` on `gold`, `gold2`, `gold3` and `gold5`, on a `.backup` copy with the past episodes loaded and embedded against the same copy without them; the numbers are written in this spec. | Done on 2026-12-17. No gold question ranks lower with the past episodes (see Measured). |
 | U4 | The past sessions are loaded into the owner's store. | On the owner's go, after a `.backup` of the store: the count created equals the dry run's, and a search by date on an old session's day returns its episode. | Pending |
 
 ## Done when
