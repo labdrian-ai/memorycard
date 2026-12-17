@@ -1,6 +1,6 @@
 # repeated-questions
 
-Status: Accepted on 2026-12-17 ([repeated-questions-4](decisions.md)). Next: U1.
+Status: Accepted on 2026-12-17 ([repeated-questions-4](decisions.md)). Next: U2.
 
 Delivery: one branch and one pull request per work, `feat/repeated-questions` (the default of [technology](../../technology.md)). No issue comes before it ([repeated-questions-3](decisions.md)).
 
@@ -80,7 +80,7 @@ Each is built after the one before it, test first and seen failing.
 
 | Unit | Result | Check | State |
 |---|---|---|---|
-| U1 | `repeats` lists the question topics | Tests of the word rule, the minimum, the two days and one project; of the memories of a topic, in order, without the digest lines of a `context` event; on a copy of A it lists exactly the topics of 7 and 3; on a copy of B, none | Pending |
+| U1 | `repeats` lists the question topics | Tests of the word rule, the minimum, the two days and one project; of the memories of a topic, in order, without the digest lines of a `context` event; on a copy of A it lists exactly the topics of 7 and 3; on a copy of B, none | Done on 2026-12-17. On the copies: A lists `q378` (7 questions on 2 days, 30 memories returned) and `q402` (3 on 2 days, 11), both of `coopera`; B none; neither copy gained an event. An event of project `""` is no question; the common words are those of the measurement scripts, and accents fold as in search (`foldAccents`), which gave the same topics and fact groups on both copies as the scripts' folding. |
 | U2 | `repeats` lists the fact topics | Tests, a skipped learning that counts for its memory included; every group on both copies is read, and the values are kept only if each states one fact; otherwise the owner chooses again | Pending |
 | U3 | `repeats --close` | Tests of `no`, of `skill` coming back, of an unknown id; `usage` gives the same figures per memory before and after a close | Pending |
 | U4 | The line in the digest | Tests; the digest with no open topic is identical to the base build's; the time of `context` on both copies, base and branch, is measured; live in Claude Code with a scratch store | Pending |

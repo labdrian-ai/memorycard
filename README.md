@@ -227,6 +227,30 @@ the first 1500 characters of the body.
   not call the embedder. It needs the embedder on, because the configured model
   says which vectors to compare.
 
+### Repeats (`memorycard repeats`)
+
+`memorycard repeats [--project P] [--limit N]` lists the question topics of a
+project: what agents keep asking about. A question is a `search`, or a `context`
+with a query, logged for a project (a search over every project is of none and is
+left out). Its words are the lower-case, accent-folded words of the text, with a
+final `s` dropped from words over 4 letters and a fixed list of common English
+and Spanish words left out. Two questions of one project are linked when they
+share at least 2 words and at least 0.4 of the words of the shorter one; linked
+questions are joined in chains, so A and C are one topic when A links B and B
+links C.
+
+A topic is shown only with 3 or more questions on 2 or more UTC days, so the
+burst of one session is not one. It is of one project, and has an id (`q` and the
+event id of its oldest question), its questions oldest first, the words held by
+more than half of them, and the active memories its questions returned, most
+returned first. The digest lines of a `context` event are not returned memories,
+and a memory counts once per question.
+
+- `--project` defaults to the project the other commands resolve; `""` covers
+  every project, each topic still of one project. `--limit` shows 20 topics, the
+  largest first; `0` shows all.
+- Read-only: it changes nothing, adds no event and never calls the embedder.
+
 ### Names (`memorycard names`)
 
 `memorycard names [--project P]` counts the names the active memories of a
