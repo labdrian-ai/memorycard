@@ -434,7 +434,8 @@ ignored. Only a bad `--from` or a missing verb exits 2.
   or the ingest time (UTC) when it cannot be read.
 - Project: resolved from `cwd`; inside a git worktree it is the main checkout's
   project. `MEMORYCARD_PROJECT` still wins.
-- Secrets are replaced by `[REDACTED]` on `session ingest` only: values of
+- Secrets are replaced by `[REDACTED]` on `session ingest` and `session
+  backfill` only: values of
   KEY/PASSWORD/SECRET/TOKEN assignments, `Bearer` tokens, `ghp_`/`gho_`/
   `github_pat_`, `sk-` and AWS `AKIA` keys, JWTs, PEM blocks and `user:pass@`
   in URLs.
@@ -463,12 +464,51 @@ leaves one too. It prints nothing and always exits 0.
 - A session that compacted keeps its compaction summary, and the turn ends since
   the last compaction go after it, 8 KB at most. When the same session ends
   again, the memory is updated in place.
-- A memory under the session's key is left as it is when it is archived or
-  superseded, when something else wrote it (`mem_session`), and when a hosted
-  provider holds it back, since an edit would send its whole text.
+- The memory under the session's key is looked up in the session's project
+  first, then in the others, and updated where it is. It is left as it is when
+  it is archived or superseded, when something else wrote it (`mem_session`), and
+  when it is a compaction summary a hosted provider holds back, since an edit
+  would send its whole text. An episode that is held is made again and stays
+  held.
 - Project and redaction are as above. It does not call the embedder, because
   Claude Code gives a SessionEnd hook 1.5 s: the memory has no vector until a
   catch-up or `memorycard embed`.
+
+### Past sessions (`memorycard session backfill`)
+
+`memorycard session backfill [--dry-run] [--dir DIR ...]` saves the same episode
+for the sessions that ended before the hook was there, or whose hook could not
+write, from the transcripts Claude Code still has on disk.
+
+```sh
+memorycard session backfill --dry-run   # count them per project, save nothing
+memorycard session backfill
+memorycard embed                        # index them
+```
+
+- Where: `DIR/projects/*/*.jsonl`. `DIR` is a Claude Code config directory and
+  may be given more than once; the default is `$CLAUDE_CONFIG_DIR`, else
+  `~/.claude`. A `DIR` with no `projects` directory exits 1 before anything is
+  saved.
+- Which sessions: those the hook would save, except one that already has a
+  memory under `session/<id>` (in any project, also archived or superseded) and
+  one whose transcript was written in the last 24 hours, which may still be
+  open. It never changes a memory, so a second run creates nothing.
+- Date: the memory is created when the session started and last updated when the
+  agent last wrote in it, so `--since` and `--until` find it on its day and the
+  digest sorts it by that date, not by the day of the backfill.
+- Project: resolved from the last directory the session worked in that still
+  exists. `MEMORYCARD_PROJECT` is not applied, since the sessions are of many
+  projects. When none of a session's directories exists, such as a removed
+  worktree, the last one resolves as any missing directory does, usually to its
+  own name: the output lists those directories with the project their episodes
+  get. To file them under another, put a `.memorycard` file with its name in a
+  directory above them before the run.
+- Output: the episodes per project, and how many sessions got none for each
+  reason. An unreadable transcript is named on stderr and the run goes on.
+- It does not call the embedder. With a hosted provider the episodes are held,
+  also when the provider is already configured: `memorycard embed --send-stored`
+  sends them.
 
 ### Session digest (`memorycard context`, `mem_context`)
 
@@ -608,7 +648,7 @@ your agent instructions (`CLAUDE.md`, `AGENTS.md`) is enough to start:
 
 With `MEMORYCARD_EMBED_PROVIDER=openai`, memorycard sends the text of memories and your search queries to the OpenAI embeddings API. Any OpenAI-compatible server works through `MEMORYCARD_EMBED_URL`, for example ollama's own at `http://localhost:11434/v1`. `OPENAI_API_KEY` is read only at the official URL, so it never reaches another server. With `gemini`, memorycard sends them to the Gemini API in the same way; on the free tier Google uses the content to improve its products, so use a project with active billing. What is sent is redacted with the same patterns as `session ingest`: a credential in a memory or a query is replaced by `[REDACTED]` before the request, whichever way the text is cut into windows. Detection is by shape, so a credential it does not recognise is sent. A memory over 64 KB is stored in parts and each is redacted alone, so a credential cut between two parts, or by the title an import derives for them, may be sent too. The stored text is not changed. ollama, wherever its URL points, and a provider at a loopback URL get the text as it is. Vectors are stored under the model `openai:<model>` or `gemini:<model>` (with `@<dim>` when a dimension is set), so switching provider needs `memorycard embed`. Between two ollama models, or from ollama to a local OpenAI-compatible server, that replaces the vectors. A stored `openai:` or `gemini:` vector is kept, also when a local server made it, and so is an ollama vector when the new embedder is hosted: they are replaced only by `memorycard embed --send-stored`, or by an edit of the memory's text (see below). Whoever changes the model of a local OpenAI-compatible server runs `--send-stored` once. A failed request makes search fall back to words. When the provider limits requests (HTTP 429), `memorycard embed` waits and retries, up to six tries and never more than five minutes for one wait, except when the credit, the spend limit or the quota is exhausted; `save` and `search` never wait, and what was not embedded stays pending. The published benchmark numbers were measured with `bge-m3` only.
 
-**Memories saved without the hosted provider are not sent.** Saving or editing a memory while a hosted provider (`openai` or `gemini`, unless its URL is a loopback address) is configured marks it for that model and host. A memory without the mark of the current model and host is held: it stays on your machine. That covers what was stored before you chose the provider, what you saved with ollama or with `MEMORYCARD_EMBED=off` between two uses, what was saved for another model or another server, and what `import engram` brought in (the import says how many are held). `memorycard embed`, the catch-up of `capture` and `session ingest`, and the plugin's `embed` at session start leave held memories out, and `embed` says how many there are. Memories saved or edited while the provider is configured, and queries, are sent; a pin, an archive or a restore changes no mark, only an edit of the text does, and an edit made with another configuration removes the mark. `memorycard embed --send-stored` prints how many are held and which host and model receive them, then sends what was stored when it started; a memory saved or edited while it runs follows the rule above. It asks nothing, the command is the step, and it writes no mark, so an interrupted run leaves the rest held. Only active memories are sent: an archived or superseded one is not, since search never reads it, and `--send-stored` does not count it. `memorycard stats` shows the host that receives memory text and how many memories are held. Memories that already have a vector of another model are left out in the same way: `embed` says how many, `--send-stored` replaces them, and with ollama it prints how many vectors of a hosted model it replaces, and sends nothing to a hosted provider. A text `capture` finds already stored is not sent again. If a mark is missing for any reason the memory is held. With `ollama`, or a loopback URL, nothing is held.
+**Memories saved without the hosted provider are not sent.** Saving or editing a memory while a hosted provider (`openai` or `gemini`, unless its URL is a loopback address) is configured marks it for that model and host. A memory without the mark of the current model and host is held: it stays on your machine. That covers what was stored before you chose the provider, what you saved with ollama or with `MEMORYCARD_EMBED=off` between two uses, what was saved for another model or another server, what `import engram` brought in (the import says how many are held), and the episodes of past sessions that `session backfill` made. `memorycard embed`, the catch-up of `capture` and `session ingest`, and the plugin's `embed` at session start leave held memories out, and `embed` says how many there are. Memories saved or edited while the provider is configured, and queries, are sent; a pin, an archive or a restore changes no mark, only an edit of the text does, and an edit made with another configuration removes the mark. `memorycard embed --send-stored` prints how many are held and which host and model receive them, then sends what was stored when it started; a memory saved or edited while it runs follows the rule above. It asks nothing, the command is the step, and it writes no mark, so an interrupted run leaves the rest held. Only active memories are sent: an archived or superseded one is not, since search never reads it, and `--send-stored` does not count it. `memorycard stats` shows the host that receives memory text and how many memories are held. Memories that already have a vector of another model are left out in the same way: `embed` says how many, `--send-stored` replaces them, and with ollama it prints how many vectors of a hosted model it replaces, and sends nothing to a hosted provider. A text `capture` finds already stored is not sent again. If a mark is missing for any reason the memory is held. With `ollama`, or a loopback URL, nothing is held.
 
 An invalid embedder configuration (an unknown `MEMORYCARD_EMBED_PROVIDER`, a missing API key, or a bad `MEMORYCARD_EMBED_DIM`) does not stop memorycard: it works by text, as with `MEMORYCARD_EMBED=off`, and says why on stderr, in `stats` and in the warning `embedding pending: <reason>` of a save. `embed` and `duplicates` fail with the reason.
 

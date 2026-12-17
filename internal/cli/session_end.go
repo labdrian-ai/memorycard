@@ -36,6 +36,8 @@ type facts struct {
 	recap       string
 	aiTitle     string
 	customTitle string
+	cwds        []string  // the working directories of the session, in order
+	lastAt      time.Time // when the agent last wrote something
 }
 
 var (
@@ -65,6 +67,8 @@ type transcriptRecord struct {
 	Type        string          `json:"type"`
 	Subtype     string          `json:"subtype"`
 	Entrypoint  string          `json:"entrypoint"`
+	CWD         string          `json:"cwd"`
+	Timestamp   string          `json:"timestamp"`
 	IsSidechain bool            `json:"isSidechain"`
 	IsAPIError  bool            `json:"isApiErrorMessage"`
 	Content     json.RawMessage `json:"content"`
@@ -140,6 +144,9 @@ func (f *facts) add(line []byte) {
 		if f.entrypoint == "" {
 			f.entrypoint = rec.Entrypoint
 		}
+		if rec.CWD != "" && (len(f.cwds) == 0 || f.cwds[len(f.cwds)-1] != rec.CWD) {
+			f.cwds = append(f.cwds, rec.CWD)
+		}
 		var blocks []struct {
 			Type string `json:"type"`
 			Text string `json:"text"`
@@ -158,7 +165,13 @@ func (f *facts) add(line []byte) {
 		}
 		// An API error, such as a usage limit, and "No response requested." are
 		// written as assistant messages too; neither is something the agent said.
-		if rec.Message.StopReason != "end_turn" || rec.IsAPIError || rec.Message.Model == "<synthetic>" {
+		if rec.IsAPIError || rec.Message.Model == "<synthetic>" {
+			return
+		}
+		if t, err := time.Parse(time.RFC3339Nano, rec.Timestamp); err == nil && t.After(f.lastAt) {
+			f.lastAt = t.UTC().Truncate(time.Second)
+		}
+		if rec.Message.StopReason != "end_turn" {
 			return
 		}
 		if t := clean(strings.Join(texts, "\n\n")); t != "" {
@@ -238,6 +251,30 @@ func (f *facts) what() string {
 	return cutRunes(strings.TrimSpace(strings.TrimLeft(firstLine(text), "#")), titleRunes)
 }
 
+// noEpisode says why the session gets no episode, or nothing when it gets one.
+func (f *facts) noEpisode() string {
+	switch {
+	case f.entrypoint != "cli" && f.entrypoint != "":
+		return reasonHeadless
+	case f.toolCalls < episodeToolCalls:
+		return reasonShort
+	case f.entrypoint == "" || (f.recap == "" && len(f.turnEnds) == 0):
+		return reasonSilent
+	}
+	return ""
+}
+
+// memoryOf is the title and body of the episode of the session ev names, which
+// is of project proj and started at start.
+func (f *facts) memoryOf(proj string, start time.Time, ev hookEvent) (title, body string) {
+	body = cutBytes(memory.RedactSecrets(dateLine(start, ev)), episodeBytes)
+	if f.recap != "" {
+		body += cutBytes("\n\n## Recap\n"+f.recap, episodeBytes-len(body))
+	}
+	body += turnEndSections(f.turnEnds, "##", episodeBytes-len(body))
+	return sessionTitle(start, proj, memory.RedactSecrets(f.what())), body
+}
+
 // episode saves the memory of the session one SessionEnd event closes. It does
 // not embed: Claude Code gives the hook 1.5 seconds, and the embed that runs at
 // the next session start indexes it.
@@ -260,7 +297,7 @@ func (a *app) episode(ctx context.Context) error {
 	if err != nil {
 		return fmt.Errorf("unreadable transcript: %w", err)
 	}
-	if f.entrypoint != "cli" || f.toolCalls < episodeToolCalls || (f.recap == "" && len(f.turnEnds) == 0) {
+	if f.noEpisode() != "" {
 		return nil
 	}
 
@@ -278,14 +315,20 @@ func (a *app) episode(ctx context.Context) error {
 	if err != nil {
 		return err
 	}
+	if found {
+		// The session may have been filed from another directory than this one.
+		in.Project = old.Project
+	}
 	switch {
 	case !found:
-	case old.Status != "active" || old.Held:
-		// A save would restore what was archived, and an edit would mark the
-		// whole text of a held memory for the hosted provider.
-		return nil
+	case old.Status != "active":
+		return nil // a save would restore what was archived
 	case episodeStart.MatchString(old.Body):
-		// An earlier end of this session made it, so it is made again.
+		// An earlier end of this session, or a backfill, made it, so it is made
+		// again, and stays held if it was.
+		in.KeepHeld = old.Held
+	case old.Held:
+		return nil // an edit would mark its whole text for the hosted provider
 	case f.compacted && strings.HasPrefix(old.Body, "Date: "):
 		body, ok := withTurnEnds(old.Body, f.turnEnds[f.compactedAt:])
 		if !ok {
@@ -302,12 +345,7 @@ func (a *app) episode(ctx context.Context) error {
 	if !ok {
 		start = time.Now().UTC().Truncate(time.Second)
 	}
-	body := cutBytes(memory.RedactSecrets(dateLine(start, ev)), episodeBytes)
-	if f.recap != "" {
-		body += cutBytes("\n\n## Recap\n"+f.recap, episodeBytes-len(body))
-	}
-	body += turnEndSections(f.turnEnds, "##", episodeBytes-len(body))
-	in.Title, in.Body = sessionTitle(start, proj, memory.RedactSecrets(f.what())), body
+	in.Title, in.Body = f.memoryOf(in.Project, start, ev)
 	_, err = svc.Save(ctx, in)
 	return err
 }

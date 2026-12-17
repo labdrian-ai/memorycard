@@ -18,6 +18,7 @@ import (
 type claudeLog struct {
 	t     *testing.T
 	entry string
+	cwd   string // recorded on the records that follow, when set
 	lines []string
 	at    time.Time
 }
@@ -40,6 +41,9 @@ func (x *claudeLog) raw(rec map[string]any) *claudeLog {
 func (x *claudeLog) rec(typ string, fields map[string]any) *claudeLog {
 	rec := map[string]any{"type": typ, "sessionId": "s1", "isSidechain": false,
 		"entrypoint": x.entry, "timestamp": x.at.Format("2006-01-02T15:04:05.000Z")}
+	if x.cwd != "" {
+		rec["cwd"] = x.cwd
+	}
 	for k, v := range fields {
 		rec[k] = v
 	}

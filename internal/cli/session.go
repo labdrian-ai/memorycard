@@ -231,10 +231,13 @@ func transcriptStart(path string) (time.Time, bool) {
 	return time.Time{}, false
 }
 
-// session runs "session <verb>". Only "ingest" exists.
+// session runs "session <verb>": "ingest", a hook, or "backfill".
 func (a *app) session(args []string) (code int) {
+	if len(args) > 0 && args[0] == "backfill" {
+		return a.backfill(args[1:])
+	}
 	if len(args) == 0 || args[0] != "ingest" {
-		fmt.Fprintln(a.err, "usage: memorycard session ingest --from claude-postcompact|claude-session-end")
+		fmt.Fprintln(a.err, "usage: memorycard session ingest --from claude-postcompact|claude-session-end\n       "+backfillUsage)
 		return 2
 	}
 	fs := a.flags("session ingest")
