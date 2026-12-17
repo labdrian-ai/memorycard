@@ -5,6 +5,7 @@ Owner: Adrian Labrador (labdrian-ai).
 
 ## Open work
 
+- [repeated-questions](works/repeated-questions/spec.md): accepted on 2026-12-17, on the branch `feat/repeated-questions`. Next: U1, `memorycard repeats` lists the repeated questions.
 - [session-episode](works/session-episode/spec.md), installed as `v0.8.0` on 2026-12-17, binary and plugin. Left: not yet seen, a session started after the install leaving its `session/<id>` memory when it ends; and on or after 2026-12-18, run `memorycard session backfill --dir ~/.claude --dir ~/.claude-instances/playbook --dir ~/.claude-instances/rea` once more, since the run at the install left out 18 sessions written in the 24 hours before it.
 - [embed-providers](works/embed-providers/decisions.md): U6 is open, so hosted models have no thresholds (only `bge-m3` has); a 429 retry resends a call of over 100 texts; `captureTitle` can store part of a `<private>` block in a title.
 - [topic-index](works/topic-index/spec.md): the hook waits for the owner on Andres Frei's local branch `feat/topic-index-hook` (issue [#41](https://github.com/labdrian-ai/memorycard/issues/41)): its `permissionDecision: "allow"`, whether it leaves out `reviewer` and `auditor`, whether the `about` event stays. Also open: whether `names`, `about` and `review` read `global` memories, and the measurement of the name extraction.
