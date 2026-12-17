@@ -225,3 +225,168 @@ func TestRepeatsSharedWordsAreThoseOfMoreThanHalf(t *testing.T) {
 		t.Errorf("topics: %+v", r.Topics)
 	}
 }
+
+func TestRepeatFactLinked(t *testing.T) {
+	w := repeatWords
+	for _, c := range []struct {
+		a, b string
+		want bool
+	}{
+		{"alpha beta gamma delta", "alpha beta gamma kappa", true},                           // 3 shared, 0.75
+		{"alpha beta delta", "alpha beta kappa", false},                                      // 2 shared: under 3
+		{"alpha beta gamma", "alpha beta gamma", true},                                       // 3 of 3
+		{"alpha beta gamma kappa theta zeta", "alpha beta gamma s1 s2 s3 s4 s5", true},       // 3 of 6: at 0.5
+		{"alpha beta gamma kappa theta zeta iota", "alpha beta gamma s1 s2 s3 s4 s5", false}, // 3 of 7: under
+	} {
+		if got := repeatFactLinked(w(c.a), w(c.b)); got != c.want {
+			t.Errorf("repeatFactLinked(%q, %q) = %v, want %v", c.a, c.b, got, c.want)
+		}
+	}
+}
+
+func factsOf(t *testing.T, s *Service, project string) []RepeatFact {
+	t.Helper()
+	return repeatsOf(t, s, project).Facts
+}
+
+func skipped(project, text string, id int64) Event {
+	return Event{Tool: EventCapture, Project: project, Query: text, IDs: []int64{id}}
+}
+
+func TestRepeatsFactsCliqueNotChain(t *testing.T) {
+	s := newSvc(t)
+	at(s, 12, 1)
+	learn(t, s, "p", "alpha beta gamma delta")
+	at(s, 12, 2)
+	learn(t, s, "p", "alpha beta gamma kappa")
+	learn(t, s, "p", "beta gamma kappa theta") // links B, not A
+	if f := factsOf(t, s, "p"); len(f) != 0 {
+		t.Errorf("chain A-B, B-C without A-C: %+v", f)
+	}
+	at(s, 12, 3)
+	learn(t, s, "p", "alpha beta gamma kappa theta") // links A, B and C
+	f := factsOf(t, s, "p")
+	// A is linked to B and D but not to C, so it stays out of {B, C, D}.
+	if len(f) != 1 || len(f[0].Memories) != 3 || f[0].ID != 2 || f[0].Times != 3 || f[0].Days != 2 {
+		t.Fatalf("clique of 3 on 2 days: %+v", f)
+	}
+}
+
+func TestRepeatsFactsMinimumAndDays(t *testing.T) {
+	s := newSvc(t)
+	at(s, 12, 1)
+	learn(t, s, "p", "alpha beta gamma one")
+	learn(t, s, "p", "alpha beta gamma two")
+	learn(t, s, "p", "alpha beta gamma three")
+	if f := factsOf(t, s, "p"); len(f) != 0 {
+		t.Errorf("3 on one day: %+v", f)
+	}
+	s2 := newSvc(t)
+	at(s2, 12, 1)
+	learn(t, s2, "p", "alpha beta gamma one")
+	at(s2, 12, 2)
+	learn(t, s2, "p", "alpha beta gamma two")
+	if f := factsOf(t, s2, "p"); len(f) != 0 {
+		t.Errorf("2 on 2 days: %+v", f)
+	}
+	learn(t, s2, "p", "alpha beta gamma three")
+	f := factsOf(t, s2, "p")
+	if len(f) != 1 || f[0].ID != 1 || f[0].Project != "p" || f[0].Times != 3 || f[0].Days != 2 {
+		t.Fatalf("3 on 2 days: %+v", f)
+	}
+	if m := f[0].Memories; m[0].ID != 1 || m[0].Day != "2026-12-01" || m[0].Title != "alpha beta gamma one" || m[2].ID != 3 {
+		t.Errorf("memories: %+v", m)
+	}
+}
+
+func TestRepeatsFactsOneProjectAndOnlyActiveLearnings(t *testing.T) {
+	s := newSvc(t)
+	at(s, 12, 1)
+	learn(t, s, "p", "alpha beta gamma one")
+	learn(t, s, "q", "alpha beta gamma two")
+	save(t, s, SaveInput{Project: "p", Type: "decision", Title: "alpha beta gamma three", Body: "b"})
+	at(s, 12, 2)
+	gone := learn(t, s, "p", "alpha beta gamma four")
+	learn(t, s, "q", "alpha beta gamma five")
+	if _, err := s.db.SQL().Exec(`update memories set status = 'archived' where id = ?`, gone); err != nil {
+		t.Fatal(err)
+	}
+	if f := factsOf(t, s, ""); len(f) != 0 {
+		t.Errorf("spread over projects, types and status: %+v", f)
+	}
+	at(s, 12, 2)
+	learn(t, s, "q", "alpha beta gamma six")
+	f := factsOf(t, s, "")
+	if len(f) != 1 || f[0].Project != "q" || f[0].Times != 3 {
+		t.Fatalf("every project: %+v", f)
+	}
+	if f := factsOf(t, s, "p"); len(f) != 0 {
+		t.Errorf("project p: %+v", f)
+	}
+}
+
+func TestRepeatsFactsSkippedLearningsCountForTheirMemory(t *testing.T) {
+	s := newSvc(t)
+	at(s, 12, 1)
+	m := learn(t, s, "p", "alpha beta gamma one")
+	dec := save(t, s, SaveInput{Project: "p", Type: "decision", Title: "alpha beta gamma dec", Body: "b"}).ID
+	other := learn(t, s, "q", "alpha beta gamma other")
+	at(s, 12, 2)
+	logAll(t, s, skipped("p", "same thing\n again", m))
+	if f := factsOf(t, s, "p"); len(f) != 0 {
+		t.Errorf("1 skip: %+v", f)
+	}
+	// Not an active learning of the event's project: they count for nothing.
+	logAll(t, s, skipped("p", "x", dec), skipped("p", "x", other), skipped("p", "x", 9999), skipped("q", "x", m))
+	if f := factsOf(t, s, ""); len(f) != 0 {
+		t.Errorf("skips of no memory: %+v", f)
+	}
+	at(s, 12, 3)
+	logAll(t, s, Event{Tool: EventCapture, Project: "p", Query: "third"}, skipped("p", "once more", m))
+	f := factsOf(t, s, "p")
+	if len(f) != 1 || f[0].ID != m || f[0].Times != 3 || f[0].Days != 3 || len(f[0].Memories) != 1 {
+		t.Fatalf("one memory and 2 skips: %+v", f)
+	}
+	if k := f[0].Skipped; len(k) != 2 || k[0].Day != "2026-12-02" || k[0].Text != "same thing\n again" || k[1].Day != "2026-12-03" {
+		t.Errorf("skipped: %+v", k)
+	}
+	if _, err := s.db.SQL().Exec(`update memories set status = 'archived' where id = ?`, m); err != nil {
+		t.Fatal(err)
+	}
+	if f := factsOf(t, s, "p"); len(f) != 0 {
+		t.Errorf("archived memory: %+v", f)
+	}
+}
+
+func TestRepeatsFactsDoNotLinkThroughSkips(t *testing.T) {
+	s := newSvc(t)
+	at(s, 12, 1)
+	a := learn(t, s, "p", "alpha beta gamma one")
+	b := learn(t, s, "p", "kappa theta zeta iota")
+	at(s, 12, 2)
+	logAll(t, s, skipped("p", "x", a), skipped("p", "x", b))
+	if f := factsOf(t, s, "p"); len(f) != 0 {
+		t.Errorf("skips created links: %+v", f)
+	}
+}
+
+func TestRepeatsFactsOrder(t *testing.T) {
+	s := newSvc(t)
+	at(s, 12, 1)
+	learn(t, s, "p", "alpha beta gamma one")
+	learn(t, s, "p", "omega sigma lambda one")
+	at(s, 12, 2)
+	learn(t, s, "p", "alpha beta gamma two")
+	learn(t, s, "p", "omega sigma lambda two")
+	learn(t, s, "p", "omega sigma lambda three")
+	learn(t, s, "p", "alpha beta gamma three")
+	f := factsOf(t, s, "p")
+	if len(f) != 2 || f[0].ID != 1 || f[1].ID != 2 || f[0].Times != 3 || f[1].Times != 3 {
+		t.Fatalf("ties by id: %+v", f)
+	}
+	learn(t, s, "p", "omega sigma lambda four")
+	f = factsOf(t, s, "p")
+	if len(f) != 2 || f[0].ID != 2 || f[0].Times != 4 {
+		t.Fatalf("most times first: %+v", f)
+	}
+}

@@ -90,7 +90,16 @@ commands:
                            memories they returned, most first (the digest lines
                            of a context are not counted); --project "" covers
                            every project, N topics are shown (default 20, 0 for
-                           all); read-only, never calls the embedder
+                           all); then the fact topics: the active learnings of
+                           a project whose titles share 3 words and at least
+                           0.5 of the shorter title's, every one linked to
+                           every other, plus the learnings capture skipped as
+                           repeats of them (each counts for the memory it
+                           repeated, none links); a fact topic has 3 or more
+                           times (memories and skips) on 2 or more UTC days, an
+                           id (f and its oldest memory's), its memories and its
+                           skips, most times first, N shown of each list;
+                           read-only, never calls the embedder
   names  [--project P]     count the names the active memories of a project hold
                            (code in backticks and identifiers, in the title, the
                            first 1500 characters of the body, and the topic key),

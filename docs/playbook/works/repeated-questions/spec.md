@@ -1,6 +1,6 @@
 # repeated-questions
 
-Status: Accepted on 2026-12-17 ([repeated-questions-4](decisions.md)). Next: U2.
+Status: Accepted on 2026-12-17 ([repeated-questions-4](decisions.md)). Next: U3.
 
 Delivery: one branch and one pull request per work, `feat/repeated-questions` (the default of [technology](../../technology.md)). No issue comes before it ([repeated-questions-3](decisions.md)).
 
@@ -10,6 +10,7 @@ A topic that agents ask about again and again, or a fact that session after sess
 
 - Decided: detecting what repeats comes first; the owner approves each proposal. ([repeated-questions-1](decisions.md))
 - Decided: one line in the digest at session start, and a verb for the detail; a no is remembered. ([repeated-questions-2](decisions.md))
+- Decided: no line in the digest; the verb is run by hand. ([repeated-questions-5](decisions.md))
 - Decided earlier: memorycard holds episodic memory only, so it detects and proposes, and the skill or rule lives outside it. ([memorycard-v0-episodic-1](../memorycard-v0-episodic/decisions.md), [memorycard-v0-episodic-6](../memorycard-v0-episodic/decisions.md))
 - Decided earlier: archiving is the owner's call. ([measure-and-clean-5](../measure-and-clean/decisions.md))
 
@@ -60,8 +61,8 @@ Each was a proposal the owner accepted with the spec ([repeated-questions-4](dec
    - `no`: the topic is not proposed again, and a later question or learning that the rule links to it stays closed with it.
    - `skill` or `rule`: what it held no longer counts. If the topic reaches the minimum again with new ones, it is shown again and says it was raised before, since the skill or the rule is not doing its job.
    - An id that names no open topic is an error, and nothing is written.
-3. The digest (`memorycard context`, `mem_context`, and so the plugin's session start) ends with one line when the project has an open topic: the largest one, how many more there are, the verb to run, and that the agent offers the owner a skill or a rule. With no open topic the digest is byte for byte what it was. The line fits inside the digest's budget. A failure to compute it is a warning, never a failed digest.
-4. The agent that reads the line shows the topic to the owner, and closes it with the answer. On a yes, the skill or the rule is written the way the project writes them; in this repository, through playbook's Learning step.
+3. Dropped ([repeated-questions-5](decisions.md)): the digest (`memorycard context`, `mem_context`, and so the plugin's session start) ends with one line when the project has an open topic: the largest one, how many more there are, the verb to run, and that the agent offers the owner a skill or a rule. With no open topic the digest is byte for byte what it was. The line fits inside the digest's budget. A failure to compute it is a warning, never a failed digest.
+4. Dropped ([repeated-questions-5](decisions.md)): the agent that reads the line shows the topic to the owner, and closes it with the answer. On a yes, the skill or the rule is written the way the project writes them; in this repository, through playbook's Learning step.
 
 ## Out of scope
 
@@ -81,8 +82,8 @@ Each is built after the one before it, test first and seen failing.
 | Unit | Result | Check | State |
 |---|---|---|---|
 | U1 | `repeats` lists the question topics | Tests of the word rule, the minimum, the two days and one project; of the memories of a topic, in order, without the digest lines of a `context` event; on a copy of A it lists exactly the topics of 7 and 3; on a copy of B, none | Done on 2026-12-17. On the copies: A lists `q378` (7 questions on 2 days, 30 memories returned) and `q402` (3 on 2 days, 11), both of `coopera`; B none; neither copy gained an event. An event of project `""` is no question; the common words are those of the measurement scripts, and accents fold as in search (`foldAccents`), which gave the same topics and fact groups on both copies as the scripts' folding. |
-| U2 | `repeats` lists the fact topics | Tests, a skipped learning that counts for its memory included; every group on both copies is read, and the values are kept only if each states one fact; otherwise the owner chooses again | Pending |
+| U2 | `repeats` lists the fact topics | Tests, a skipped learning that counts for its memory included; every group on both copies is read, and the values are kept only if each states one fact; otherwise the owner chooses again | Done on 2026-12-17. On the copies: A lists 13 fact topics (largest 4), B 20 (largest 9, the `CONT` fact); neither copy gained an event. 6 of the 33 mix facts; the owner kept 0.5 ([repeated-questions-6](decisions.md)). Groups are cliques built from the best linked pair down, ties by lower ids; memories of project `""` are left out. The measurement script with those two changes gives the same 13 and 20 (it gave 12 and 19 before). |
 | U3 | `repeats --close` | Tests of `no`, of `skill` coming back, of an unknown id; `usage` gives the same figures per memory before and after a close | Pending |
-| U4 | The line in the digest | Tests; the digest with no open topic is identical to the base build's; the time of `context` on both copies, base and branch, is measured; live in Claude Code with a scratch store | Pending |
+| U4 | The line in the digest | Tests; the digest with no open topic is identical to the base build's; the time of `context` on both copies, base and branch, is measured; live in Claude Code with a scratch store | Dropped ([repeated-questions-5](decisions.md)) |
 
 Every unit also updates the usage text and `README.md`, and passes `go vet ./...`, `go test ./...` and `CGO_ENABLED=0 go build ./cmd/memorycard`.

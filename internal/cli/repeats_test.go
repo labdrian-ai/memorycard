@@ -57,3 +57,38 @@ func TestRepeatsBadArguments(t *testing.T) {
 		}
 	}
 }
+
+func TestRepeatsListsFactTopicsAfterQuestionTopics(t *testing.T) {
+	db := newDB(t)
+	for _, title := range []string{"alpha beta gamma one", "alpha beta gamma two"} {
+		run(t, db, "", "save", "--title", title, "--body", "b", "--type", "learning", "--project", "p")
+	}
+	s, err := store.Open(db)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := s.SQL().Exec(`update memories set created_at = '2026-12-11T10:00:00Z' where id = 1`); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := s.SQL().Exec(`update memories set created_at = '2026-12-12T10:00:00Z' where id = 2`); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := s.SQL().Exec(`insert into events(at, tool, project, query, ids, digest) values ('2026-12-13T10:00:00Z', 'capture', 'p', 'same\nthing', '[2]', 0)`); err != nil {
+		t.Fatal(err)
+	}
+	s.Close()
+	before := len(readEvents(t, db))
+
+	code, out, errOut := run(t, db, "", "repeats", "--project", "p")
+	if code != 0 || errOut != "" {
+		t.Fatalf("repeats: code=%d err=%q", code, errOut)
+	}
+	want := "project: p\nquestion topics: none\nfact topics: 1\n\nf1: 3 times on 3 days\n" +
+		"  #1 2026-12-11 alpha beta gamma one\n  #2 2026-12-12 alpha beta gamma two\n  skipped 2026-12-13 same\\nthing\n"
+	if out != want {
+		t.Errorf("got:\n%s\nwant:\n%s", out, want)
+	}
+	if got := len(readEvents(t, db)); got != before {
+		t.Errorf("repeats wrote events: %d, want %d", got, before)
+	}
+}
