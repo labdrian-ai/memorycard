@@ -1,6 +1,6 @@
 # repeated-questions
 
-Status: Accepted on 2026-12-17 ([repeated-questions-4](decisions.md)). U3 postponed and U4 dropped ([repeated-questions-7](decisions.md), [repeated-questions-5](decisions.md)). Next: close the work, then the owner runs `repeats` by hand on daylis and coopera.
+Status: Accepted on 2026-12-17 ([repeated-questions-4](decisions.md)). U3 postponed and U4 dropped ([repeated-questions-7](decisions.md), [repeated-questions-5](decisions.md)). Closed on 2026-12-17 with U1 and U2; the pull request is the owner's call. The owner runs `repeats` by hand on daylis and coopera, and U3 is defined again only if the list fills with topics already seen.
 
 Delivery: one branch and one pull request per work, `feat/repeated-questions` (the default of [technology](../../technology.md)). No issue comes before it ([repeated-questions-3](decisions.md)).
 

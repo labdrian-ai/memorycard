@@ -65,7 +65,7 @@ type RepeatFact struct {
 	Times    int                // memories plus skipped learnings
 	Days     int                // distinct UTC days
 	Memories []RepeatFactMemory // by id
-	Skipped  []RepeatSkip       // oldest first
+	Skipped  []RepeatSkip       // by UTC day, oldest first; within a day, by memory id
 }
 
 // RepeatsReport lists the question topics, the largest first, ties by id, and
