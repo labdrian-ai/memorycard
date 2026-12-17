@@ -5,7 +5,7 @@ Owner: Adrian Labrador (labdrian-ai).
 
 ## Open work
 
-- [session-episode](works/session-episode/spec.md), pull request [#52](https://github.com/labdrian-ai/memorycard/pull/52): built, and the past sessions are loaded. New sessions get no episode until it is merged and a release with the hook is installed; after that, run `memorycard session backfill` once for the sessions in between.
+- [session-episode](works/session-episode/spec.md), merged in [#52](https://github.com/labdrian-ai/memorycard/pull/52), the past sessions loaded. Next, on branch `chore/release-0.8.0`: release 0.8.0 with the skill `release` and install it, binary and plugin; tag, push and install are the owner's calls. New sessions get no episode until then. After the install, run `memorycard session backfill --dir ~/.claude --dir ~/.claude-instances/playbook --dir ~/.claude-instances/rea` once for the sessions in between.
 - [embed-providers](works/embed-providers/decisions.md), installed as `v0.7.1`: U6 is open, so hosted models have no thresholds (only `bge-m3` has); a 429 retry resends a call of over 100 texts; `captureTitle` can store part of a `<private>` block in a title.
 - [topic-index](works/topic-index/spec.md): the hook waits for the owner on Andres Frei's local branch `feat/topic-index-hook` (issue [#41](https://github.com/labdrian-ai/memorycard/issues/41)): its `permissionDecision: "allow"`, whether it leaves out `reviewer` and `auditor`, whether the `about` event stays. Also open: whether `names`, `about` and `review` read `global` memories, and the measurement of the name extraction.
 - Further chunks of long memories are pending ([visible-on-save-4](works/visible-on-save/decisions.md)).
