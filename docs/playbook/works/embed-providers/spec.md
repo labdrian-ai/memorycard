@@ -102,3 +102,9 @@ Two existing tests change: `env_test.go`, because building the embedder can now 
 - With no new variable set, the commands give the same stdout, stderr and exit code with the base build and the branch, each on a scratch store, except `help`.
 - On a store copy, a search by meaning returns the expected memory with each hosted provider.
 - The `reviewer` agent has read the change: stored data, security and an interface others use.
+
+## Left
+
+- U6 is open, so hosted models have no thresholds; only `bge-m3` has them.
+- A retry after a 429 resends a call of over 100 texts.
+- `captureTitle` can store part of a `<private>` block in a title.
