@@ -5,7 +5,7 @@ Owner: Adrian Labrador (labdrian-ai).
 
 ## Open work
 
-- [repeated-questions](works/repeated-questions/spec.md): closed on 2026-12-17 on branch `feat/repeated-questions`, its pull request not yet opened. U3, closing a topic, is defined again only if `repeats`, run by hand, fills with topics already seen ([repeated-questions-7](works/repeated-questions/decisions.md)).
+- [repeated-questions](works/repeated-questions/spec.md): closed on 2026-12-17; pull request [#55](https://github.com/labdrian-ai/memorycard/pull/55) waits for review. U3, closing a topic, is defined again only if `repeats`, run by hand, fills with topics already seen ([repeated-questions-7](works/repeated-questions/decisions.md)).
 - [session-episode](works/session-episode/spec.md): installed as `v0.8.0`; two checks are left in its spec.
 - [embed-providers](works/embed-providers/spec.md): U6 and two faults are left in its spec.
 - [topic-index](works/topic-index/spec.md): the hook, on the local branch `feat/topic-index-hook`, waits for Adrian Labrador (issue #41).
