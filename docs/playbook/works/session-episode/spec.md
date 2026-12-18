@@ -103,6 +103,10 @@ Found on 2026-12-18 01:20 UTC: `SessionEnd` runs. The log has the `/clear` of se
 
 The diagnostic hook now runs `~/.cache/memorycard-diag/diag.sh`. It logs the event, the `session-end.sh` and `session ingest` processes alive at that moment, the same ingest with its stderr against `~/.cache/memorycard-diag/probe.db`, and the start and end times. Next: after a session ends, read the log against the store. A probe episode with no episode in the store, and no plugin process listed, means Claude Code does not run the plugin's `SessionEnd` hook. A probe that fails or runs out of time shows the hook environment's error.
 
+Found on 2026-12-18 01:22 UTC: the `/clear` of session `8088502b` reached the diagnostic hook, whose probe saved the episode against `probe.db`, yet the store has no `session/8088502b…` memory and no plugin process was alive at that moment. Claude Code writes no debug log of hooks on this machine (`~/.claude/debug` is empty).
+
+The installed plugin's `session-end.sh` (`~/.claude/plugins/cache/memorycard/memorycard/0.8.0/hooks/`, outside the repository) now appends its start, `CLAUDE_PLUGIN_ROOT`, `MEMORYCARD_DB`, the ingest's stderr and its exit to `~/.cache/memorycard-diag/plugin-hook.log`; the original is `~/.cache/memorycard-diag/session-end.sh.orig`. Next: after a session ends, read `plugin-hook.log`. No line means Claude Code does not run the plugin's `SessionEnd` hook (then look at how it loads plugin hooks on `SessionEnd`); a line with an error shows the cause. Then fix it, restore the cached script, and remove the diagnostic hook.
+
 ## Done when
 
 - `go vet ./...`, `go test ./...` and `CGO_ENABLED=0 go build ./cmd/memorycard` pass.
