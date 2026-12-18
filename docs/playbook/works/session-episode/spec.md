@@ -107,6 +107,10 @@ Found on 2026-12-18 01:22 UTC: the `/clear` of session `8088502b` reached the di
 
 The installed plugin's `session-end.sh` (`~/.claude/plugins/cache/memorycard/memorycard/0.8.0/hooks/`, outside the repository) now appends its start, `CLAUDE_PLUGIN_ROOT`, `MEMORYCARD_DB`, the ingest's stderr and its exit to `~/.cache/memorycard-diag/plugin-hook.log`; the original is `~/.cache/memorycard-diag/session-end.sh.orig`. Next: after a session ends, read `plugin-hook.log`. No line means Claude Code does not run the plugin's `SessionEnd` hook (then look at how it loads plugin hooks on `SessionEnd`); a line with an error shows the cause. Then fix it, restore the cached script, and remove the diagnostic hook.
 
+Found on 2026-12-18 01:25 UTC: the cached copy is not what runs. With the `memorycard` marketplace a directory source on this checkout, Claude Code runs the plugin's hooks from `plugin/` of the checkout (`CLAUDE_PLUGIN_ROOT=/home/afrei/sj/memorycard/plugin`, seen with `claude -p --debug=hooks`), so the edit to the cached `session-end.sh` never ran; it is restored. A headless session with the checkout's `plugin/hooks/session-end.sh` instrumented logged its start and an exit of 0, so the plugin's `SessionEnd` hook does run. `--debug=hooks` lists only async hooks for `SessionEnd`, not this synchronous one.
+
+The checkout's `plugin/hooks/session-end.sh` now appends its start, `CLAUDE_PLUGIN_ROOT`, `MEMORYCARD_DB`, `PWD`, the ingest's output and its exit to `~/.cache/memorycard-diag/plugin-hook.log` (diagnostic commit, to revert). Next: after an interactive session ends with `/clear`, read `plugin-hook.log` against the store; the ingest's own output gives the cause. Then fix it, revert the diagnostic commit, and remove the diagnostic hook in `.claude/settings.local.json`.
+
 ## Done when
 
 - `go vet ./...`, `go test ./...` and `CGO_ENABLED=0 go build ./cmd/memorycard` pass.
