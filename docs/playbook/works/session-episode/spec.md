@@ -93,6 +93,12 @@ Each fits one short session. U2 and U3 need U1; U4 needs U3.
 | U3 | `memorycard session backfill` makes the episodes of the transcripts on disk, with a dry run that counts them per project. | Tests: an episode is dated the session's day; a session that has a summary is untouched; a second run creates nothing. `mc-accept` on `gold`, `gold2`, `gold3` and `gold5`, on a `.backup` copy with the past episodes loaded and embedded against the same copy without them; the numbers are written in this spec. | Done on 2026-12-17. No gold question ranks lower with the past episodes (see Measured). |
 | U4 | The past sessions are loaded into the owner's store. | On the owner's go, after a `.backup` of the store: the count created equals the dry run's, and a search by date on an old session's day returns its episode. | Done on 2026-12-17 ([session-episode-7](decisions.md)). 297 created, as the dry run said, and a second dry run found none left; a search on 2026-10-25 returns that day's episode. The store before the load: `~/memorycard-lab/backups/memory-before-session-backfill-2026-12-17.db`. |
 
+## Missing episodes since 0.8.0
+
+On 2026-12-18 two interactive sessions of this project that started after the plugin moved to 0.8.0 (2026-12-17 21:53 UTC), `575307fb` (56 tool calls) and `22812ce9` (30, ended by `/clear`), left no `session/<id>` memory. The same event given by hand to `memorycard session ingest --from claude-session-end` saves the episode in under 30 ms on a copy of the store, and Claude Code documents that `SessionEnd` runs on `/clear` with `transcript_path`, within 1.5 s. The plugin's hook sends stderr to `/dev/null`, so the cause is not known.
+
+A diagnostic `SessionEnd` hook in the untracked `.claude/settings.local.json` appends each event, its time and `command -v memorycard` to `~/.cache/memorycard-diag/session-end.log`, from the next session on. Next: after a session ends, read that log against the store. No line means `SessionEnd` does not run; a line with no episode means the plugin's hook fails. Then fix the cause and remove the diagnostic hook. The backfill of 2026-12-18 makes the episodes of these two sessions.
+
 ## Done when
 
 - `go vet ./...`, `go test ./...` and `CGO_ENABLED=0 go build ./cmd/memorycard` pass.
