@@ -275,6 +275,77 @@ func TestCaptureTitleIsTheFirstSentence(t *testing.T) {
 	}
 }
 
+// A <private> block that the title's cut would split keeps none of its text
+// in the title, nor in what capture prints.
+func TestCaptureTitleKeepsNoPartOfAPrivateBlock(t *testing.T) {
+	db := newDB(t)
+	pad := strings.Repeat("word ", 18)
+	in := "## Key Learnings\n" +
+		"1. The deploy key is <private>hunter2 first. Then swordfish</private> and it rotates every week.\n" +
+		"2. " + strings.Repeat("word ", 15) + "<private>hunter3 runs past the cut of the title " + pad + "swordfish2</private> and more.\n"
+	code, out, errOut := run(t, db, in, "capture")
+	if code != 0 {
+		t.Fatalf("code=%d err=%q", code, errOut)
+	}
+	for _, secret := range []string{"hunter2", "hunter3", "swordfish", "<private>"} {
+		if strings.Contains(out, secret) {
+			t.Errorf("capture output holds %q: %q", secret, out)
+		}
+	}
+	for _, id := range []string{"1", "2"} {
+		_, got, _ := run(t, db, "", "get", id)
+		lines := strings.Split(got, "\n")
+		if len(lines) < 4 {
+			t.Fatalf("get %s: %q", id, got)
+		}
+		for _, secret := range []string{"hunter2", "hunter3", "swordfish", "<private>"} {
+			if strings.Contains(lines[3], secret) {
+				t.Errorf("get %s title holds %q: %q", id, secret, lines[3])
+			}
+		}
+	}
+	_, got, _ := run(t, db, "", "get", "1")
+	if lines := strings.Split(got, "\n"); lines[3] != "The deploy key is [REDACTED] and it rotates every week" {
+		t.Errorf("title 1 = %q", lines[3])
+	}
+}
+
+// A first sentence that is only a private block does not make the title empty:
+// the title goes on with the rest of the item, and the learnings after it are
+// still saved.
+func TestCaptureTitleOfAWhollyPrivateFirstSentence(t *testing.T) {
+	db := newDB(t)
+	in := "## Key Learnings\n" +
+		"1. <private>key is abc. rotate it</private>. Then restart the worker after the rotation finishes.\n" +
+		"2. The second learning is still saved after the first one, whose title was private.\n"
+	if code, _, errOut := run(t, db, in, "capture"); code != 0 {
+		t.Fatalf("code=%d err=%q", code, errOut)
+	}
+	for id, title := range map[string]string{
+		"1": "[REDACTED]. Then restart the worker after the rotation finishes",
+		"2": "The second learning is still saved after the first one, whose title was private",
+	} {
+		_, got, _ := run(t, db, "", "get", id)
+		if lines := strings.Split(got, "\n"); len(lines) < 4 || lines[3] != title {
+			t.Errorf("get %s: %q, want title %q", id, got, title)
+		}
+	}
+}
+
+// An item capture skips is printed with its title, which never reaches Save:
+// a private block is gone from it too.
+func TestCaptureSkippedLineHoldsNoPrivateBlock(t *testing.T) {
+	db := newDB(t)
+	in := "## Key Learnings\n1. probe42 <private>hunter2</private> is a test learning that capture leaves out.\n"
+	code, out, errOut := run(t, db, in, "capture")
+	if code != 0 {
+		t.Fatalf("code=%d err=%q", code, errOut)
+	}
+	if !strings.Contains(out, "skipped (probe marker)") || strings.Contains(out, "hunter2") {
+		t.Errorf("out = %q", out)
+	}
+}
+
 func TestCaptureEmbedsAllItemsInOneBatch(t *testing.T) {
 	db := newDB(t)
 	// Distinct vectors: identical ones would make the items near-duplicates.
