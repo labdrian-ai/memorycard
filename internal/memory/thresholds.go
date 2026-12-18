@@ -37,13 +37,26 @@ type Thresholds struct {
 // bgeM3 holds the values measured with bge-m3 (ollama).
 var bgeM3 = Thresholds{DuplicateHint: 0.97, NearDuplicate: 0.89, Neighbour: 0.75, Confidence: 0.48}
 
+// textEmbedding3Small holds the values measured with OpenAI's
+// text-embedding-3-small at its default dimension, on a copy of a store of
+// 1,910 active memories (2026-12-17): NearDuplicate is the lowest band where
+// all 45 pairs read stated the same fact (0.83 to 0.85 had one that did not
+// in each band); DuplicateHint the lowest of 14 near-verbatim pairs; Neighbour
+// the median best cosine against older memories of the same project and type;
+// Confidence the midpoint between 20 off-topic questions (max 0.244) and 100
+// answerable ones (min 0.531).
+var textEmbedding3Small = Thresholds{DuplicateHint: 0.94, NearDuplicate: 0.86, Neighbour: 0.61, Confidence: 0.39}
+
 // ThresholdsFor returns the thresholds measured for a model, as the embedder
-// names it. Only bge-m3 and its default tag have them; any other model,
-// hosted ones and a model with an @<dim> suffix included, has none.
+// names it. Only bge-m3 (and its default tag) and OpenAI's
+// text-embedding-3-small have them; any other model, and a model with an
+// @<dim> suffix, has none.
 func ThresholdsFor(model string) Thresholds {
 	switch model {
 	case "bge-m3", "bge-m3:latest":
 		return bgeM3
+	case "openai:text-embedding-3-small":
+		return textEmbedding3Small
 	}
 	return Thresholds{}
 }
