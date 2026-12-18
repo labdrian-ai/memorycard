@@ -99,6 +99,10 @@ On 2026-12-18 two interactive sessions of this project that started after the pl
 
 A diagnostic `SessionEnd` hook in the untracked `.claude/settings.local.json` appends each event, its time and `command -v memorycard` to `~/.cache/memorycard-diag/session-end.log`, from the next session on. Next: after a session ends, read that log against the store. No line means `SessionEnd` does not run; a line with no episode means the plugin's hook fails. Then fix the cause and remove the diagnostic hook. The backfill of 2026-12-18 makes the episodes of these two sessions.
 
+Found on 2026-12-18 01:20 UTC: `SessionEnd` runs. The log has the `/clear` of session `2cbce391` (`reason: clear`, `memorycard` on `PATH`), yet the store has no `session/2cbce391…` memory. Replaying that same event by hand saves the episode in 76 ms. Lock contention is ruled out: on a copy of the store, with `memorycard embed` sending 41 memories to OpenAI for 4.1 s, the replayed ingest took 90 ms and saved. The plugin's `SessionEnd` hook is in the installed cache (`~/.claude/plugins/cache/memorycard/memorycard/0.8.0/hooks/hooks.json`), and its `SessionStart` hook runs.
+
+The diagnostic hook now runs `~/.cache/memorycard-diag/diag.sh`. It logs the event, the `session-end.sh` and `session ingest` processes alive at that moment, the same ingest with its stderr against `~/.cache/memorycard-diag/probe.db`, and the start and end times. Next: after a session ends, read the log against the store. A probe episode with no episode in the store, and no plugin process listed, means Claude Code does not run the plugin's `SessionEnd` hook. A probe that fails or runs out of time shows the hook environment's error.
+
 ## Done when
 
 - `go vet ./...`, `go test ./...` and `CGO_ENABLED=0 go build ./cmd/memorycard` pass.
