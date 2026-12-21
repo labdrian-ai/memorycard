@@ -261,8 +261,8 @@ UTC day, for the memory it repeated, when that is an active learning of the
 event's project; it links nothing. A group is a fact topic with 3 or more times
 (memories plus skips) on 2 or more UTC days, so one memory with 2 skips on other
 days is one. It has an id (`f` and its oldest memory's id), its times and days,
-its memories (id, creation day, title) and the skipped learnings (day, text),
-most times first.
+its memories (id, creation day, title) and the skipped learnings (day, and the
+text cut at 120 characters), most times first.
 
 - `--project` defaults to the project the other commands resolve; `""` covers
   every project, each topic still of one project. `--limit` shows 20 topics of

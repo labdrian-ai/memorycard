@@ -57,7 +57,7 @@ Each was a proposal the owner accepted with the spec ([repeated-questions-4](dec
 ## Behaviour
 
 1. `memorycard repeats [--project P] [--limit N]` lists the topics of a project, the largest first. A question topic has an id (`q` and the number of its oldest question), how many questions and days, the words most of them share, the questions, and the active memories they returned, most returned first; the digest lines of a `context` event are not returned memories. A fact topic has an id (`f` and its oldest memory), how many times it was learned and on how many days, and the ids and titles of its learnings. With no topic it says so. It changes nothing and writes no event.
-2. `memorycard repeats --close <id> --as no|skill|rule` closes a topic, with the questions, learnings and skipped learnings it holds at that moment.
+2. Postponed ([repeated-questions-7](decisions.md)): `memorycard repeats --close <id> --as no|skill|rule` closes a topic, with the questions, learnings and skipped learnings it holds at that moment.
    - `no`: the topic is not proposed again, and a later question or learning that the rule links to it stays closed with it.
    - `skill` or `rule`: what it held no longer counts. If the topic reaches the minimum again with new ones, it is shown again and says it was raised before, since the skill or the rule is not doing its job.
    - An id that names no open topic is an error, and nothing is written.
