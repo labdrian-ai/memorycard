@@ -33,8 +33,26 @@ func WithRetry(e Embedder, onWait func(wait time.Duration, err error)) *Retrying
 // SetSleep replaces the wait, for tests.
 func (r *Retrying) SetSleep(f func(ctx context.Context, d time.Duration) error) { r.sleep = f }
 
-// Embed makes at most six tries; after the last it returns that try's error.
+// Embed sends texts in calls of at most hostedBatch, in order, so that a 429
+// retries only the call that got it and never resends texts already embedded.
+// Each call makes at most six tries; after the last it returns that try's
+// error.
 func (r *Retrying) Embed(ctx context.Context, texts []string, kind Kind) ([][]float32, error) {
+	if len(texts) <= hostedBatch {
+		return r.embedBatch(ctx, texts, kind)
+	}
+	all := make([][]float32, 0, len(texts))
+	for start := 0; start < len(texts); start += hostedBatch {
+		vectors, err := r.embedBatch(ctx, texts[start:min(start+hostedBatch, len(texts))], kind)
+		if err != nil {
+			return nil, err
+		}
+		all = append(all, vectors...)
+	}
+	return all, nil
+}
+
+func (r *Retrying) embedBatch(ctx context.Context, texts []string, kind Kind) ([][]float32, error) {
 	for try := 0; ; try++ {
 		vectors, err := r.Embedder.Embed(ctx, texts, kind)
 		var rl *RateLimitError

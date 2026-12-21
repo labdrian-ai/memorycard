@@ -25,7 +25,9 @@ import (
 	"github.com/labdrian-ai/memorycard/internal/store"
 )
 
-var usage = fmt.Sprintf(usageText, memory.ThresholdsFor("bge-m3").NearDuplicate)
+var usage = fmt.Sprintf(usageText,
+	memory.ThresholdsFor("bge-m3").NearDuplicate,
+	memory.ThresholdsFor("openai:text-embedding-3-small").NearDuplicate)
 
 const usageText = `usage: memorycard <command> [flags]
 
@@ -70,12 +72,36 @@ commands:
                            list shows N lines (default 20, 0 for all); read-only
   duplicates [--project P] [--min C] [--limit N]
                            group the near-duplicate learnings of a project: each
-                           repeat has a cosine of C or more (default %g) to the
-                           older learning its group starts with; --project ""
-                           covers every project, N groups are shown (default 20,
-                           0 for all); the default is the value measured for
-                           bge-m3, another model needs --min; read-only, needs
-                           the embedder's model, never calls it
+                           repeat has a cosine of C or more to the older learning
+                           its group starts with (default %g with bge-m3, %g with
+                           text-embedding-3-small, as measured; another model
+                           needs --min); --project "" covers every project, N
+                           groups are shown (default 20, 0 for all); read-only,
+                           needs the embedder's model, never calls it
+  repeats [--project P] [--limit N]
+                           list the question topics of a project, largest first:
+                           a question is a search, or a context with a query;
+                           two questions of a project are linked when they share
+                           2 words and at least 0.4 of the shorter one's (lower
+                           case, accents and a final s dropped, common words of
+                           English and Spanish left out), and linked questions
+                           are joined in chains; a topic has 3 or more questions
+                           on 2 or more UTC days and is of one project; it has
+                           an id (q and its oldest question's), the words most
+                           of its questions share, the questions, and the active
+                           memories they returned, most first (the digest lines
+                           of a context are not counted); --project "" covers
+                           every project, N topics are shown (default 20, 0 for
+                           all); then the fact topics: the active learnings of
+                           a project whose titles share 3 words and at least
+                           0.5 of the shorter title's, every one linked to
+                           every other, plus the learnings capture skipped as
+                           repeats of them (each counts for the memory it
+                           repeated, none links); a fact topic has 3 or more
+                           times (memories and skips) on 2 or more UTC days, an
+                           id (f and its oldest memory's), its memories and its
+                           skips, most times first, N shown of each list;
+                           read-only, never calls the embedder
   names  [--project P]     count the names the active memories of a project hold
                            (code in backticks and identifiers, in the title, the
                            first 1500 characters of the body, and the topic key),
@@ -120,7 +146,8 @@ commands:
                            items under 60 characters or with a probe marker are
                            skipped; with the embedder on, so is an item an
                            active memory of the project already says (cosine
-                           0.89 or above, as measured for bge-m3, and no new
+                           0.89 or above with bge-m3, 0.86 with
+                           text-embedding-3-small, as measured, and no new
                            number), which is logged;
                            no block or no items saves nothing;
                            --transcript FILE files them under the repository
@@ -217,13 +244,14 @@ environment:
                            MEMORYCARD_EMBED_PROVIDER set by name
   MEMORYCARD_EMBED_MODEL   embedding model (default bge-m3; for openai,
                            text-embedding-3-small; for gemini, gemini-embedding-2).
-                           The similarity values (hint 0.97, near-duplicate
-                           0.89, similar 0.75, confidence 0.48) are measured
-                           for bge-m3 only. With another model no
-                           near-duplicate is skipped, no hint or similar
-                           memory is named, confidence is unknown (so a search
-                           does not widen to other projects) and duplicates
-                           needs --min
+                           The similarity values (hint, near-duplicate, similar,
+                           confidence) are measured for bge-m3 (0.97, 0.89, 0.75,
+                           0.48) and for text-embedding-3-small at its default
+                           dimension (0.94, 0.86, 0.61, 0.39). With any other
+                           model, or a dimension set, no near-duplicate is
+                           skipped, no hint or similar memory is named,
+                           confidence is unknown (so a search does not widen to
+                           other projects) and duplicates needs --min
   MEMORYCARD_EMBED_API_KEY API key; OPENAI_API_KEY and GEMINI_API_KEY are
                            used only at the provider's official URL
   MEMORYCARD_EMBED_DIM     output dimension (openai and gemini only)
@@ -262,7 +290,7 @@ func Run(args []string, in io.Reader, out, errOut io.Writer, getenv func(string)
 		return 0
 	case "session":
 		return a.session(rest)
-	case "mcp", "save", "search", "get", "list", "resolve", "context", "usage", "duplicates", "names", "about", "review", "stats", "embed", "import", "capture":
+	case "mcp", "save", "search", "get", "list", "resolve", "context", "usage", "duplicates", "repeats", "names", "about", "review", "stats", "embed", "import", "capture":
 	default:
 		fmt.Fprintf(errOut, "unknown command %q\n%s", cmd, usage)
 		return 2
@@ -274,7 +302,7 @@ func Run(args []string, in io.Reader, out, errOut io.Writer, getenv func(string)
 		return 1
 	}
 	defer closeDB()
-	if cmd != "embed" && cmd != "duplicates" {
+	if cmd != "embed" && cmd != "duplicates" && cmd != "repeats" {
 		a.noticeText(svc)
 	}
 
@@ -300,6 +328,8 @@ func Run(args []string, in io.Reader, out, errOut io.Writer, getenv func(string)
 		return a.usageReport(ctx, svc, rest)
 	case "duplicates":
 		return a.duplicates(ctx, svc, rest)
+	case "repeats":
+		return a.repeats(ctx, svc, rest)
 	case "names":
 		return a.names(ctx, svc, rest)
 	case "about":
@@ -638,6 +668,27 @@ func (a *app) duplicates(ctx context.Context, svc *memory.Service, args []string
 		return a.fail(err)
 	}
 	fmt.Fprint(a.out, render.Duplicates(in.Project, r.Min, r, *limit))
+	return 0
+}
+
+func (a *app) repeats(ctx context.Context, svc *memory.Service, args []string) int {
+	const usage = "usage: memorycard repeats [--project P] [--limit N]"
+	fs := a.flags("repeats")
+	in := memory.RepeatsInput{Project: a.project()}
+	fs.StringVar(&in.Project, "project", in.Project, "project")
+	limit := fs.Int("limit", 20, "topics shown, 0 for all")
+	if fs.Parse(args) != nil {
+		return 2
+	}
+	if fs.NArg() > 0 || *limit < 0 {
+		fmt.Fprintln(a.err, usage)
+		return 2
+	}
+	r, err := svc.Repeats(ctx, in)
+	if err != nil {
+		return a.fail(err)
+	}
+	fmt.Fprint(a.out, render.Repeats(in.Project, r, *limit))
 	return 0
 }
 

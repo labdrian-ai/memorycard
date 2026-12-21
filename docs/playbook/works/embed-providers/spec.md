@@ -90,7 +90,8 @@ Skills: none needed.
 | U4c | Held memories and `stats` (8, 13), after U4b | Held memories are not sent by `embed` nor the catch-up and are with the flag, including those saved with ollama between two uses and those imported; `stats` shows the host and the held count; migration from v5. | Done |
 | U4d | No overwriting (9), after U4c | A hosted vector survives an `embed` of another model, and an ollama vector an `embed` of a hosted one, unless the flag is given or the memory is edited. | Done |
 | U5 | Thresholds per model (12) | With an unmeasured model nothing is skipped, hinted or named and confidence is `unknown`; with `bge-m3` the output is the same as the base build. | Done |
-| U6 | Measure and set the values for both models | The values and counts in this spec, each accepted by the owner; a real call to each service; optional integration tests that run only with a key. | Pending |
+| U6a | Measure and set the values for `text-embedding-3-small` | The values and counts in this spec, each accepted by the owner; a real call to OpenAI; an optional integration test that runs only with a key. | Done on 2026-12-17: 0.86, 0.94, 0.61 and 0.39 ([embed-providers-20](decisions.md) to [-23](decisions.md)), measured on a copy of 1,910 active memories; an integration test calls OpenAI when a key is set |
+| U6b | Measure and set the values for `gemini-embedding-2` | The same, for Gemini. | Pending: needs a Gemini key of a project with active billing |
 
 Each unit updates the usage text and `README.md` with the behaviour it changes; U4c also `SECURITY.md`, which says the only network call is to ollama. `product.md` ("no cloud account") and `technology.md` are updated at the close.
 
@@ -102,3 +103,8 @@ Two existing tests change: `env_test.go`, because building the embedder can now 
 - With no new variable set, the commands give the same stdout, stderr and exit code with the base build and the branch, each on a scratch store, except `help`.
 - On a store copy, a search by meaning returns the expected memory with each hosted provider.
 - The `reviewer` agent has read the change: stored data, security and an interface others use.
+
+## Left
+
+- U6b is open: `gemini-embedding-2`, and a model with a dimension set, have no thresholds. `bge-m3` and `text-embedding-3-small` have them (U6a).
+- Titles that `capture` stored before `captureTitle` redacted `<private>` blocks may hold part of one, and a `<private>` with no closing tag is redacted nowhere. Finding and fixing them in a store is the owner's call.

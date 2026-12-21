@@ -15,7 +15,7 @@ memory they can save to and search by meaning, across sessions and across
 agents, without a service or a cloud account. It speaks MCP, so it works with
 Claude Code, Codex, OpenCode, Pi and any other MCP client.
 
-Status: v0.8.0, episodic memory (decisions, fixes, discoveries, session summaries).
+Status: v0.9.0, episodic memory (decisions, fixes, discoveries, session summaries).
 
 ## Why
 
@@ -53,7 +53,7 @@ two versions and `/mcp` to reconnect. A build from a checkout also lists the
 commits the new binary brings:
 
 ```sh
-go build -ldflags "-X github.com/labdrian-ai/memorycard/internal/mcpserver.Version=0.8.0-dev+$(git rev-parse --short HEAD) \
+go build -ldflags "-X github.com/labdrian-ai/memorycard/internal/mcpserver.Version=0.10.0-dev+$(git rev-parse --short HEAD) \
   -X github.com/labdrian-ai/memorycard/internal/mcpserver.SourceDir=$PWD" -o ~/.local/bin/memorycard ./cmd/memorycard
 ```
 
@@ -201,7 +201,8 @@ and the learnings `capture` skipped as near-duplicates.
 
 `memorycard duplicates [--project P] [--min C] [--limit N]` groups the
 near-duplicate active learnings by the cosine of their vectors, from `C`
-(default 0.89, the value measured for `bge-m3`; any other model needs `--min`,
+(default 0.89 with `bge-m3` and 0.86 with `text-embedding-3-small`, the values
+measured for them; any other model needs `--min`,
 see [Configuration](#configuration); without `--min` it says so on stderr and
 exits 2). Learnings are taken oldest first, and each one either repeats
 the first learning of an earlier group or starts its own. So every score shown
@@ -226,6 +227,48 @@ the first 1500 characters of the body.
 - Read-only: it archives nothing (that is `mem_update`), adds no event and does
   not call the embedder. It needs the embedder on, because the configured model
   says which vectors to compare.
+
+### Repeats (`memorycard repeats`)
+
+`memorycard repeats [--project P] [--limit N]` lists the question topics of a
+project: what agents keep asking about. A question is a `search`, or a `context`
+with a query, logged for a project (a search over every project is of none and is
+left out). Its words are the lower-case, accent-folded words of the text, with a
+final `s` dropped from words over 4 letters and a fixed list of common English
+and Spanish words left out. Two questions of one project are linked when they
+share at least 2 words and at least 0.4 of the words of the shorter one; linked
+questions are joined in chains, so A and C are one topic when A links B and B
+links C.
+
+A topic is shown only with 3 or more questions on 2 or more UTC days, so the
+burst of one session is not one. It is of one project, and has an id (`q` and the
+event id of its oldest question), its questions oldest first, the words held by
+more than half of them, and the active memories its questions returned, most
+returned first. The digest lines of a `context` event are not returned memories,
+and a memory counts once per question.
+
+After the question topics, the report lists the fact topics: what the store
+keeps learning again. A fact is an active memory of type `learning` (decisions,
+session summaries and the rest are left out), and its words are those of its
+title. Two titles of one project are linked when they share at least 3 words and
+at least 0.5 of the words of the shorter one. A group is a clique: every member
+is linked to every other, so a chain A-B, B-C without A-C is not a group of 3.
+Groups are built from the linked pairs with the highest share first (ties by
+lower ids), joining two groups only when every member of one is linked to every
+member of the other.
+
+A learning that `capture` skipped (a `capture` event) counts once more, on its
+UTC day, for the memory it repeated, when that is an active learning of the
+event's project; it links nothing. A group is a fact topic with 3 or more times
+(memories plus skips) on 2 or more UTC days, so one memory with 2 skips on other
+days is one. It has an id (`f` and its oldest memory's id), its times and days,
+its memories (id, creation day, title) and the skipped learnings (day, and the
+text cut at 120 characters), most times first.
+
+- `--project` defaults to the project the other commands resolve; `""` covers
+  every project, each topic still of one project. `--limit` shows 20 topics of
+  each list, the largest first; `0` shows all.
+- Read-only: it changes nothing, adds no event and never calls the embedder.
 
 ### Names (`memorycard names`)
 
@@ -367,7 +410,7 @@ hints. Session summaries get no hints. The `possible duplicate of #N` line
 `capture` skips items shorter than 60 characters and items with a probe marker
 (a word ending in "probe" followed by digits, such as `codexprobe1730`). With
 an embedder it also skips an item that an active memory of the project, of any
-type, already says: a cosine of 0.89 or above (with `bge-m3`), and every number of the item
+type, already says: a cosine of 0.89 or above with `bge-m3` (0.86 with `text-embedding-3-small`), and every number of the item
 also in that memory, so that "the limit is 64 KB" is not taken for a repeat of
 "the limit is 16 KB". A correction whose numbers that memory already holds is
 skipped too: one that changes none, swaps two, or uses a number found there for
@@ -644,7 +687,7 @@ your agent instructions (`CLAUDE.md`, `AGENTS.md`) is enough to start:
 | `MEMORYCARD_EMBED_DIM` | output dimension, `openai` and `gemini` only (default: the model's own) |
 | `MEMORYCARD_SEARCH=dense` | rank by meaning only. The default, `hybrid`, boosts meaning with the query's keywords and a light BM25 fusion (the mode measured in [Benchmark](#benchmark)) |
 
-**Similarity values belong to a model.** These values were measured with `bge-m3` (`bge-m3:latest` is the same model), and no other model has them yet: the near-duplicate cosine 0.89 (`capture` and the default of `duplicates`), the duplicate hint 0.97, the similar-memory cosine 0.75 and the confidence cosine 0.48. With a model that has none of a value: `capture` skips no near-duplicate, `save` names no possible duplicate and no similar memory, a search with results says `confidence: unknown` (so it does not widen to other projects), and `duplicates` needs `--min C`. Saving, embedding and ranking do not change.
+**Similarity values belong to a model.** Two models have them. With `bge-m3` (`bge-m3:latest` is the same model): the near-duplicate cosine 0.89 (`capture` and the default of `duplicates`), the duplicate hint 0.97, the similar-memory cosine 0.75 and the confidence cosine 0.48. With OpenAI's `text-embedding-3-small` at its default dimension (`MEMORYCARD_EMBED_DIM` unset): 0.86, 0.94, 0.61 and 0.39. With any other model, or a dimension set, which has none of a value: `capture` skips no near-duplicate, `save` names no possible duplicate and no similar memory, a search with results says `confidence: unknown` (so it does not widen to other projects), and `duplicates` needs `--min C`. Saving, embedding and ranking do not change.
 
 With `MEMORYCARD_EMBED_PROVIDER=openai`, memorycard sends the text of memories and your search queries to the OpenAI embeddings API. Any OpenAI-compatible server works through `MEMORYCARD_EMBED_URL`, for example ollama's own at `http://localhost:11434/v1`. `OPENAI_API_KEY` is read only at the official URL, so it never reaches another server. With `gemini`, memorycard sends them to the Gemini API in the same way; on the free tier Google uses the content to improve its products, so use a project with active billing. What is sent is redacted with the same patterns as `session ingest`: a credential in a memory or a query is replaced by `[REDACTED]` before the request, whichever way the text is cut into windows. Detection is by shape, so a credential it does not recognise is sent. A memory over 64 KB is stored in parts and each is redacted alone, so a credential cut between two parts, or by the title an import derives for them, may be sent too. The stored text is not changed. ollama, wherever its URL points, and a provider at a loopback URL get the text as it is. Vectors are stored under the model `openai:<model>` or `gemini:<model>` (with `@<dim>` when a dimension is set), so switching provider needs `memorycard embed`. Between two ollama models, or from ollama to a local OpenAI-compatible server, that replaces the vectors. A stored `openai:` or `gemini:` vector is kept, also when a local server made it, and so is an ollama vector when the new embedder is hosted: they are replaced only by `memorycard embed --send-stored`, or by an edit of the memory's text (see below). Whoever changes the model of a local OpenAI-compatible server runs `--send-stored` once. A failed request makes search fall back to words. When the provider limits requests (HTTP 429), `memorycard embed` waits and retries, up to six tries and never more than five minutes for one wait, except when the credit, the spend limit or the quota is exhausted; `save` and `search` never wait, and what was not embedded stays pending. The published benchmark numbers were measured with `bge-m3` only.
 
