@@ -182,3 +182,53 @@ func TestRetryJitterNeverPassesFiveMinutes(t *testing.T) {
 		t.Errorf("waits = %v, want [5m0s]", waits)
 	}
 }
+
+// batches records the size of each call and fails the first call that starts
+// at text failAt with a 429.
+type batches struct {
+	sizes  []int
+	failAt string
+	failed bool
+}
+
+func (b *batches) Model() string { return "m" }
+func (b *batches) Embed(ctx context.Context, texts []string, kind Kind) ([][]float32, error) {
+	b.sizes = append(b.sizes, len(texts))
+	if texts[0] == b.failAt && !b.failed {
+		b.failed = true
+		return nil, limit(0, false)
+	}
+	out := make([][]float32, len(texts))
+	for i, t := range texts {
+		var n int
+		fmt.Sscan(t, &n)
+		out[i] = []float32{float32(n)}
+	}
+	return out, nil
+}
+
+// A 429 on the second batch of a long call retries that batch alone: the
+// texts already embedded are not sent again, and the vectors stay in order.
+func TestRetryResendsOnlyTheBatchThatFailed(t *testing.T) {
+	texts := make([]string, 250)
+	for i := range texts {
+		texts[i] = fmt.Sprint(i)
+	}
+	b := &batches{failAt: "100"}
+	var waits []time.Duration
+	got, err := retrying(b, &waits).Embed(context.Background(), texts, KindDocument)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if fmt.Sprint(b.sizes) != "[100 100 100 50]" {
+		t.Errorf("sizes = %v, want [100 100 100 50]", b.sizes)
+	}
+	if len(got) != len(texts) {
+		t.Fatalf("got %d vectors", len(got))
+	}
+	for i, v := range got {
+		if v[0] != float32(i) {
+			t.Fatalf("vector %d = %v", i, v)
+		}
+	}
+}

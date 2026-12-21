@@ -10,6 +10,7 @@ import (
 	"unicode/utf8"
 
 	"github.com/labdrian-ai/memorycard/internal/memory"
+	"github.com/labdrian-ai/memorycard/internal/redaction"
 	"github.com/labdrian-ai/memorycard/internal/render"
 )
 
@@ -82,16 +83,21 @@ func learningTopic(title, item string) string {
 	return "learning/" + memory.ContentHash(title, item)[:16]
 }
 
-// captureTitle is the item's first sentence without its final stop. A first
-// sentence over captureTitleRunes is cut at the last space within the limit
-// and marked with "...".
+// captureTitle is the item's first sentence without its final stop, with its
+// <private> blocks redacted. A first sentence over captureTitleRunes is cut at
+// the last space within the limit and marked with "...".
 func captureTitle(item string) string {
+	// Private blocks go before the cut: a block the cut splits loses its
+	// closing tag, and Save would no longer recognise it.
+	item = redaction.Private(item)
 	first := item
 	if loc := sentenceEnd.FindStringIndex(item); loc != nil {
 		first = item[:loc[0]+1]
 	}
-	if first = strings.TrimSuffix(strings.TrimSpace(first), "."); first == "" {
-		first = item
+	// A first sentence that is empty, or only a private block, would leave
+	// Save no title: the title is then the whole item, cut below.
+	if first = strings.TrimSuffix(strings.TrimSpace(first), "."); redaction.Blank(first) {
+		first = strings.TrimSuffix(strings.TrimSpace(item), ".")
 	}
 	if utf8.RuneCountInString(first) <= captureTitleRunes {
 		return first

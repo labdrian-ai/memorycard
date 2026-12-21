@@ -7,17 +7,22 @@ import (
 
 func TestThresholdsFor(t *testing.T) {
 	bge := Thresholds{DuplicateHint: 0.97, NearDuplicate: 0.89, Neighbour: 0.75, Confidence: 0.48}
+	small := Thresholds{DuplicateHint: 0.94, NearDuplicate: 0.86, Neighbour: 0.61, Confidence: 0.39}
 	for model, want := range map[string]Thresholds{
-		"bge-m3":                        bge,
-		"bge-m3:latest":                 bge,
-		"openai:bge-m3":                 {},
-		"bge-m3:q8_0":                   {},
-		"bge-m3@512":                    {},
-		"openai:bge-m3@512":             {},
-		"nomic-embed-text":              {},
-		"":                              {},
-		"openai:text-embedding-3-small": {},
-		"gemini:gemini-embedding-2":     {},
+		"bge-m3":                             bge,
+		"bge-m3:latest":                      bge,
+		"openai:bge-m3":                      {},
+		"bge-m3:q8_0":                        {},
+		"bge-m3@512":                         {},
+		"openai:bge-m3@512":                  {},
+		"nomic-embed-text":                   {},
+		"":                                   {},
+		"openai:text-embedding-3-small":      small,
+		"openai:text-embedding-3-small@512":  {},
+		"openai:text-embedding-3-small@1536": {},
+		"openai:text-embedding-3-large":      {},
+		"text-embedding-3-small":             {},
+		"gemini:gemini-embedding-2":          {},
 	} {
 		if got := ThresholdsFor(model); got != want {
 			t.Errorf("ThresholdsFor(%q) = %+v, want %+v", model, got, want)

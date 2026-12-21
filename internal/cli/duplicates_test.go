@@ -68,7 +68,7 @@ func TestDuplicatesRejectsBadArgumentsAndNeedsTheEmbedder(t *testing.T) {
 	if code, out, errOut := run(t, db, "", "duplicates"); code != 1 || out != "" || !strings.Contains(errOut, "embedder is off") {
 		t.Errorf("embedder off: code=%d out=%q err=%q", code, out, errOut)
 	}
-	if code, out, _ := run(t, db, "", "help"); code != 0 || !strings.Contains(out, "(default 0.89)") || strings.Contains(out, "%!") {
+	if code, out, _ := run(t, db, "", "help"); code != 0 || !strings.Contains(out, "(default 0.89 with bge-m3, 0.86 with") || strings.Contains(out, "%!") {
 		t.Errorf("help: code=%d, want the default threshold and no formatting error", code)
 	}
 }

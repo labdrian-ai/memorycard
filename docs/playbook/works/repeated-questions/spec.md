@@ -107,3 +107,9 @@ Each is built after the one before it, test first and seen failing.
 | U4 | The line in the digest | Tests; the digest with no open topic is identical to the base build's; the time of `context` on both copies, base and branch, is measured; live in Claude Code with a scratch store | Dropped ([repeated-questions-5](decisions.md)) |
 
 Every unit also updates the usage text and `README.md`, and passes `go vet ./...`, `go test ./...` and `CGO_ENABLED=0 go build ./cmd/memorycard`.
+
+## Left
+
+- Open, the owner's call: a time window for `repeats`. It reads every event of the log and chains questions for good. The 0.4 was measured on logs of 5 to 15 days, so what months of log do to the topics is not measured, and there is no `--since`.
+- Open, the owner's call: whether `repeats` cuts the text of a question as it cuts that of a skipped learning, at 120 characters. It prints each question in full, and only closed `<private>` blocks are kept out of the log (`redaction.Private`), so a credential pasted into a search is printed as it is. `usage` already prints the text of skipped learnings in full.
+- To measure when a store has the events: the counting of skipped learnings and the cut at 120 characters need `capture` events, and the owner's store has 2.
