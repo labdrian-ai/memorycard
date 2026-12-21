@@ -101,5 +101,4 @@ Each fits one short session. U2 and U3 need U1; U4 needs U3.
 
 ## Left
 
-- Not yet seen: a session started after the install of `v0.8.0` leaving its `session/<id>` memory when it ends.
-- On or after 2026-12-18, run `memorycard session backfill --dir ~/.claude --dir ~/.claude-instances/playbook --dir ~/.claude-instances/rea` once more: the run at the install left out 18 sessions written in the 24 hours before it.
+- Not yet seen: a session started after the install of `v0.8.0` leaving its `session/<id>` memory when it ends. The second backfill ran on 2026-12-21 and created 19 episodes; it leaves out sessions written in the 24 hours before it, and a later run picks them up.
