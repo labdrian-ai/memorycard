@@ -201,7 +201,8 @@ and the learnings `capture` skipped as near-duplicates.
 
 `memorycard duplicates [--project P] [--min C] [--limit N]` groups the
 near-duplicate active learnings by the cosine of their vectors, from `C`
-(default 0.89, the value measured for `bge-m3`; any other model needs `--min`,
+(default 0.89 with `bge-m3` and 0.86 with `text-embedding-3-small`, the values
+measured for them; any other model needs `--min`,
 see [Configuration](#configuration); without `--min` it says so on stderr and
 exits 2). Learnings are taken oldest first, and each one either repeats
 the first learning of an earlier group or starts its own. So every score shown
@@ -367,7 +368,7 @@ hints. Session summaries get no hints. The `possible duplicate of #N` line
 `capture` skips items shorter than 60 characters and items with a probe marker
 (a word ending in "probe" followed by digits, such as `codexprobe1730`). With
 an embedder it also skips an item that an active memory of the project, of any
-type, already says: a cosine of 0.89 or above (with `bge-m3`), and every number of the item
+type, already says: a cosine of 0.89 or above with `bge-m3` (0.86 with `text-embedding-3-small`), and every number of the item
 also in that memory, so that "the limit is 64 KB" is not taken for a repeat of
 "the limit is 16 KB". A correction whose numbers that memory already holds is
 skipped too: one that changes none, swaps two, or uses a number found there for

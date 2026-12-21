@@ -1,9 +1,58 @@
 package cli
 
 import (
+	"fmt"
 	"strings"
 	"testing"
+
+	"github.com/labdrian-ai/memorycard/internal/memory"
 )
+
+// usageSection is the part of the usage text from the first line that starts with
+// from up to the first line after it that starts with to.
+func usageSection(t *testing.T, from, to string) string {
+	t.Helper()
+	i := strings.Index(usage, "\n"+from)
+	if i < 0 {
+		t.Fatalf("usage has no line starting with %q", from)
+	}
+	rest := usage[i+1:]
+	j := strings.Index(rest, "\n"+to)
+	if j < 0 {
+		t.Fatalf("usage has no line starting with %q after %q", to, from)
+	}
+	return rest[:j]
+}
+
+// The usage text names the similarity values of every model that has them, so
+// that it cannot go on saying "bge-m3 only" once another model has its own.
+func TestUsageNamesTheValuesOfEachMeasuredModel(t *testing.T) {
+	models := []string{"bge-m3", "openai:text-embedding-3-small"}
+	embedModel := usageSection(t, "  MEMORYCARD_EMBED_MODEL", "  MEMORYCARD_EMBED_API_KEY")
+	duplicates := usageSection(t, "  duplicates ", "  names ")
+	capture := usageSection(t, "  capture ", "  session ingest ")
+	if strings.Contains(embedModel, "bge-m3 only") {
+		t.Errorf("the MEMORYCARD_EMBED_MODEL text says bge-m3 only:\n%s", embedModel)
+	}
+	for _, model := range models {
+		th := memory.ThresholdsFor(model)
+		for name, v := range map[string]float64{
+			"duplicate hint": th.DuplicateHint, "near-duplicate": th.NearDuplicate,
+			"similar": th.Neighbour, "confidence": th.Confidence,
+		} {
+			if want := fmt.Sprintf("%g", v); !strings.Contains(embedModel, want) {
+				t.Errorf("the MEMORYCARD_EMBED_MODEL text lacks the %s value %s of %s:\n%s", name, want, model, embedModel)
+			}
+		}
+		want := fmt.Sprintf("%g", th.NearDuplicate)
+		if !strings.Contains(duplicates, want) {
+			t.Errorf("the duplicates text lacks the default %s of %s:\n%s", want, model, duplicates)
+		}
+		if !strings.Contains(capture, want) {
+			t.Errorf("the capture text lacks the gate %s of %s:\n%s", want, model, capture)
+		}
+	}
+}
 
 func withModel(env map[string]string, model string) map[string]string {
 	out := map[string]string{"MEMORYCARD_EMBED_MODEL": model}
