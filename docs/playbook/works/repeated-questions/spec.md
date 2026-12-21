@@ -39,6 +39,26 @@ On a read-only copy of a store of about 24,000 memories (A) and on the store of 
 
 `capture` had skipped no learning as a near-duplicate in either store, so these counts miss none.
 
+## Measured on 2026-12-21, on the owner's store
+
+The measurements above are of A and B, which are not in this repository. These are of a read-only copy of the owner's store: 7,047 memories, and a usage log of 15 days (77 searches, 267 contexts, 93 gets, 2 captures). Each row is a binary built from the branch with one rule changed, run as `memorycard repeats --project "" --limit 0` on the copy, which no run changed. To repeat it, change the constant or the pattern of `internal/memory/repeats.go`, build, and run it on a copy.
+
+| Rule changed | Question topics | Fact topics | What moved |
+|---|---|---|---|
+| none, as built | 4 | 31 | |
+| questions: 0.5 of the shorter, not 0.4 | 2 | 31 | two of the four topics are lost |
+| questions: 0.3 of the shorter | 4 | 31 | a loosely linked topic grows from 4 to 6 questions and one of 9 appears whose questions share only the word `review` |
+| facts: 0.4 of the shorter title, not 0.5 | 4 | 38 | |
+| facts: 0.6 | 4 | 16 | |
+| a minimum of 2, not 3 | 5 | 108 | |
+| 1 UTC day, not 2 | 5 | 43 | |
+| words without the joiners `-`, `_` and `.` | 3 | 38 | one question topic goes and another appears |
+| words of one character left out | 4 | 31 | the `s` of a possessive leaves the shared words; the question topics are the same; the largest fact topic, 16 times on 5 days, is cut into two of 12 and 11, since its titles lose a shared word |
+
+On this store the values as built hold: 0.5 loses topics, 0.3 chains on a generic word, a minimum of 2 multiplies the fact topics by 3.5, and one day brings in topics of a single day. The `s` of a possessive counts as a word in the rules as built, and leaving out words of one character would cut a fact that was saved many times into two, so the rule stays as it was accepted.
+
+Not measured: the counting of skipped learnings and the cut of their text at 120 characters (the store has 2 `capture` events), and any time window (the log starts on 2026-12-07). `--limit` 20 is the default of `usage` and `duplicates` too.
+
 At 0.5, the first 9 groups of each store were read, up to 4 titles of each: each group is about one fact. One fact about a reserved word was saved 9 times in B.
 
 **Words**: lower case, accents and a final "s" of words over 4 letters dropped, a fixed list of common words of English and Spanish left out.
