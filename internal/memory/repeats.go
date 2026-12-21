@@ -358,7 +358,9 @@ func (s *Service) repeatFacts(ctx context.Context, in RepeatsInput, r *RepeatsRe
 
 	skips := map[int64][]RepeatSkip{}
 	sr, err := s.db.SQL().QueryContext(ctx,
-		`select at, project, query, ids from events where tool = ? and project != '' order by id`, EventCapture)
+		`select at, project, query, ids from events
+		  where tool = ? and project != '' and (? = '' or project = ?)
+		  order by id`, EventCapture, in.Project, in.Project)
 	if err != nil {
 		return err
 	}
