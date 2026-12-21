@@ -25,7 +25,9 @@ import (
 	"github.com/labdrian-ai/memorycard/internal/store"
 )
 
-var usage = fmt.Sprintf(usageText, memory.ThresholdsFor("bge-m3").NearDuplicate)
+var usage = fmt.Sprintf(usageText,
+	memory.ThresholdsFor("bge-m3").NearDuplicate,
+	memory.ThresholdsFor("openai:text-embedding-3-small").NearDuplicate)
 
 const usageText = `usage: memorycard <command> [flags]
 
@@ -70,12 +72,12 @@ commands:
                            list shows N lines (default 20, 0 for all); read-only
   duplicates [--project P] [--min C] [--limit N]
                            group the near-duplicate learnings of a project: each
-                           repeat has a cosine of C or more (default %g) to the
-                           older learning its group starts with; --project ""
-                           covers every project, N groups are shown (default 20,
-                           0 for all); the default is the value measured for
-                           bge-m3, another model needs --min; read-only, needs
-                           the embedder's model, never calls it
+                           repeat has a cosine of C or more to the older learning
+                           its group starts with (default %g with bge-m3, %g with
+                           text-embedding-3-small, as measured; another model
+                           needs --min); --project "" covers every project, N
+                           groups are shown (default 20, 0 for all); read-only,
+                           needs the embedder's model, never calls it
   names  [--project P]     count the names the active memories of a project hold
                            (code in backticks and identifiers, in the title, the
                            first 1500 characters of the body, and the topic key),
@@ -120,7 +122,8 @@ commands:
                            items under 60 characters or with a probe marker are
                            skipped; with the embedder on, so is an item an
                            active memory of the project already says (cosine
-                           0.89 or above, as measured for bge-m3, and no new
+                           0.89 or above with bge-m3, 0.86 with
+                           text-embedding-3-small, as measured, and no new
                            number), which is logged;
                            no block or no items saves nothing;
                            --transcript FILE files them under the repository
@@ -217,13 +220,14 @@ environment:
                            MEMORYCARD_EMBED_PROVIDER set by name
   MEMORYCARD_EMBED_MODEL   embedding model (default bge-m3; for openai,
                            text-embedding-3-small; for gemini, gemini-embedding-2).
-                           The similarity values (hint 0.97, near-duplicate
-                           0.89, similar 0.75, confidence 0.48) are measured
-                           for bge-m3 only. With another model no
-                           near-duplicate is skipped, no hint or similar
-                           memory is named, confidence is unknown (so a search
-                           does not widen to other projects) and duplicates
-                           needs --min
+                           The similarity values (hint, near-duplicate, similar,
+                           confidence) are measured for bge-m3 (0.97, 0.89, 0.75,
+                           0.48) and for text-embedding-3-small at its default
+                           dimension (0.94, 0.86, 0.61, 0.39). With any other
+                           model, or a dimension set, no near-duplicate is
+                           skipped, no hint or similar memory is named,
+                           confidence is unknown (so a search does not widen to
+                           other projects) and duplicates needs --min
   MEMORYCARD_EMBED_API_KEY API key; OPENAI_API_KEY and GEMINI_API_KEY are
                            used only at the provider's official URL
   MEMORYCARD_EMBED_DIM     output dimension (openai and gemini only)
