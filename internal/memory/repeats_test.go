@@ -46,6 +46,10 @@ func TestRepeatLinked(t *testing.T) {
 		{"alpha zeta", "alpha beta gamma delta", false},
 		{"alpha beta", "alpha beta gamma delta kappa", true},
 		{"alpha beta", "alpha gamma", false},
+		// 2 shared of 5 is exactly 0.4 of the shorter one, whichever way round; 2 of 6 is under it.
+		{"alpha beta gamma delta kappa", "alpha beta zeta iota lambda omega", true},
+		{"alpha beta zeta iota lambda omega", "alpha beta gamma delta kappa", true},
+		{"alpha beta gamma delta kappa theta", "alpha beta zeta iota lambda omega sigma", false},
 	} {
 		if got := repeatLinked(w(c.a), w(c.b)); got != c.want {
 			t.Errorf("repeatLinked(%q, %q) = %v, want %v", c.a, c.b, got, c.want)
@@ -115,6 +119,21 @@ func TestRepeatsOneProjectAndNoProjectEvents(t *testing.T) {
 	}
 	if r := repeatsOf(t, s, "q"); len(r.Topics) != 0 {
 		t.Errorf("project q: %+v", r.Topics)
+	}
+}
+
+// An event with no project searched every project and is of none: however many
+// there are, they form no topic, also when every project is asked for.
+func TestRepeatsQuestionsOfNoProjectFormNoTopic(t *testing.T) {
+	s := newSvc(t)
+	at(s, 12, 1)
+	logAll(t, s, ask("", "alpha beta gamma"), ask("", "alpha beta delta"))
+	at(s, 12, 2)
+	logAll(t, s, ask("", "alpha beta kappa"))
+	for _, project := range []string{"", "p"} {
+		if r := repeatsOf(t, s, project); len(r.Topics) != 0 {
+			t.Errorf("project %q: %+v", project, r.Topics)
+		}
 	}
 }
 
