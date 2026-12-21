@@ -103,3 +103,8 @@ Two existing tests change: `env_test.go`, because building the embedder can now 
 - With no new variable set, the commands give the same stdout, stderr and exit code with the base build and the branch, each on a scratch store, except `help`.
 - On a store copy, a search by meaning returns the expected memory with each hosted provider.
 - The `reviewer` agent has read the change: stored data, security and an interface others use.
+
+## Left
+
+- U6b is open: `gemini-embedding-2`, and a model with a dimension set, have no thresholds. `bge-m3` and `text-embedding-3-small` have them (U6a).
+- Titles that `capture` stored before `captureTitle` redacted `<private>` blocks may hold part of one, and a `<private>` with no closing tag is redacted nowhere. Finding and fixing them in a store is the owner's call.

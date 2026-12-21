@@ -98,3 +98,8 @@ Each fits one short session. U2 and U3 need U1; U4 needs U3.
 - `go vet ./...`, `go test ./...` and `CGO_ENABLED=0 go build ./cmd/memorycard` pass.
 - The `reviewer` agent has read the change: it touches stored data and a hook.
 - `README.md` and `memorycard help` describe the hook and the new commands.
+
+## Left
+
+- Not yet seen: a session started after the install of `v0.8.0` leaving its `session/<id>` memory when it ends.
+- On or after 2026-12-18, run `memorycard session backfill --dir ~/.claude --dir ~/.claude-instances/playbook --dir ~/.claude-instances/rea` once more: the run at the install left out 18 sessions written in the 24 hours before it.

@@ -228,6 +228,48 @@ the first 1500 characters of the body.
   not call the embedder. It needs the embedder on, because the configured model
   says which vectors to compare.
 
+### Repeats (`memorycard repeats`)
+
+`memorycard repeats [--project P] [--limit N]` lists the question topics of a
+project: what agents keep asking about. A question is a `search`, or a `context`
+with a query, logged for a project (a search over every project is of none and is
+left out). Its words are the lower-case, accent-folded words of the text, with a
+final `s` dropped from words over 4 letters and a fixed list of common English
+and Spanish words left out. Two questions of one project are linked when they
+share at least 2 words and at least 0.4 of the words of the shorter one; linked
+questions are joined in chains, so A and C are one topic when A links B and B
+links C.
+
+A topic is shown only with 3 or more questions on 2 or more UTC days, so the
+burst of one session is not one. It is of one project, and has an id (`q` and the
+event id of its oldest question), its questions oldest first, the words held by
+more than half of them, and the active memories its questions returned, most
+returned first. The digest lines of a `context` event are not returned memories,
+and a memory counts once per question.
+
+After the question topics, the report lists the fact topics: what the store
+keeps learning again. A fact is an active memory of type `learning` (decisions,
+session summaries and the rest are left out), and its words are those of its
+title. Two titles of one project are linked when they share at least 3 words and
+at least 0.5 of the words of the shorter one. A group is a clique: every member
+is linked to every other, so a chain A-B, B-C without A-C is not a group of 3.
+Groups are built from the linked pairs with the highest share first (ties by
+lower ids), joining two groups only when every member of one is linked to every
+member of the other.
+
+A learning that `capture` skipped (a `capture` event) counts once more, on its
+UTC day, for the memory it repeated, when that is an active learning of the
+event's project; it links nothing. A group is a fact topic with 3 or more times
+(memories plus skips) on 2 or more UTC days, so one memory with 2 skips on other
+days is one. It has an id (`f` and its oldest memory's id), its times and days,
+its memories (id, creation day, title) and the skipped learnings (day, and the
+text cut at 120 characters), most times first.
+
+- `--project` defaults to the project the other commands resolve; `""` covers
+  every project, each topic still of one project. `--limit` shows 20 topics of
+  each list, the largest first; `0` shows all.
+- Read-only: it changes nothing, adds no event and never calls the embedder.
+
 ### Names (`memorycard names`)
 
 `memorycard names [--project P]` counts the names the active memories of a

@@ -78,6 +78,30 @@ commands:
                            needs --min); --project "" covers every project, N
                            groups are shown (default 20, 0 for all); read-only,
                            needs the embedder's model, never calls it
+  repeats [--project P] [--limit N]
+                           list the question topics of a project, largest first:
+                           a question is a search, or a context with a query;
+                           two questions of a project are linked when they share
+                           2 words and at least 0.4 of the shorter one's (lower
+                           case, accents and a final s dropped, common words of
+                           English and Spanish left out), and linked questions
+                           are joined in chains; a topic has 3 or more questions
+                           on 2 or more UTC days and is of one project; it has
+                           an id (q and its oldest question's), the words most
+                           of its questions share, the questions, and the active
+                           memories they returned, most first (the digest lines
+                           of a context are not counted); --project "" covers
+                           every project, N topics are shown (default 20, 0 for
+                           all); then the fact topics: the active learnings of
+                           a project whose titles share 3 words and at least
+                           0.5 of the shorter title's, every one linked to
+                           every other, plus the learnings capture skipped as
+                           repeats of them (each counts for the memory it
+                           repeated, none links); a fact topic has 3 or more
+                           times (memories and skips) on 2 or more UTC days, an
+                           id (f and its oldest memory's), its memories and its
+                           skips, most times first, N shown of each list;
+                           read-only, never calls the embedder
   names  [--project P]     count the names the active memories of a project hold
                            (code in backticks and identifiers, in the title, the
                            first 1500 characters of the body, and the topic key),
@@ -266,7 +290,7 @@ func Run(args []string, in io.Reader, out, errOut io.Writer, getenv func(string)
 		return 0
 	case "session":
 		return a.session(rest)
-	case "mcp", "save", "search", "get", "list", "resolve", "context", "usage", "duplicates", "names", "about", "review", "stats", "embed", "import", "capture":
+	case "mcp", "save", "search", "get", "list", "resolve", "context", "usage", "duplicates", "repeats", "names", "about", "review", "stats", "embed", "import", "capture":
 	default:
 		fmt.Fprintf(errOut, "unknown command %q\n%s", cmd, usage)
 		return 2
@@ -278,7 +302,7 @@ func Run(args []string, in io.Reader, out, errOut io.Writer, getenv func(string)
 		return 1
 	}
 	defer closeDB()
-	if cmd != "embed" && cmd != "duplicates" {
+	if cmd != "embed" && cmd != "duplicates" && cmd != "repeats" {
 		a.noticeText(svc)
 	}
 
@@ -304,6 +328,8 @@ func Run(args []string, in io.Reader, out, errOut io.Writer, getenv func(string)
 		return a.usageReport(ctx, svc, rest)
 	case "duplicates":
 		return a.duplicates(ctx, svc, rest)
+	case "repeats":
+		return a.repeats(ctx, svc, rest)
 	case "names":
 		return a.names(ctx, svc, rest)
 	case "about":
@@ -642,6 +668,27 @@ func (a *app) duplicates(ctx context.Context, svc *memory.Service, args []string
 		return a.fail(err)
 	}
 	fmt.Fprint(a.out, render.Duplicates(in.Project, r.Min, r, *limit))
+	return 0
+}
+
+func (a *app) repeats(ctx context.Context, svc *memory.Service, args []string) int {
+	const usage = "usage: memorycard repeats [--project P] [--limit N]"
+	fs := a.flags("repeats")
+	in := memory.RepeatsInput{Project: a.project()}
+	fs.StringVar(&in.Project, "project", in.Project, "project")
+	limit := fs.Int("limit", 20, "topics shown, 0 for all")
+	if fs.Parse(args) != nil {
+		return 2
+	}
+	if fs.NArg() > 0 || *limit < 0 {
+		fmt.Fprintln(a.err, usage)
+		return 2
+	}
+	r, err := svc.Repeats(ctx, in)
+	if err != nil {
+		return a.fail(err)
+	}
+	fmt.Fprint(a.out, render.Repeats(in.Project, r, *limit))
 	return 0
 }
 
