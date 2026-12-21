@@ -99,7 +99,7 @@ Cause, found on 2026-12-18 UTC: a running Claude Code process keeps the plugin h
 
 Reproduced with Claude Code 2.1.352: a `SessionEnd` hook added to a plugin under a running process did not run on the next two `/clear`, and ran on the one after `/reload-plugins`. In a process started after the install, the plugin's hook ran on `/clear` and on `/exit`.
 
-Left: the owner types `/reload-plugins`, or restarts Claude Code, in each process open since before the install. Then a session with 10 or more tool calls that ends must leave its `session/<id>` memory. The backfill, on or after 2026-12-18 and once the sessions without the hook have been closed for 24 hours, makes their episodes.
+Left: the owner types `/reload-plugins`, or restarts Claude Code, in each process open since before the install. Then a session with 10 or more tool calls that ends must leave its `session/<id>` memory. The backfill made the episodes of the sessions that ended without the hook (see Left).
 
 ## Done when
 
@@ -110,4 +110,4 @@ Left: the owner types `/reload-plugins`, or restarts Claude Code, in each proces
 ## Left
 
 - Not yet seen: a session started after the install of `v0.8.0` leaving its `session/<id>` memory when it ends.
-- On or after 2026-12-18, run `memorycard session backfill --dir ~/.claude --dir ~/.claude-instances/playbook --dir ~/.claude-instances/rea` once more: the run at the install left out 18 sessions written in the 24 hours before it.
+- On Andres Frei's machine the backfill ran on 2026-12-21 with `v0.9.0`, over `~/.claude`, the only config directory there: 157 episodes created, as its dry run said, and a second dry run found none left. It left out 6 sessions written in the 24 hours before it; a later run picks them up. The episodes are held, not sent to the hosted provider ([session-episode-6](decisions.md)): sending them with `memorycard embed --send-stored` is the owner's call, and until then they are found by words only. The store before the run: `~/.memorycard/backup-2026-12-21-before-0.9.0/memory.db`.
