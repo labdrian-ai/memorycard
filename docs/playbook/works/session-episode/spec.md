@@ -93,6 +93,14 @@ Each fits one short session. U2 and U3 need U1; U4 needs U3.
 | U3 | `memorycard session backfill` makes the episodes of the transcripts on disk, with a dry run that counts them per project. | Tests: an episode is dated the session's day; a session that has a summary is untouched; a second run creates nothing. `mc-accept` on `gold`, `gold2`, `gold3` and `gold5`, on a `.backup` copy with the past episodes loaded and embedded against the same copy without them; the numbers are written in this spec. | Done on 2026-12-17. No gold question ranks lower with the past episodes (see Measured). |
 | U4 | The past sessions are loaded into the owner's store. | On the owner's go, after a `.backup` of the store: the count created equals the dry run's, and a search by date on an old session's day returns its episode. | Done on 2026-12-17 ([session-episode-7](decisions.md)). 297 created, as the dry run said, and a second dry run found none left; a search on 2026-10-25 returns that day's episode. The store before the load: `~/memorycard-lab/backups/memory-before-session-backfill-2026-12-17.db`. |
 
+## Missing episodes since 0.8.0
+
+Cause, found on 2026-12-18 UTC: a running Claude Code process keeps the plugin hooks it loaded when it started, and `/clear` does not load them again. The owner's process started at 21:47:44 UTC on 2026-12-17; the checkout, from which the plugin's hooks run, got the `SessionEnd` hook at 21:48:43, and the plugin moved to 0.8.0 at 21:53:14. Every session that process opened with `/clear` therefore ended without the hook. Hooks in settings files do load again, so a diagnostic hook there ran and the plugin's did not. Neither the hook nor the ingest has a fault, and no code changes.
+
+Reproduced with Claude Code 2.1.352: a `SessionEnd` hook added to a plugin under a running process did not run on the next two `/clear`, and ran on the one after `/reload-plugins`. In a process started after the install, the plugin's hook ran on `/clear` and on `/exit`.
+
+Left: the owner types `/reload-plugins`, or restarts Claude Code, in each process open since before the install. Then a session with 10 or more tool calls that ends must leave its `session/<id>` memory. The backfill made the episodes of the sessions that ended without the hook (see Left).
+
 ## Done when
 
 - `go vet ./...`, `go test ./...` and `CGO_ENABLED=0 go build ./cmd/memorycard` pass.
@@ -101,4 +109,6 @@ Each fits one short session. U2 and U3 need U1; U4 needs U3.
 
 ## Left
 
-- Not yet seen: a session started after the install of `v0.8.0` leaving its `session/<id>` memory when it ends. The second backfill ran on 2026-12-21 and created 19 episodes; it leaves out sessions written in the 24 hours before it, and a later run picks them up.
+- Not yet seen: a session started after the install of `v0.8.0` leaving its `session/<id>` memory when it ends.
+- On Adrian Labrador's machine the second backfill ran on 2026-12-21 and created 19 episodes; it leaves out sessions written in the 24 hours before it, and a later run picks them up.
+- On Andres Frei's machine the backfill ran on 2026-12-21 with `v0.9.0`, over `~/.claude`, the only config directory there: 157 episodes created, as its dry run said, and a second dry run found none left. It left out 6 sessions written in the 24 hours before it; a later run picks them up. The episodes were held for the hosted provider ([session-episode-6](decisions.md)) until Andres Frei had them sent that day with `memorycard embed --send-stored`, which embedded all 2146 held memories of the store; none is held now. The store before the run: `~/.memorycard/backup-2026-12-21-before-0.9.0/memory.db`.
