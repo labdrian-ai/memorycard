@@ -124,18 +124,49 @@ func TestSaveStoresANewSplitBodyWholeWhenAPartWasSuperseded(t *testing.T) {
 
 // The other parts being archived does not turn a repeated body into new text.
 func TestRepeatingASupersededSplitBodyLeavesItsArchivedPartsAlone(t *testing.T) {
-	s := newSvc(t)
-	a := SaveInput{Project: "p", Title: "Doc", Body: paragraphs(20, "a"), TopicKey: "doc"}
-	first := save(t, s, a)
-	b := save(t, s, SaveInput{Project: "p", Title: "Short", Body: "b", Supersedes: first.ID}).ID
-	archive(t, s, first.Parts[1])
-	r := save(t, s, a)
-	if r.Action != ActionDuplicate || r.ReplacedBy != b || restoredWarning(r) {
-		t.Errorf("got %+v, want duplicate replaced by #%d", r, b)
+	for _, key := range []string{"", "doc"} {
+		t.Run("key="+key, func(t *testing.T) {
+			s := newSvc(t)
+			a := SaveInput{Project: "p", Title: "Doc", Body: paragraphs(20, "a"), TopicKey: key}
+			first := save(t, s, a)
+			b := save(t, s, SaveInput{Project: "p", Title: "Short", Body: "b", Supersedes: first.ID}).ID
+			archive(t, s, first.Parts[1])
+			r := save(t, s, a)
+			if r.Action != ActionDuplicate || r.ReplacedBy != b || restoredWarning(r) {
+				t.Errorf("got %+v, want duplicate replaced by #%d", r, b)
+			}
+			wantStatus(t, s, first.Parts[1], "archived")
+			if n := count(t, s, `select count(*) from memories`); n != 3 {
+				t.Errorf("%d rows, want 3", n)
+			}
+		})
 	}
-	wantStatus(t, s, first.Parts[1], "archived")
-	if n := count(t, s, `select count(*) from memories`); n != 3 {
-		t.Errorf("%d rows, want 3", n)
+}
+
+// A keyed document lost only its second part to a replacement. Repeating the
+// document names that replacement; editing its first part is a new version, so
+// the edit must be kept and the document stored whole.
+func TestSaveOfAKeyedSplitBodyWhoseLaterPartWasSuperseded(t *testing.T) {
+	s := newSvc(t)
+	doc := SaveInput{Project: "p", Title: "Doc", Body: paragraphs(20, "a"), TopicKey: "doc"}
+	first := save(t, s, doc)
+	b := save(t, s, SaveInput{Project: "p", Title: "Short", Body: "b", Supersedes: first.Parts[1]}).ID
+
+	r := save(t, s, doc)
+	if r.Action != ActionDuplicate || r.ReplacedBy != b || len(r.Parts) != 2 {
+		t.Errorf("repeated: %+v, want duplicate in 2 parts replaced by #%d", r, b)
+	}
+
+	doc.Body = "X" + doc.Body[1:] // same length: only part 1 changes
+	r = save(t, s, doc)
+	if r.Action != ActionUpdated || r.ReplacedBy != 0 || len(r.Parts) != 2 || r.Parts[0] != first.Parts[0] || r.Parts[1] == first.Parts[1] {
+		t.Fatalf("edited: %+v, want #%d updated and part 2 new", r, first.Parts[0])
+	}
+	for _, id := range r.Parts {
+		wantStatus(t, s, id, "active")
+	}
+	if n := count(t, s, `select count(*) from memories where id = ? and body like 'X%'`, r.ID); n != 1 {
+		t.Error("the edit of part 1 was lost")
 	}
 }
 
