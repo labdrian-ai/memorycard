@@ -1,0 +1,25 @@
+{
+  "kind": "sweep",
+  "base": "162adeb08c8ac642ccc90c3d3529bc5672f181dc",
+  "head": "b99829818b5856623ab52845ce3ea79978dc3c90",
+  "diff_sha256": "816b51360f3479170b210d10a34cb38ce0e7c6f2038b7d14a19231daa650e94b",
+  "outcome": "fired",
+  "t1": {
+    "deleted_or_renamed": [],
+    "removed_names": []
+  },
+  "t2": [
+    {
+      "tool": "errcheck",
+      "module": ".",
+      "new": [
+        "internal/memory/hybrid_test.go: unchecked error: fmt.Sscanf(text[i:], \"Note %d\", &rank)"
+      ]
+    }
+  ],
+  "t3": [],
+  "t4": {
+    "leftovers": [],
+    "orphaned_fixtures": []
+  }
+}

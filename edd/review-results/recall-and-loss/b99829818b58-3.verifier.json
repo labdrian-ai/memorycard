@@ -1,0 +1,25 @@
+{
+  "verdicts": [
+    {
+      "id": "F1",
+      "result": "reproduced",
+      "command": "git grep -n -F '215 or 216' <rev> -- internal/memory/search.go",
+      "output": "b99829818b5856623ab52845ce3ea79978dc3c90:internal/memory/search.go:31:\t// from 1 to 5 gave 215 or 216.",
+      "base_result": "not-reproduced"
+    },
+    {
+      "id": "F2",
+      "result": "reproduced",
+      "command": "git grep -n -F 'were not rerun' <rev> -- README.md",
+      "output": "b99829818b5856623ab52845ce3ea79978dc3c90:README.md:755:The figures were not rerun.",
+      "base_result": "not-reproduced"
+    },
+    {
+      "id": "F3",
+      "result": "reproduced",
+      "command": "git grep -n -F 'top cosine' <rev> -- cmd/mc-accept/main.go",
+      "output": "b99829818b5856623ab52845ce3ea79978dc3c90:cmd/mc-accept/main.go:118:\t\tfmt.Fprintln(out, \"== off-topic questions, top cosine:\", spread(tops))\nb99829818b5856623ab52845ce3ea79978dc3c90:cmd/mc-accept/main.go:198:\t\tfmt.Fprintln(out, \"  top cosine, answer in top 5:   \", spread(found))\nb99829818b5856623ab52845ce3ea79978dc3c90:cmd/mc-accept/main.go:199:\t\tfmt.Fprintln(out, \"  top cosine, answer missed:     \", spread(lost))",
+      "base_result": "reproduced"
+    }
+  ]
+}

@@ -1,0 +1,15 @@
+{
+  "kind": "sweeper",
+  "base": "162adeb08c8ac642ccc90c3d3529bc5672f181dc",
+  "head": "b99829818b5856623ab52845ce3ea79978dc3c90",
+  "diff_sha256": "816b51360f3479170b210d10a34cb38ce0e7c6f2038b7d14a19231daa650e94b",
+  "sweep": "b99829818b58-1.sweep.json",
+  "commit": null,
+  "candidates": [
+    {
+      "candidate": "T2 errcheck .: internal/memory/hybrid_test.go: unchecked error: fmt.Sscanf(text[i:], \"Note %d\", &rank)",
+      "disposition": "finding",
+      "evidence": "real; corrected later on the branch, in 55f8bace40edfe1d865f64dbf9d1f3c0d501883c, which is not a child of this head"
+    }
+  ]
+}
