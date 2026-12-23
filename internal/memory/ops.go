@@ -216,15 +216,20 @@ const (
 	// DigestStaleLines caps the stale tier; the rest is counted on one line.
 	DigestStaleLines = 3
 
+	// DigestLearningLines caps the learnings of the recent tier: the newest
+	// ones, the last of them with a count of the rest.
+	DigestLearningLines = 3
+
 	// DigestHitsK is how many search hits a digest asked for a task appends.
 	DigestHitsK = 5
 )
 
-// Kinds of recent memory the digest shows as one line: the newest one, with
-// a count of the rest.
+// Kinds of recent memory the digest caps: one line each, the newest one with
+// a count of the rest, except learnings, which get DigestLearningLines.
 const (
-	kindSessions = "session summaries"
-	kindMirrors  = "mirrors"
+	kindSessions  = "session summaries"
+	kindMirrors   = "mirrors"
+	kindLearnings = "learnings"
 )
 
 // mirrorPrefixes are the topic-key roots under which the SDD and ODD
@@ -247,7 +252,7 @@ type DigestEntry struct {
 	Group    string
 	Parts    int    // more than 1 when the document is stored in parts; ID is its first active part
 	More     int    // further memories of MoreKind this line stands for
-	MoreKind string // "session summaries" or "mirrors"
+	MoreKind string // "session summaries", "mirrors" or "learnings"
 }
 
 // Digest is a small, budgeted summary of a project's memory.
@@ -297,7 +302,8 @@ func (e DigestEntry) line() string {
 // Context builds the digest for a project: pinned first, then up to
 // DigestStaleLines stale decisions that need review, then the most recent,
 // cut at budget bytes. A document stored in parts is one line; session
-// summaries and workflow mirrors are one line each kind.
+// summaries and workflow mirrors are one line each kind, and learnings up to
+// DigestLearningLines.
 func (s *Service) Context(ctx context.Context, project string, budget int) (Digest, error) {
 	if budget <= 0 {
 		budget = ContextBudgetBytes
@@ -309,7 +315,8 @@ func (s *Service) Context(ctx context.Context, project string, budget int) (Dige
 
 	now := s.now()
 	var pinned, stale, recent []DigestEntry
-	firstOfKind := map[string]int{} // kind -> index of its line in recent
+	linesOfKind := map[string]int{} // kind -> lines it has in recent
+	lastOfKind := map[string]int{}  // kind -> index in recent of its last line
 	for _, doc := range docs {
 		e := doc.DigestEntry
 		switch {
@@ -322,11 +329,16 @@ func (s *Service) Context(ctx context.Context, project string, budget int) (Dige
 		default:
 			e.Group = GroupRecent
 			if kind := doc.kind(); kind != "" {
-				if i, ok := firstOfKind[kind]; ok {
-					recent[i].More++
+				limit := 1
+				if kind == kindLearnings {
+					limit = DigestLearningLines
+				}
+				if linesOfKind[kind] == limit {
+					recent[lastOfKind[kind]].More++
 					continue
 				}
-				firstOfKind[kind] = len(recent)
+				linesOfKind[kind]++
+				lastOfKind[kind] = len(recent)
 				e.MoreKind = kind
 			}
 			recent = append(recent, e)
@@ -370,7 +382,7 @@ type digestDoc struct {
 	part    int    // lowest part number seen
 }
 
-// kind returns the kind of memory shown as one line, or "".
+// kind returns the capped kind the document belongs to, or "".
 func (d *digestDoc) kind() string {
 	if d.Type == "session_summary" {
 		return kindSessions
@@ -383,6 +395,9 @@ func (d *digestDoc) kind() string {
 		if titled || (d.Type == "architecture" && !slices.Contains(titledOnlyPrefixes, p)) {
 			return kindMirrors
 		}
+	}
+	if d.Type == "learning" {
+		return kindLearnings
 	}
 	return ""
 }

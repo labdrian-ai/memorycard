@@ -566,9 +566,12 @@ under `sdd/`, `odd/` or `project/` topic keys whose title starts with their
 topic key, and architecture notes under `sdd/` or `odd/`; a hand-titled
 architecture note under `project/`, such as an ADR, keeps its own line): the
 newest one with `(+N more session
-summaries)` or `(+N more mirrors)`. `--project` picks the project. A query
-(`--query`, or positional words) appends `top hits for "<query>":` with the top
-5 search hits. `mem_context` takes the same optional `query`.
+summaries)` or `(+N more mirrors)`. Learnings take up to three lines, the
+newest ones, and the third ends with `(+N more learnings)` when there are more;
+a pinned learning keeps its own line and does not count. `--project` picks the
+project. A query (`--query`, or positional words) appends
+`top hits for "<query>":` with the top 5 search hits. `mem_context` takes the
+same optional `query`.
 
 ### Long memories are embedded in chunks
 
