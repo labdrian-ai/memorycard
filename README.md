@@ -428,6 +428,11 @@ is an error that says which to pass.
 `mem_update` with `archive` answers `unchanged` when the memory was already in
 that state, or is superseded.
 
+Case and white space do not count when looking for a duplicate. They do in a
+save under a `topic_key` that exists and in a `mem_update`: a text that differs
+only in them updates the memory, with a version. Only a difference in the white
+space at the end of a line answers `unchanged`.
+
 `capture` skips items shorter than 60 characters and items with a probe marker
 (a word ending in "probe" followed by digits, such as `codexprobe1730`). With
 an embedder it also skips an item that an active memory of the project, of any

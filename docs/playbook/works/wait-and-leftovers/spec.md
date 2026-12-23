@@ -1,6 +1,6 @@
 # wait-and-leftovers
 
-Status: Accepted on 2026-12-23 ([wait-and-leftovers-4](decisions.md)); U1 and U3 are built; next, U4 and U2. Branch: `feat/wait-and-leftovers`.
+Status: Accepted on 2026-12-23 ([wait-and-leftovers-4](decisions.md)); U1, U3 and U4 are built; next, U2. Branch: `feat/wait-and-leftovers`.
 
 Delivery: one branch and one pull request per work.
 

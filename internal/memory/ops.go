@@ -145,16 +145,20 @@ func (s *Service) Update(ctx context.Context, id int64, in UpdateInput) (SaveRes
 			return SaveResult{}, err
 		}
 		hash := contentHash(next.Title, next.Body)
-		if hash != oldHash {
-			var other int64
-			err := tx.QueryRowContext(ctx,
-				`select id from memories where project = ? and content_hash = ? and id != ? limit 1`,
-				next.Project, hash, id).Scan(&other)
-			if err == nil {
-				return SaveResult{}, fmt.Errorf("%w (#%d)", ErrDuplicateContent, other)
-			}
-			if !errors.Is(err, sql.ErrNoRows) {
-				return SaveResult{}, err
+		if hash != oldHash || !sameText(cur.Title, cur.Body, next.Title, next.Body) {
+			// With the same hash it is a correction of case or spacing, and a
+			// superseded copy may hold that hash too.
+			if hash != oldHash {
+				var other int64
+				err := tx.QueryRowContext(ctx,
+					`select id from memories where project = ? and content_hash = ? and id != ? limit 1`,
+					next.Project, hash, id).Scan(&other)
+				if err == nil {
+					return SaveResult{}, fmt.Errorf("%w (#%d)", ErrDuplicateContent, other)
+				}
+				if !errors.Is(err, sql.ErrNoRows) {
+					return SaveResult{}, err
+				}
 			}
 			if err := s.update(ctx, tx, id, cur.Title, cur.Body, next, hash, stamp); err != nil {
 				return SaveResult{}, err

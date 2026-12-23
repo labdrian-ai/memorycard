@@ -386,7 +386,7 @@ func (s *Service) write(ctx context.Context, tx *sql.Tx, in SaveInput, hash, sta
 				}
 				restored = true
 			}
-			if oldHash == hash {
+			if oldHash == hash && (in.KeepExisting || sameText(oldTitle, oldBody, in.Title, in.Body)) {
 				return id, ActionUnchanged, restored, 0, nil
 			}
 			return id, ActionUpdated, restored, 0, s.update(ctx, tx, id, oldTitle, oldBody, in, hash, stamp)
@@ -631,6 +631,17 @@ func topicKey(k string) string {
 // ContentHash is the hash the store deduplicates by: title and body, lowercased, white space collapsed.
 // Callers that derive a key from content use it, so the key and the duplicate check agree.
 func ContentHash(title, body string) string { return contentHash(title, body) }
+
+// sameText reports whether an edit of a memory changes nothing. The content hash
+// is too coarse for that: it would drop a correction of case or spacing. Only
+// white space at the end of a line does not count.
+func sameText(oldTitle, oldBody, title, body string) bool {
+	return oldTitle == title && trimLines(oldBody) == trimLines(body)
+}
+
+var lineEnd = regexp.MustCompile(`[ \t\r]+(\n|$)`)
+
+func trimLines(s string) string { return lineEnd.ReplaceAllString(s, "$1") }
 
 func contentHash(title, body string) string {
 	norm := strings.ToLower(strings.Join(strings.Fields(title+"\n"+body), " "))
