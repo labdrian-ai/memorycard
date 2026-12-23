@@ -295,3 +295,59 @@ func TestUpdateArchiveThatChangesNoRowIsUnchanged(t *testing.T) {
 	}
 	wantStatus(t, s, old, "superseded")
 }
+
+// Naming a memory other than the one that holds now would leave that one
+// active beside the content it replaced: the error names the id to pass.
+func TestGoingBackNamesTheMemoryThatHoldsNow(t *testing.T) {
+	s := newSvc(t)
+	a := save(t, s, SaveInput{Project: "p", Title: "A", Body: "a"}).ID
+	b := save(t, s, SaveInput{Project: "p", Title: "B", Body: "b", Supersedes: a}).ID
+	c := save(t, s, SaveInput{Project: "p", Title: "C", Body: "c", Supersedes: b}).ID
+	other := save(t, s, SaveInput{Project: "p", Title: "other", Body: "o"}).ID
+	for _, target := range []int64{b, other} {
+		_, err := s.Save(context.Background(), SaveInput{Project: "p", Title: "A", Body: "a", Supersedes: target})
+		if !errors.Is(err, ErrSupersedeTarget) || !strings.Contains(err.Error(), fmt.Sprintf("supersedes=%d", c)) {
+			t.Errorf("supersedes=%d: err = %v, want ErrSupersedeTarget naming #%d", target, err, c)
+		}
+	}
+	if by := supersededBy(t, s, b); by != c {
+		t.Errorf("B superseded by #%d, want still #%d", by, c)
+	}
+	wantStatus(t, s, other, "active")
+	r := save(t, s, SaveInput{Project: "p", Title: "A", Body: "a", Supersedes: c})
+	wantStatus(t, s, r.ID, "active")
+	wantStatus(t, s, c, "superseded")
+}
+
+// With the end of the chain archived nothing is left to stay beside A, so any
+// target will do; without a target the answer says the replacement is gone.
+func TestGoingBackWhenTheReplacementIsArchived(t *testing.T) {
+	s := newSvc(t)
+	a := save(t, s, SaveInput{Project: "p", Title: "A", Body: "a"}).ID
+	b := save(t, s, SaveInput{Project: "p", Title: "B", Body: "b", Supersedes: a}).ID
+	if r := save(t, s, SaveInput{Project: "p", Title: "A", Body: "a"}); r.ReplacedBy != b || r.ReplacementGone {
+		t.Errorf("B active: got %+v", r)
+	}
+	archive(t, s, b)
+	if r := save(t, s, SaveInput{Project: "p", Title: "A", Body: "a"}); r.ReplacedBy != b || !r.ReplacementGone {
+		t.Errorf("B archived: got %+v, want it reported as gone", r)
+	}
+	other := save(t, s, SaveInput{Project: "p", Title: "other", Body: "o"}).ID
+	r := save(t, s, SaveInput{Project: "p", Title: "A", Body: "a", Supersedes: other})
+	wantStatus(t, s, r.ID, "active")
+}
+
+// A new body that only shares a part with a superseded one is not going back.
+func TestANewSplitBodyMaySupersedeAnything(t *testing.T) {
+	s := newSvc(t)
+	shared := strings.Repeat("a line of the shared first part\n", 2400)
+	old := save(t, s, SaveInput{Project: "p", Title: "doc", Body: shared + strings.Repeat("old tail\n", 2000)})
+	if len(old.Parts) < 2 {
+		t.Fatalf("parts = %v, want a split body", old.Parts)
+	}
+	save(t, s, SaveInput{Project: "p", Title: "short", Body: "replaces it", Supersedes: old.Parts[0]})
+	other := save(t, s, SaveInput{Project: "p", Title: "other", Body: "o"}).ID
+	r := save(t, s, SaveInput{Project: "p", Title: "doc", Body: shared + strings.Repeat("new tail\n", 2000), Supersedes: other})
+	wantStatus(t, s, r.ID, "active")
+	wantStatus(t, s, other, "superseded")
+}

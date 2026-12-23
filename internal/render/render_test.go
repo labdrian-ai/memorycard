@@ -60,6 +60,11 @@ func TestSaveExplainsDuplicatesWarningsAndHints(t *testing.T) {
 	if out := Save(memory.SaveResult{ID: 7, Action: memory.ActionDuplicate, ReplacedBy: 9}); out != want {
 		t.Errorf("superseded duplicate: %q", out)
 	}
+	want = "duplicate of #7 (nothing written)\n" +
+		"that content was replaced by #9, which is not active either; to go back to it, save it again with supersedes=9\n"
+	if out := Save(memory.SaveResult{ID: 7, Action: memory.ActionDuplicate, ReplacedBy: 9, ReplacementGone: true}); out != want {
+		t.Errorf("superseded duplicate, replacement gone: %q", out)
+	}
 	out := Save(memory.SaveResult{ID: 8, Action: memory.ActionCreated, Warnings: []string{"big"},
 		Hint: &memory.Hint{ID: 2, Title: "Similar", Score: 0.981}})
 	for _, want := range []string{"created #8", "warning: big", "possible duplicate of #2 (0.98): Similar"} {

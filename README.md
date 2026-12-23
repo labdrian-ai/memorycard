@@ -408,14 +408,17 @@ hints. Session summaries get no hints. The `possible duplicate of #N` line
 (cosine ≥ 0.97 with `bge-m3`) stays as before.
 
 Saving the content of a superseded memory again stores nothing, so an outdated
-fact does not come back by being repeated. The answer names what holds now:
+fact does not come back by being repeated. The answer names what replaced it, and
+says so when that memory is not active either:
 
 ```text
 duplicate of #3586 (nothing written)
 that content was replaced by #3772; to go back to it, save it again with supersedes=3772
 ```
 
-With `supersedes`, that save stores the content as a new active memory.
+With `supersedes`, that save stores the content as a new active memory. While the
+memory that replaced it is active, `supersedes` has to name that one; any other id
+is an error that says which to pass.
 `mem_update` with `archive` answers `unchanged` when the memory was already in
 that state, or is superseded.
 

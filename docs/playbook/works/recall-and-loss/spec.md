@@ -46,6 +46,7 @@ Check: one test per rule above; every existing capture test unchanged, except th
 A save that names `supersedes` and repeats the content of a superseded memory stores a new active memory, so "A, then B replaces A, then A replaces B" ends with A active and found. Today it answers `duplicate`, marks B superseded, and no active memory is left.
 
 - Without `supersedes`, the content of a superseded memory is still a duplicate: an agent that repeats an outdated fact must not bring it back. The answer then names the memory that replaced it and says to pass `supersedes` to go back.
+- While the memory that replaced the content is active, `supersedes` must name it: any other id is an error that gives the right one, since that memory would stay active beside what it replaced.
 - A save never leaves its target superseded by a memory that is not active.
 - `mem_update` with `archive` that changes no row does not report `updated`.
 

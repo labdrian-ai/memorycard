@@ -117,6 +117,8 @@ type SaveResult struct {
 	Neighbours []Hint  // closest active memories of the same project and type, closest first
 	Parts      []int64 // ids of every part, in order, when the body was split
 	ReplacedBy int64   // with ActionDuplicate, what replaced the superseded memory this save repeats
+	// ReplacementGone is set when the memory of ReplacedBy is not active either.
+	ReplacementGone bool
 }
 
 // Save stores a memory following the write rules: redaction, size caps,
@@ -153,6 +155,12 @@ func (s *Service) Save(ctx context.Context, in SaveInput) (SaveResult, error) {
 			return SaveResult{}, ErrSupersedeTarget
 		}
 		if err != nil {
+			return SaveResult{}, err
+		}
+	}
+
+	if in.Supersedes != 0 {
+		if err := checkGoBack(ctx, tx, pieces, in.Supersedes); err != nil {
 			return SaveResult{}, err
 		}
 	}
@@ -198,7 +206,11 @@ func (s *Service) Save(ctx context.Context, in SaveInput) (SaveResult, error) {
 		if len(pieces) > 1 {
 			res.Parts = ids
 		}
-		res.ReplacedBy, err = replacement(ctx, tx, ids[outdated[0]])
+		if res.ReplacedBy, err = replacement(ctx, tx, ids[outdated[0]]); err != nil || res.ReplacedBy == 0 {
+			return res, err
+		}
+		active, err := isActive(ctx, tx, res.ReplacedBy)
+		res.ReplacementGone = !active
 		return res, err
 	}
 	// The body as a whole is new, so the parts it shares with a superseded one
@@ -468,6 +480,7 @@ func (s *Service) create(ctx context.Context, tx *sql.Tx, in SaveInput, hash, st
 // replacement returns the memory that holds in place of superseded memory id:
 // the end of its chain of replacements, or its own replacement when the chain
 // is a circle, as two memories that superseded each other left in older stores.
+// It is 0 when no replacement is recorded.
 func replacement(ctx context.Context, tx *sql.Tx, id int64) (int64, error) {
 	var by int64
 	err := tx.QueryRowContext(ctx,
@@ -476,9 +489,55 @@ func replacement(ctx context.Context, tx *sql.Tx, id int64) (int64, error) {
 		   union
 		   select m.id, m.superseded_by from chain c join memories m on m.id = c.by
 		 )
-		 select coalesce((select id from chain where by is null),
-		                 (select superseded_by from memories where id = ?), 0)`, id, id).Scan(&by)
+		 select coalesce((select id from chain where by is null and id != ?),
+		                 (select superseded_by from memories where id = ?), 0)`, id, id, id).Scan(&by)
 	return by, err
+}
+
+func isActive(ctx context.Context, tx *sql.Tx, id int64) (bool, error) {
+	var yes bool
+	err := tx.QueryRowContext(ctx, `select exists (select 1 from memories where id = ? and status = 'active')`, id).Scan(&yes)
+	return yes, err
+}
+
+// checkGoBack rejects a save that goes back to superseded content but names a
+// memory other than the one that holds in its place: that one would stay
+// active beside the content it replaced. A body in parts goes back when every
+// part repeats a superseded one, and may name what replaced any of them.
+func checkGoBack(ctx context.Context, tx *sql.Tx, pieces []SaveInput, target int64) error {
+	var holds int64
+	for _, p := range pieces {
+		var old int64
+		err := tx.QueryRowContext(ctx,
+			`select coalesce(max(id), 0) from memories where project = ? and content_hash = ?
+			 having coalesce(sum(status != 'superseded'), 0) = 0`,
+			p.Project, contentHash(p.Title, p.Body)).Scan(&old)
+		if errors.Is(err, sql.ErrNoRows) || err == nil && old == 0 {
+			return nil // a live or archived copy, or new text
+		}
+		if err != nil {
+			return err
+		}
+		by, err := replacement(ctx, tx, old)
+		if err != nil {
+			return err
+		}
+		if by == target {
+			return nil
+		}
+		active, err := isActive(ctx, tx, by)
+		if err != nil {
+			return err
+		}
+		if active && holds == 0 {
+			holds = by
+		}
+	}
+	if holds == 0 {
+		return nil
+	}
+	return fmt.Errorf("%w: that content was replaced by #%d, which is still active; to go back to it, pass supersedes=%d",
+		ErrSupersedeTarget, holds, holds)
 }
 
 // restore reactivates archived memory id for a save stamped stamp, only when
