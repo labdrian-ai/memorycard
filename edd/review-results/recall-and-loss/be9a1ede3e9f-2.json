@@ -1,0 +1,127 @@
+{
+  "version": 1,
+  "binding": {
+    "base": "eb6a093486b21fc28062d0844c4adff9713ac4d9",
+    "head": "be9a1ede3e9ff3b1459f49b004cc1cab250fc015",
+    "diff_sha256": "e4aabdecb15ab59c8c4f9364660d7ae67e985faf9d86790b7674377a4a12a45b",
+    "paths": [
+      "README.md",
+      "docs/playbook/works/recall-and-loss/spec.md",
+      "internal/cli/capture.go",
+      "internal/cli/capture_test.go",
+      "internal/redaction/redaction.go"
+    ]
+  },
+  "rows": [
+    "default",
+    "readability"
+  ],
+  "reply": {
+    "candidate": {
+      "base": "eb6a093486b21fc28062d0844c4adff9713ac4d9",
+      "head": "be9a1ede3e9ff3b1459f49b004cc1cab250fc015",
+      "diff_sha256": "e4aabdecb15ab59c8c4f9364660d7ae67e985faf9d86790b7674377a4a12a45b"
+    },
+    "inspection": {
+      "status": "completed",
+      "paths": [
+        "README.md",
+        "docs/playbook/works/recall-and-loss/spec.md",
+        "internal/cli/capture.go",
+        "internal/cli/capture_test.go",
+        "internal/redaction/redaction.go"
+      ],
+      "reason": ""
+    },
+    "findings": [
+      {
+        "id": "F1",
+        "location": "internal/cli/capture.go:75",
+        "severity": "WARNING",
+        "claim": "PrivateMultiline runs over the whole report, so a literal mention of the opening tag in one place and of the closing tag in a later one is taken as a block, and every item between them is lost with no message or count. Example: '1. The `<private>` tag opens a block ...\\n2. an unrelated learning ...\\n3. The `</private>` tag closes it ...' now yields one merged item with [REDACTED] in the middle; item 2 is gone. If the opening tag is mentioned in the prose before '## Key Learnings' and the closing one inside the block, the heading is swallowed too and the learnings before the closing tag, and any after it, are not captured. Before this change each line was split first, so these items were kept separately. Reports about this feature are a plausible trigger. Redacting is the safe direction, but the loss is silent.",
+        "evidence_class": "inferential",
+        "causal_disposition": "introduced",
+        "proof_refs": [
+          "internal/cli/capture.go:75",
+          "internal/redaction/redaction.go:13",
+          "internal/redaction/redaction.go:21-28",
+          ".candidate.diff:67-68"
+        ]
+      },
+      {
+        "id": "F2",
+        "location": "internal/cli/capture.go:84-85",
+        "severity": "WARNING",
+        "claim": "The thematic break pattern accepts any indentation (^\\s*) and does not know about code fences, so a '---' line inside an item's detail closes the item, and the continuation lines after it are dropped silently. Examples: '1. one\\n   first part\\n   ---\\n   second part' now yields 'one first part'; an item followed by a fenced YAML snippet that starts with '---' loses the rest of the snippet. Before the change '---' and the lines after it were joined to the open item, so no text was lost. In Markdown a break indented to the item's content belongs to the item and does not end it. No test covers an indented break.",
+        "evidence_class": "inferential",
+        "causal_disposition": "introduced",
+        "proof_refs": [
+          "internal/cli/capture.go:46",
+          "internal/cli/capture.go:84-85",
+          "internal/cli/capture.go:92-93",
+          ".candidate.diff:76-77"
+        ]
+      },
+      {
+        "id": "F3",
+        "location": "README.md:446-449",
+        "severity": "WARNING",
+        "claim": "The README says an item that is wholly <private> is named on stderr as 'not saved', counted as failed, and makes capture exit 1. That no longer holds when the private block spans lines: '1. <private>long text\\nmore text</private>' becomes the item '[REDACTED]' (10 characters) before skipReason runs, so it is reported on stdout as 'skipped (too short): [REDACTED]' and plain capture exits 0. Before the change the joined item kept its tags and full length, reached Save and was rejected with exit 1. A single-line block still behaves as documented, so the same content gives two outcomes depending on a line break. The new README sentence sits right before the one it contradicts.",
+        "evidence_class": "inferential",
+        "causal_disposition": "introduced",
+        "proof_refs": [
+          "internal/cli/capture.go:75",
+          "internal/cli/capture.go:144-147",
+          "internal/cli/capture.go:219-222",
+          "README.md:446-449"
+        ]
+      },
+      {
+        "id": "F4",
+        "location": "internal/cli/capture.go:181",
+        "severity": "SUGGESTION",
+        "claim": "keyLearnings now reads the redacted text while hasLearningsHeading still reads the raw text, in both entry points. When a multi-line private block holds the whole Key Learnings section, heading included, stderr says 'the Key Learnings block has no numbered or bulleted items', although it had items and they were withheld as private. No private text leaks; the message is wrong.",
+        "evidence_class": "inferential",
+        "causal_disposition": "introduced",
+        "proof_refs": [
+          "internal/cli/capture.go:179-182",
+          "internal/cli/capture_from.go:120-123",
+          "internal/cli/capture.go:75"
+        ]
+      },
+      {
+        "id": "F5",
+        "location": "internal/cli/capture.go:46",
+        "severity": "SUGGESTION",
+        "claim": "The README and the spec say a thematic break ends the item before it, but the third Markdown form ('___', '_ _ _') is not matched. '1. one\\n___\\nprose' still yields 'one ___ prose'. The code comment limits the pattern to marks that are also bullets; the README and the spec do not state that limit.",
+        "evidence_class": "inferential",
+        "causal_disposition": "introduced",
+        "proof_refs": [
+          "internal/cli/capture.go:45-46",
+          "README.md:445-446",
+          "docs/playbook/works/recall-and-loss/spec.md:34"
+        ]
+      },
+      {
+        "id": "F6",
+        "location": "internal/redaction/redaction.go:13",
+        "severity": "SUGGESTION",
+        "claim": "Nested private blocks still leak. The match is non-greedy, so in '<private>\\na <private>b</private>\\n- a long secret sentence ...\\n</private>' the redaction stops at the first closing tag, and the following bullet, still inside the outer block, can become an item and be saved. The base has the same limit; the spec's 'no line of it becomes an item' does not hold for this shape.",
+        "evidence_class": "inferential",
+        "causal_disposition": "pre-existing",
+        "proof_refs": [
+          "internal/redaction/redaction.go:13",
+          "docs/playbook/works/recall-and-loss/spec.md:35"
+        ]
+      }
+    ],
+    "evidence": [
+      "Read the full diff, and capture.go and redaction.go in full at head; read the relevant README section and the whole spec; read the capture tests as they appear in the diff. Inspection was by reading only: no test or build was run.",
+      "Leak paths: apart from nested tags (F6), after PrivateMultiline no closed block contains a line feed, so the split cannot separate its tags. CRLF blocks contain a line feed and are redacted; a lone carriage return does not split lines, so such a block stays whole. Several blocks and blocks across headings are matched by the (?s) pattern.",
+      "Single-line blocks left in items are redacted later: captureTitle calls redaction.Private for stdout and stderr titles, Save redacts through redact, and LogEvent redacts the query at internal/memory/events.go:79.",
+      "Entry points: plain capture (capture.go:179) and capture --from (capture_from.go:120) both call keyLearnings and saveLearnings, so both get the redaction; the new test covers both forms.",
+      "Tests traced against the base code: the three private-block cases would save secret items, '* * *' and '- - -' would be parsed as bullet items, and '- three' would be joined to 'two', so the new cases would fail without the change. This was traced by reading, not run.",
+      "The lastBullet state is set by every item, including the first of each new block, so it does not carry over wrongly between blocks; a numbered item resets it."
+    ]
+  }
+}

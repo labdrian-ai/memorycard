@@ -1,0 +1,26 @@
+{
+  "version": 1,
+  "binding": {
+    "base": "55f8bace40edfe1d865f64dbf9d1f3c0d501883c",
+    "head": "bde9fade0c466c4a8cd91dc6500da2599796eda4",
+    "diff_sha256": "36a6538c135ee67d05ab2654c6addeb44ffcaaf07778fc8e2c20d2abd71783f2",
+    "paths": [
+      "README.md"
+    ]
+  },
+  "risk": "none",
+  "report": {
+    "checks": [
+      {
+        "command": "go vet ./...",
+        "result": "pass",
+        "output": "no output, exit 0"
+      },
+      {
+        "command": "go test ./...",
+        "result": "pass",
+        "output": "ok  \tgithub.com/labdrian-ai/memorycard/cmd/mc-accept\t0.685s\n?   \tgithub.com/labdrian-ai/memorycard/cmd/mc-bench\t[no test files]\n?   \tgithub.com/labdrian-ai/memorycard/cmd/mc-qa\t[no test files]\n?   \tgithub.com/labdrian-ai/memorycard/cmd/memorycard\t[no test files]\nok  \tgithub.com/labdrian-ai/memorycard/internal/accept\t1.248s\nok  \tgithub.com/labdrian-ai/memorycard/internal/bench\t1.227s\nok  \tgithub.com/labdrian-ai/memorycard/internal/cli\t26.944s\nok  \tgithub.com/labdrian-ai/memorycard/internal/embed\t1.432s\nok  \tgithub.com/labdrian-ai/memorycard/internal/importer\t1.442s\nok  \tgithub.com/labdrian-ai/memorycard/internal/mcpserver\t4.268s\nok  \tgithub.com/labdrian-ai/memorycard/internal/memory\t37.501s\nok  \tgithub.com/labdrian-ai/memorycard/internal/names\t0.003s\nok  \tgithub.com/labdrian-ai/memorycard/internal/plugintest\t0.020s\nok  \tgithub.com/labdrian-ai/memorycard/internal/project\t0.036s\n?   \tgithub.com/labdrian-ai/memorycard/internal/redaction\t[no test files]\nok  \tgithub.com/labdrian-ai/memorycard/internal/render\t0.003s\nok  \tgithub.com/labdrian-ai/memorycard/internal/store\t1.876s"
+      }
+    ]
+  }
+}

@@ -1,0 +1,25 @@
+{
+  "kind": "sweep",
+  "base": "6a75e96adeb2a8555fb173abb2d99d93e1fb11aa",
+  "head": "0173dfc1d8f79578da34ec3259e1491ccf741428",
+  "diff_sha256": "23ca31230d082d116aea9893fc54caa42950644f39243585d606319fe282487a",
+  "outcome": "fired",
+  "t1": {
+    "deleted_or_renamed": [],
+    "removed_names": []
+  },
+  "t2": [
+    {
+      "tool": "errcheck",
+      "module": ".",
+      "new": [
+        "internal/memory/save.go: unchecked error: defer rows.Close()"
+      ]
+    }
+  ],
+  "t3": [],
+  "t4": {
+    "leftovers": [],
+    "orphaned_fixtures": []
+  }
+}

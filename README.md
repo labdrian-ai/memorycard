@@ -72,13 +72,13 @@ memorycard search "how do sessions expire"
 ```
 
 For hooks: `memorycard project` prints the project the other commands resolve, and
-`memorycard capture` reads text on stdin and saves each numbered item of its
+`memorycard capture` reads text on stdin and saves each numbered or bulleted (`-`, `*`, `•`) item of its
 `## Key Learnings` block as one memory (type `learning`, scope `project`,
 topic `learning/<16 hex digits of its content hash>`, so each learning has its
 own curated key and promotion to a vault can take it). The same input twice
 adds nothing, nor does a learning already saved without a topic, and capturing
-a learning again never overwrites an edit made to it. Input with no block or
-no items saves nothing and exits 0. `capture --transcript <file>` takes the subagent's transcript: when
+a learning again never overwrites an edit made to it. Input with no block saves
+nothing and exits 0; a block with no items does too, and says so on stderr. `capture --transcript <file>` takes the subagent's transcript: when
 it names paths in another git repository more often than in the working
 directory's, the memories go to that repository's project. A pinned
 `MEMORYCARD_PROJECT` still wins, and a missing transcript is ignored.
@@ -407,6 +407,21 @@ To retire an outdated one, save the new memory again with `supersedes=<id>`
 hints. Session summaries get no hints. The `possible duplicate of #N` line
 (cosine ≥ 0.97 with `bge-m3`) stays as before.
 
+Saving the content of a superseded memory again stores nothing, so an outdated
+fact does not come back by being repeated. The answer names what replaced it, and
+says so when that memory is not active either:
+
+```text
+duplicate of #3586 (nothing written)
+that content was replaced by #3772; to go back to it, save it again with supersedes=3772
+```
+
+With `supersedes`, that save stores the content as a new active memory. While the
+memory that replaced it is active, `supersedes` has to name that one; any other id
+is an error that says which to pass.
+`mem_update` with `archive` answers `unchanged` when the memory was already in
+that state, or is superseded.
+
 `capture` skips items shorter than 60 characters and items with a probe marker
 (a word ending in "probe" followed by digits, such as `codexprobe1730`). With
 an embedder it also skips an item that an active memory of the project, of any
@@ -427,6 +442,17 @@ until a later catch-up or `memorycard embed`. Each item then gets the same hints
 a single save gives, compared only with memories saved before it. A last line
 reports the counts: `captured: 3 saved, 2 skipped (1 too short, 1 duplicate)`.
 
+In a block that starts with a bullet, each bullet indented no more than the
+first is an item. In a block that starts with a number, a bullet right under an
+item is part of it; one after a blank line is an item of its own, and so are the
+bullets that follow it. A deeper bullet is never an item, nor is a thematic break
+(`---`, `* * *`), which ends the item before it unless it is indented deeper. A `<private>` block over several
+lines is redacted before the items are read, so an item that was only that is
+skipped as too short, and an opening and a closing tag mentioned apart hide what
+is between them. An item that cannot be saved, such as one that
+is wholly `<private>` on one line, is named on stderr (`not saved: <title>: <reason>`) and
+counted (`, 1 failed`); the items after it are saved, and `capture` exits 1.
+
 `capture --from claude-subagent` is the form for a Claude Code hook: it reads
 the hook event on stdin instead of plain text. A `SubagentStop` event gives its
 `last_assistant_message`; a `PostToolUse` event of the `SubagentHandback` tool
@@ -436,7 +462,7 @@ report arriving through both events is saved once. The project comes from the
 event's `cwd` (a worktree files under its main checkout; `MEMORYCARD_PROJECT`
 wins), and `agent_transcript_path` works like `--transcript`. Any other event,
 empty text or unreadable input saves nothing, says why on stderr and exits 0: a
-hook never fails the session. An unknown `--from` value exits 2.
+hook never fails the session, not even when an item cannot be saved. An unknown `--from` value exits 2.
 
 `save --defer-embed` stores the memory without calling the embedder (no vector,
 no similar-memory hints); `memorycard stats` counts it under `without
@@ -566,7 +592,11 @@ under `sdd/`, `odd/` or `project/` topic keys whose title starts with their
 topic key, and architecture notes under `sdd/` or `odd/`; a hand-titled
 architecture note under `project/`, such as an ADR, keeps its own line): the
 newest one with `(+N more session
-summaries)` or `(+N more mirrors)`. `--project` picks the project. A query
+summaries)` or `(+N more mirrors)`. Learnings take up to three lines, the
+newest ones, and the third ends with `(+N more learnings)` when there are more;
+a pinned learning keeps its own line and does not count. What the 2048 bytes
+leave out is counted at the end, `... N more (use mem_search)`, with the
+memories a cut line stood for. `--project` picks the project. A query
 (`--query`, or positional words) appends `top hits for "<query>":` with the top
 5 search hits. `mem_context` takes the same optional `query`.
 
@@ -749,6 +779,13 @@ weight, never moving the dense winner. Choices were made on a private set of
 CPU only, `bge-m3` through a local ollama, search p50 about 230 ms on a store
 of 3,600 memories, query embedding included.
 
+The default-search figures in this section, end-to-end QA and LoCoMo included,
+are from v0.2.0, with a rank fusion constant of 60. After v0.9.0 the constant is
+5, chosen on 249 private questions: hit@5 went from 209 to 216, with none lost.
+The figures were not rerun in their own setup. A LongMemEval_S run of both
+constants over cached first-window vectors, which is not that setup, raised all@5
+from 86.2% to 89.4% and left any@1 at 86.8%.
+
 Reproduce (embeddings are cached by content, so reruns and resumed runs are
 cheap):
 
@@ -849,7 +886,8 @@ accepted; the run reports how often the current answer ranks above them.
 
 `-digest p1,p2` reports, per project, the share of `memorycard context` lines
 that are session summaries, further parts of a document already listed, or
-titles cut with "...". It needs neither a gold set nor the embedder.
+titles cut with "...", and the share that are learnings. It needs neither a
+gold set nor the embedder.
 
 ## Development
 

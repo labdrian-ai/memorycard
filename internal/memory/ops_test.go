@@ -250,6 +250,81 @@ func TestContextCapsSessionSummariesAndMirrorsAtOneLineEach(t *testing.T) {
 	}
 }
 
+func TestContextCapsRecentLearningsAtThreeLines(t *testing.T) {
+	for _, c := range []struct{ learnings, more int }{{1, 0}, {3, 0}, {4, 1}, {6, 3}} {
+		t.Run(fmt.Sprint(c.learnings), func(t *testing.T) {
+			s := newSvc(t)
+			old := save(t, s, SaveInput{Project: "p", Type: "discovery", Title: "older note", Body: "o"}).ID
+			var want []string
+			for i := 0; i < c.learnings; i++ {
+				id := save(t, s, SaveInput{Project: "p", Type: "learning", Title: fmt.Sprintf("learned %d", i), Body: fmt.Sprintf("l%d", i)}).ID
+				want = append([]string{fmt.Sprintf("#%d [recent] learning: learned %d", id, i)}, want...)
+			}
+			if c.more > 0 {
+				want = want[:3]
+				want[2] += fmt.Sprintf(" (+%d more learnings)", c.more)
+			}
+			want = append(want, fmt.Sprintf("#%d [recent] discovery: older note", old))
+
+			d := digest(t, s, "p")
+			if got := strings.TrimSpace(d.Text()); got != strings.Join(want, "\n") {
+				t.Errorf("text = %q, want %q", got, strings.Join(want, "\n"))
+			}
+			if d.Omitted != 0 {
+				t.Errorf("omitted = %d, want 0 (capped learnings are counted on the third, not omitted)", d.Omitted)
+			}
+		})
+	}
+}
+
+func TestContextPinnedLearningsDoNotCountTowardTheCap(t *testing.T) {
+	s := newSvc(t)
+	var pinned, recent []int64
+	for i := 0; i < 4; i++ {
+		id := save(t, s, SaveInput{Project: "p", Type: "learning", Title: fmt.Sprintf("pinned %d", i), Body: fmt.Sprintf("p%d", i)}).ID
+		pin := true
+		if _, err := s.Update(context.Background(), id, UpdateInput{Pinned: &pin}); err != nil {
+			t.Fatal(err)
+		}
+		pinned = append(pinned, id)
+	}
+	for i := 0; i < 4; i++ {
+		recent = append(recent, save(t, s, SaveInput{Project: "p", Type: "learning", Title: fmt.Sprintf("recent %d", i), Body: fmt.Sprintf("r%d", i)}).ID)
+	}
+	d := digest(t, s, "p")
+	var got []int64
+	for _, e := range d.Entries {
+		got = append(got, e.ID)
+	}
+	want := []int64{pinned[3], pinned[2], pinned[1], pinned[0], recent[3], recent[2], recent[1]}
+	if fmt.Sprint(got) != fmt.Sprint(want) {
+		t.Fatalf("entries = %v, want %v (every pinned learning, then the 3 newest others)", got, want)
+	}
+	if line := fmt.Sprintf("#%d [recent] learning: recent 1 (+1 more learnings)\n", recent[1]); !strings.Contains(d.Text(), line) || strings.Count(d.Text(), "more learnings") != 1 {
+		t.Errorf("text = %q, want only the line %q to count the rest", d.Text(), line)
+	}
+}
+
+// When the budget cuts the line that counts the capped learnings, its count
+// joins the footer: no memory goes unmentioned.
+func TestContextCountsCappedLearningsWhoseLineTheBudgetCut(t *testing.T) {
+	s := newSvc(t)
+	const learnings, notes = 6, 14
+	for i := 0; i < learnings; i++ {
+		save(t, s, SaveInput{Project: "p", Type: "learning", Title: fmt.Sprintf("learned %d", i), Body: fmt.Sprintf("l%d", i)})
+	}
+	for i := 0; i < notes; i++ {
+		save(t, s, SaveInput{Project: "p", Type: "discovery", Title: fmt.Sprintf("%s %d", strings.Repeat("long title ", 16), i), Body: fmt.Sprintf("n%d", i)})
+	}
+	d := digest(t, s, "p")
+	if strings.Contains(d.Text(), "learning") {
+		t.Fatalf("text = %q, want the budget to cut every learning", d.Text())
+	}
+	if got := len(d.Entries) + d.Omitted; got != learnings+notes {
+		t.Errorf("entries %d + omitted %d = %d, want %d", len(d.Entries), d.Omitted, got, learnings+notes)
+	}
+}
+
 func TestContextKeepsTitledArchitectureNotesUnderProject(t *testing.T) {
 	s := newSvc(t)
 	a := save(t, s, SaveInput{Project: "p", Type: "architecture", Title: "ADR-001: data in three layers", Body: "a", TopicKey: "project/app/architecture/adr-001"}).ID

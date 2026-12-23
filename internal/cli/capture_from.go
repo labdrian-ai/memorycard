@@ -95,7 +95,7 @@ func (a *app) captureFrom(args []string) (code int) {
 		}
 	}()
 	if code := a.captureEvent(context.Background()); code != 0 {
-		fmt.Fprintln(a.err, "capture: the event was not saved")
+		fmt.Fprintln(a.err, "capture: the event was not saved whole")
 	}
 	return 0
 }
@@ -119,7 +119,11 @@ func (a *app) captureEvent(ctx context.Context) int {
 	}
 	items := keyLearnings(text)
 	if len(items) == 0 {
-		fmt.Fprintln(a.err, "capture skipped: no Key Learnings block")
+		if hasLearningsHeading(text) {
+			fmt.Fprintln(a.err, "capture skipped: the Key Learnings block has no numbered or bulleted items")
+		} else {
+			fmt.Fprintln(a.err, "capture skipped: no Key Learnings block")
+		}
 		return 0
 	}
 	svc, _, closeDB, err := a.open()

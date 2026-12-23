@@ -1,0 +1,113 @@
+{
+  "version": 1,
+  "binding": {
+    "base": "41544a674b06697304daac17750733c6aacb8e7d",
+    "head": "ddd9fc9faa3924d5df541099aa968a1fd066aa52",
+    "diff_sha256": "f42411a1112eab54735df556ad9a70ace6bd45d4a93bbd645f57168e13b99d63",
+    "paths": [
+      "README.md",
+      "docs/playbook/product.md",
+      "internal/cli/capture.go",
+      "internal/cli/capture_test.go",
+      "internal/cli/cli.go"
+    ]
+  },
+  "rows": [
+    "default",
+    "readability"
+  ],
+  "reply": {
+    "candidate": {
+      "base": "41544a674b06697304daac17750733c6aacb8e7d",
+      "head": "ddd9fc9faa3924d5df541099aa968a1fd066aa52",
+      "diff_sha256": "f42411a1112eab54735df556ad9a70ace6bd45d4a93bbd645f57168e13b99d63"
+    },
+    "inspection": {
+      "status": "completed",
+      "paths": [
+        "README.md",
+        "docs/playbook/product.md",
+        "internal/cli/capture.go",
+        "internal/cli/capture_test.go",
+        "internal/cli/cli.go"
+      ],
+      "reason": ""
+    },
+    "findings": [
+      {
+        "id": "F1",
+        "location": "internal/cli/capture.go:81-82",
+        "severity": "WARNING",
+        "claim": "A <private> block that spans several lines and contains bullets is split into items before redaction, so its text is saved and printed in clear. With \"## Key Learnings\\n1. one...\\n\\n<private>\\n- a secret sentence of 60 or more characters\\n</private>\", the <private> line is dropped because no item is open. The bullet then opens an item \"a secret sentence ... </private>\", which has no opening tag. redaction.Private needs both tags in one string, so it does not match: the secret goes to the title, the body, stdout (the save or skip line) and the embedder. At base the bullet was not an item and, after the blank line, was dropped. A bullet item that opens <private> and closes it in a later sibling bullet leaks the same way. Numbered items split across a private block already had this weakness; the change extends it to bullets. Redacting the text before splitting it would close both. No realistic report with this shape was shown, hence WARNING.",
+        "evidence_class": "deterministic",
+        "causal_disposition": "behavior-activated",
+        "proof_refs": [
+          "internal/cli/capture.go:81-82 (new bullet case opens an item)",
+          "internal/cli/capture.go:83-86 (lines after a blank line are dropped when no item is open)",
+          "internal/redaction/redaction.go:13-16 (privateTag needs both tags in the same string)",
+          "base keyLearnings had only the numberedItem case, so the bullet was dropped"
+        ]
+      },
+      {
+        "id": "F2",
+        "location": "internal/cli/capture.go:44",
+        "severity": "WARNING",
+        "claim": "The spaced Markdown thematic breaks \"* * *\" and \"- - -\" match bulletItem (marker, space, then \"* *\" or \"- -\") and open an item. Two effects follow. (1) After a closed item, prose under the break is joined to it: \"1. one\\n\\n* * *\\nClosing prose of 60 or more characters\" saves \"* * Closing prose...\" as a learning, where base dropped it. (2) A break before the first item becomes the block's first item and sets bullets=true, so in \"* * *\\n\\n1. one\\n- detail\" the detail is split from its numbered item. A break alone is also counted as a skipped (too short) item. The test covers only \"---\", which has no space.",
+        "evidence_class": "deterministic",
+        "causal_disposition": "introduced",
+        "proof_refs": [
+          "internal/cli/capture.go:44 (bulletItem regexp)",
+          "internal/cli/capture.go:63-69 and 81-86 (first-item state and continuation join)",
+          "internal/cli/capture_test.go, case \"marker without a space\" (only the unspaced form is tested)"
+        ]
+      },
+      {
+        "id": "F3",
+        "location": "internal/cli/capture.go:81",
+        "severity": "SUGGESTION",
+        "claim": "In a block that starts with a number, consecutive bullets after a blank line are merged into one memory. For \"1. one\\n\\n- two\\n- three\" the bullet \"two\" opens an item because none is open. bullets stays false and open is now true, so \"three\" is joined, giving [\"one\", \"two - three\"]. This follows the literal wording of the spec, but its stated purpose is to keep a bullet under a numbered item joined; here two sibling learnings become one memory with one title. The test has only one bullet after the closed numbered item, so the case is not pinned.",
+        "evidence_class": "deterministic",
+        "causal_disposition": "introduced",
+        "proof_refs": [
+          "internal/cli/capture.go:81-86",
+          "internal/cli/capture_test.go, case \"bullet after a numbered item closed\""
+        ]
+      },
+      {
+        "id": "F4",
+        "location": "internal/cli/capture.go:173-178",
+        "severity": "SUGGESTION",
+        "claim": "The message for a block without items is printed only when the whole input yields no items. If the text has two Key Learnings blocks and one of them holds only prose or an unread format, that block is lost in silence. The spec, README and usage text state the rule per block (\"a block with no items ... says so on stderr\").",
+        "evidence_class": "deterministic",
+        "causal_disposition": "introduced",
+        "proof_refs": [
+          "internal/cli/capture.go:172-178 (the check runs only when len(items) == 0 over all blocks)",
+          "docs/playbook/works/recall-and-loss/spec.md:35"
+        ]
+      },
+      {
+        "id": "F5",
+        "location": "internal/cli/capture.go:234-238",
+        "severity": "SUGGESTION",
+        "claim": "The loop continues after every Save error, including store-wide ones, not only after a rejected item. While another process holds the write lock, each Save can wait the full 5 s busy_timeout under a context with no deadline, so N items can wait about 5*N seconds; base stopped after the first failure. The code's own comment says the hook that runs capture kills it after 20 s, which four such items reach. A kill then loses the result lines and the counts, which are printed only after the loop, and the final embedding. Stopping, or bounding the total wait, on errors other than item rejections would avoid it. Continuing does help when the lock is short, so this is a trade-off and not a clear loss.",
+        "evidence_class": "inferential",
+        "causal_disposition": "worsened",
+        "proof_refs": [
+          "internal/cli/capture.go:234-238 (continue replaces return a.fail(err))",
+          "internal/cli/capture.go:27-31 (comment on the 20 s kill)",
+          "internal/store/store.go:27-30 (busy_timeout(5000), _txlock immediate)",
+          "internal/cli/cli.go:312 and internal/cli/capture_from.go:97 (context.Background())"
+        ]
+      }
+    ],
+    "evidence": [
+      "Read the whole candidate diff and, at head, all of internal/cli/capture.go and internal/cli/capture_from.go, the dispatch in internal/cli/cli.go, and unit U3 of the spec. No tests or commands were run; the findings come from tracing the code.",
+      "Pairing of items and inputs: both loops of saveLearnings use the same pure skipReason, and inputs advances before Save, so a skip, a near-duplicate or a failure does not shift later items. No defect found.",
+      "Counts and exit code: every item ends as saved, skipped or failed; skipped is len(items)-nSaved-nFailed and matches the skipped map; any failure returns 1. No defect found.",
+      "EmbedInputs (internal/memory/gate.go) leaves out inputs that normalize rejects, so a wholly private item does not fail the batch. FinishDeferred receives only results of successful saves.",
+      "Hook path: captureFrom turns every code of a valid --from into exit 0 and recovers panics; plugin/hooks/subagent-capture.sh discards the output. The capture_from.go messages were excluded as told.",
+      "The new 'not saved' line prints captureTitle, which redacts complete <private> blocks; the only leak found is a block split across items (F1).",
+      "README, usage text and product.md were compared with the code; apart from F4 they describe the behaviour."
+    ]
+  }
+}

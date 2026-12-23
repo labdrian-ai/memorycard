@@ -1,0 +1,122 @@
+{
+  "version": 1,
+  "binding": {
+    "base": "be9a1ede3e9ff3b1459f49b004cc1cab250fc015",
+    "head": "2ec29b6560c6bd04eb5d69f8e8b1edafead88a3e",
+    "diff_sha256": "bdc1d1a1986d96cc28fb5ace4f4e86415a1d6f81aa3bb788b333caac3896d465",
+    "paths": [
+      "README.md",
+      "docs/playbook/works/recall-and-loss/spec.md",
+      "internal/memory/gate.go",
+      "internal/memory/goback_test.go",
+      "internal/memory/save.go",
+      "internal/render/render.go",
+      "internal/render/render_test.go"
+    ]
+  },
+  "rows": [
+    "default",
+    "readability"
+  ],
+  "reply": {
+    "candidate": {
+      "base": "be9a1ede3e9ff3b1459f49b004cc1cab250fc015",
+      "head": "2ec29b6560c6bd04eb5d69f8e8b1edafead88a3e",
+      "diff_sha256": "bdc1d1a1986d96cc28fb5ace4f4e86415a1d6f81aa3bb788b333caac3896d465"
+    },
+    "inspection": {
+      "status": "completed",
+      "paths": [
+        "README.md",
+        "docs/playbook/works/recall-and-loss/spec.md",
+        "internal/memory/gate.go",
+        "internal/memory/goback_test.go",
+        "internal/memory/save.go",
+        "internal/render/render.go",
+        "internal/render/render_test.go"
+      ],
+      "reason": ""
+    },
+    "findings": [
+      {
+        "id": "F1",
+        "location": "internal/memory/save.go:507-541",
+        "severity": "WARNING",
+        "claim": "checkGoBack ignores in.TopicKey, so it rejects a keyed save that would replace the holder in place, and the id it tells the caller to pass then fails. Sequence: save A (title A, body a, no key); save B with topic_key=k and supersedes=A; save an unrelated active memory O; save A's title and body with topic_key=k and supersedes=O. On base, write finds B by its key, updates B in place to A's content and retires O, so nothing is left beside A's content. On head the save fails with 'replaced by #B, which is still active; ... pass supersedes=B'. Passing supersedes=B makes write return id B, so the check in.Supersedes == ids[i] returns the bare ErrSupersedeTarget ('supersedes must name an existing memory of the same project'), although B exists. The caller goes from one error to another that contradicts it. Only dropping supersedes works, and no message says so.",
+        "evidence_class": "deterministic",
+        "causal_disposition": "introduced",
+        "proof_refs": [
+          "internal/memory/save.go:162-166 (new call, before any topic key lookup)",
+          "internal/memory/save.go:201-206 of the diff context: checkGoBack runs before write",
+          "internal/memory/save.go:362-383 (write updates the memory holding the key in place)",
+          "internal/memory/save.go:199-201 (Supersedes == ids[i] returns ErrSupersedeTarget)",
+          "internal/memory/save.go:539-540 (the id suggested)"
+        ]
+      },
+      {
+        "id": "F2",
+        "location": "internal/memory/save.go:509-517",
+        "severity": "WARNING",
+        "claim": "For a body stored in parts, the new check is skipped in the ordinary case. supersedes retires only the named part, so after 'B supersedes part 1' the other parts are still active. checkGoBack returns nil at the first piece with a live or archived copy, even when an earlier piece already set holds to the active B. Saving the same full body again with supersedes=<unrelated id> is therefore accepted: part 1 is created again, the unrelated memory is retired and B stays active beside the content it replaced. The same save without supersedes is treated as a repeat of superseded content and answers 'replaced by #B', so the two paths disagree on what going back means. This breaks the rule the commit adds to README and spec ('any other id is an error'). The only new split-body test uses a body with a new tail, so this case is untested.",
+        "evidence_class": "deterministic",
+        "causal_disposition": "introduced",
+        "proof_refs": [
+          "internal/memory/save.go:515-517 (early return nil discards holds)",
+          "internal/memory/save.go:203-215 (without supersedes, outdated part plus duplicate part is reported as replaced)",
+          "internal/memory/goback_test.go:57-91 (split body with only part 1 superseded is the tested going-back case)",
+          "README.md:419-421",
+          "docs/playbook/works/recall-and-loss/spec.md:49"
+        ]
+      },
+      {
+        "id": "F3",
+        "location": "internal/memory/save.go:511-517",
+        "severity": "WARNING",
+        "claim": "Any archived copy of the content turns the check off, even one that write ignores. Sequence: A1 saved with topic_key=x and archived; the same content saved without a key creates A2, since write leaves archived memories of another key alone; B supersedes A2; then the content is saved without a key and with supersedes=<unrelated id>. The HAVING clause sees the archived A1 and returns no row, so checkGoBack returns nil. write then finds A2 superseded and no archived copy of the same scope and key, so it creates A3, and B stays active beside it. Without supersedes, the same store answers 'duplicate, replaced by #B'. write decides by the newest copy and by matching scope and key; checkGoBack uses neither, so the new README and spec rule does not hold here.",
+        "evidence_class": "deterministic",
+        "causal_disposition": "introduced",
+        "proof_refs": [
+          "internal/memory/save.go:512-516 (HAVING counts every non-superseded copy, archived included)",
+          "internal/memory/save.go:389-433 (write restores an archived copy only for the same scope and key)",
+          "README.md:419-421",
+          "docs/playbook/works/recall-and-loss/spec.md:49"
+        ]
+      },
+      {
+        "id": "F4",
+        "location": "internal/memory/save.go:434-441",
+        "severity": "SUGGESTION",
+        "claim": "replacement can now return 0 when no replacement is recorded, but the self branch of write does not handle it. For a superseded memory whose superseded_by is null, a save that repeats its content and names it in supersedes gets 'was replaced by #0; to go back to it, pass supersedes=0'. supersedes=0 means no supersedes, so following the message only gives a duplicate answer. Save was adapted to the 0 value and this caller was not. On base the message named the memory itself, which was also unhelpful. No production path was found that leaves superseded_by null on a superseded row; only a test writes such a row.",
+        "evidence_class": "deterministic",
+        "causal_disposition": "worsened",
+        "proof_refs": [
+          "internal/memory/save.go:492-493 (id != ? added, so the result falls through to 0)",
+          "internal/memory/save.go:209 (Save handles 0)",
+          "internal/memory/save.go:435-440 (by is formatted without a check for 0)",
+          "internal/memory/consent_test.go:73 (row with status superseded and no superseded_by)"
+        ]
+      },
+      {
+        "id": "F5",
+        "location": "internal/memory/save.go:539-540",
+        "severity": "SUGGESTION",
+        "claim": "The new error wraps ErrSupersedeTarget, so the caller reads 'supersedes must name an existing memory of the same project: that content was replaced by #C, which is still active; ...'. In this branch the target was already confirmed to exist in the same project, so the first half of the message states a cause that is false and can send an agent to check the id or the project.",
+        "evidence_class": "deterministic",
+        "causal_disposition": "introduced",
+        "proof_refs": [
+          "internal/memory/save.go:54 (text of ErrSupersedeTarget)",
+          "internal/memory/save.go:151-160 (existence and project checked first)",
+          "internal/memory/save.go:539-540"
+        ]
+      }
+    ],
+    "evidence": [
+      "Read the full .candidate.diff, and gate.go, save.go, goback_test.go and spec.md in full at head; README.md lines 385-429 and render.go lines 1-100; render_test.go only through its diff hunk.",
+      "Traced checkGoBack against write, create, replacement and the final supersede update for: new content, update by topic key, live copy, archived copy with the same and with another key, split bodies, replacement archived, two-memory cycle, and null superseded_by.",
+      "HAVING without GROUP BY: the query is an aggregate, so it gives one row or none; ErrNoRows and the zero id are both handled. go.mod pins modernc.org/sqlite v1.61.0. The query was not executed.",
+      "Transaction handling: every error from checkGoBack returns before any write and the deferred rollback applies; no lost memory was found in the new code.",
+      "Searched every Go use of ReplacedBy and ErrSupersedeTarget: outside internal/memory only render.go reads ReplacedBy, and no non-test code branches on ErrSupersedeTarget.",
+      "Tests, go vet and build: not run. All findings come from reading the code."
+    ]
+  }
+}

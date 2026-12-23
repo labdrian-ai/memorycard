@@ -1,0 +1,134 @@
+{
+  "version": 1,
+  "binding": {
+    "base": "6a75e96adeb2a8555fb173abb2d99d93e1fb11aa",
+    "head": "0173dfc1d8f79578da34ec3259e1491ccf741428",
+    "diff_sha256": "23ca31230d082d116aea9893fc54caa42950644f39243585d606319fe282487a",
+    "paths": [
+      "README.md",
+      "docs/playbook/product.md",
+      "internal/cli/cli.go",
+      "internal/memory/goback_test.go",
+      "internal/memory/ops.go",
+      "internal/memory/save.go",
+      "internal/render/render.go",
+      "internal/render/render_test.go"
+    ]
+  },
+  "rows": [
+    "default",
+    "readability"
+  ],
+  "reply": {
+    "candidate": {
+      "base": "6a75e96adeb2a8555fb173abb2d99d93e1fb11aa",
+      "head": "0173dfc1d8f79578da34ec3259e1491ccf741428",
+      "diff_sha256": "23ca31230d082d116aea9893fc54caa42950644f39243585d606319fe282487a"
+    },
+    "inspection": {
+      "status": "completed",
+      "paths": [
+        "README.md",
+        "docs/playbook/product.md",
+        "internal/cli/cli.go",
+        "internal/memory/goback_test.go",
+        "internal/memory/ops.go",
+        "internal/memory/save.go",
+        "internal/render/render.go",
+        "internal/render/render_test.go"
+      ],
+      "reason": ""
+    },
+    "findings": [
+      {
+        "id": "F1",
+        "location": "internal/memory/save.go:416-443",
+        "severity": "WARNING",
+        "claim": "Going back with a supersedes id that is not the end of the replacement chain silently leaves the current replacement active beside the restored content. Example: A replaced by B, B replaced by C, then save A with supersedes=B. The save creates a new active A, rewrites B.superseded_by from C to A, and leaves C active, with no warning. The same happens when supersedes names an unrelated memory while A's replacement is active. The code rejects this outcome only when supersedes names the repeated memory itself (the self branch). An agent can reach it because mem_get on A shows superseded_by=#B, the direct replacement and not the chain end.",
+        "evidence_class": "inferential",
+        "causal_disposition": "introduced",
+        "proof_refs": [
+          "internal/memory/save.go:416 any non-zero Supersedes bypasses the superseded-duplicate answer",
+          "internal/memory/save.go:422-429 only dup == in.Supersedes is rejected with the chain end",
+          "internal/memory/save.go:235-238 the target's superseded_by is overwritten even when it is already superseded",
+          "internal/render/render.go:104-105 mem_get shows the direct superseded_by",
+          "internal/memory/goback_test.go:221-222 states the hazard: what replaced it would stay active beside it"
+        ]
+      },
+      {
+        "id": "F2",
+        "location": "internal/memory/save.go:471-482",
+        "severity": "WARNING",
+        "claim": "replacement() returns the end of the chain without checking that it is active. If B replaced A and B was then archived, saving A again stores nothing and answers 'that content was replaced by #B', although B is archived and out of search. Neither fact is active and the answer does not say so. This contradicts the README ('The answer names what holds now') and the function comment ('the memory that holds in place of'). The duplicate itself is older behaviour; the misleading statement is new. Saving again with supersedes=B does recover.",
+        "evidence_class": "inferential",
+        "causal_disposition": "introduced",
+        "proof_refs": [
+          "internal/memory/save.go:474-480 the query never reads status",
+          "internal/memory/save.go:195-202 returns the duplicate with ReplacedBy",
+          "README.md:410-411"
+        ]
+      },
+      {
+        "id": "F3",
+        "location": "internal/memory/save.go:201",
+        "severity": "SUGGESTION",
+        "claim": "For a split body whose parts were superseded by different memories (part 1 by B1, part 2 by B2), ReplacedBy names only the replacement of the first outdated part. Following the printed advice (supersedes=B1) stores the whole document as active again while B2 stays active beside it, and B2 is never mentioned.",
+        "evidence_class": "inferential",
+        "causal_disposition": "introduced",
+        "proof_refs": [
+          "internal/memory/save.go:201 uses only outdated[0]",
+          "internal/memory/save.go:232-238 supersedes a single target"
+        ]
+      },
+      {
+        "id": "F4",
+        "location": "internal/memory/save.go:195-203",
+        "severity": "SUGGESTION",
+        "claim": "Saving a keyed split document again when its part 1 is archived and a later part is superseded no longer restores part 1. An unchanged restored piece does not count as fresh, so the restore is rolled back and the answer is 'duplicate of #<archived part 1> (nothing written)', without saying that part 1 is archived. At the base, the same save restored part 1 with a warning. This departs from the README rule that a save landing on an archived memory with the same topic_key restores it and says so. The new test covers only an archived part 2.",
+        "evidence_class": "inferential",
+        "causal_disposition": "introduced",
+        "proof_refs": [
+          "internal/memory/save.go:179 fresh is computed before restored becomes ActionUpdated",
+          "internal/memory/save.go:195-202 returns before Commit",
+          "README.md:31-32",
+          "internal/memory/goback_test.go:126-144"
+        ]
+      },
+      {
+        "id": "F5",
+        "location": "internal/memory/save.go:479",
+        "severity": "SUGGESTION",
+        "claim": "For a superseded row with a null superseded_by, the chain's first row already satisfies 'by is null', so replacement() returns the memory's own id. The save then answers 'replaced by #A; save it again with supersedes=A', and doing so fails in the self branch with an error giving the same advice, so going back is impossible by following it. No production write path inspected creates such a row; the schema allows it and a test sets one up by SQL.",
+        "evidence_class": "inferential",
+        "causal_disposition": "introduced",
+        "proof_refs": [
+          "internal/memory/save.go:474-480",
+          "internal/memory/save.go:422-429",
+          "internal/store/schema.go:20-21 no constraint ties status to superseded_by",
+          "internal/memory/consent_test.go:73"
+        ]
+      },
+      {
+        "id": "F6",
+        "location": "internal/memory/gate.go:67-81",
+        "severity": "SUGGESTION",
+        "claim": "alreadyStored says it follows 'the rules of write', but write now creates a memory when Supersedes is set and only superseded copies of the content exist, while alreadyStored still reports it as stored. With a hosted embedder, EmbedInputs would skip such an input, so a deferred save would start without a vector. The only production caller inspected (capture) never sets Supersedes, so today only the comment and the rule are out of step.",
+        "evidence_class": "inferential",
+        "causal_disposition": "introduced",
+        "proof_refs": [
+          "internal/memory/gate.go:77 status != 'archived' counts superseded content as stored",
+          "internal/memory/save.go:416-443 write creates when Supersedes is set",
+          "internal/cli/capture.go:200-204"
+        ]
+      }
+    ],
+    "evidence": [
+      "Read the full candidate diff, and save.go, ops.go, gate.go and import.go in full at head; no tests or commands were run (not run)",
+      "Checked the schema: unique live topic-key index, status check, superseded_by reference; create() for outdated pieces is reached only when no non-superseded memory holds the key, so no path to two active memories on one key was found",
+      "Checked rows handling in write: the cursor is exhausted or closed by defer before return, and the early duplicate return rolls back through the deferred Rollback",
+      "Checked the chain walk: union in the recursive query ends on cycles, and the fallback returns the direct replacement",
+      "Checked callers that use Save or Update results: capture.go, cli.go save, session.go ingest, session_end.go, mcpserver/server.go, render.Save; Import writes rows by its own path",
+      "Compared README, CLI usage text and product.md with the code, and read unit U4 of the recall-and-loss spec"
+    ]
+  }
+}

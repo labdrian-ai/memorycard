@@ -1,0 +1,84 @@
+{
+  "version": 1,
+  "binding": {
+    "base": "162adeb08c8ac642ccc90c3d3529bc5672f181dc",
+    "head": "b99829818b5856623ab52845ce3ea79978dc3c90",
+    "diff_sha256": "816b51360f3479170b210d10a34cb38ce0e7c6f2038b7d14a19231daa650e94b",
+    "paths": [
+      "README.md",
+      "internal/memory/hybrid_test.go",
+      "internal/memory/search.go"
+    ]
+  },
+  "rows": [
+    "default",
+    "readability"
+  ],
+  "reply": {
+    "candidate": {
+      "base": "162adeb08c8ac642ccc90c3d3529bc5672f181dc",
+      "head": "b99829818b5856623ab52845ce3ea79978dc3c90",
+      "diff_sha256": "816b51360f3479170b210d10a34cb38ce0e7c6f2038b7d14a19231daa650e94b"
+    },
+    "inspection": {
+      "status": "completed",
+      "paths": [
+        "README.md",
+        "internal/memory/hybrid_test.go",
+        "internal/memory/search.go"
+      ],
+      "reason": ""
+    },
+    "findings": [
+      {
+        "id": "F1",
+        "location": "internal/memory/search.go:30-31",
+        "severity": "SUGGESTION",
+        "claim": "The new code comment says every constant from 1 to 5 gave 215 or 216. The prompt says the measured range is 215 to 217 and that a later commit corrects the spec. This is a separate copy of the claim, so if that commit touches only spec.md the comment stays wrong. Ignore this if it is already corrected at the branch tip, which was not inspected.",
+        "evidence_class": "inferential",
+        "causal_disposition": "introduced",
+        "proof_refs": [
+          "internal/memory/search.go:30-31",
+          "docs/playbook/works/recall-and-loss/spec.md:19"
+        ]
+      },
+      {
+        "id": "F2",
+        "location": "README.md:752-755",
+        "severity": "SUGGESTION",
+        "claim": "The README says the figures were not rerun and cites only the private-set gain. The unit's spec records a LongMemEval measurement for this change (all@5 rises 3.2 points). A reader is left to think the effect on the benchmark this section is about is unknown. Either mention that measurement or say why it does not count as a rerun. The published tables themselves may well not have been regenerated, so the sentence is incomplete rather than proven false.",
+        "evidence_class": "inferential",
+        "causal_disposition": "introduced",
+        "proof_refs": [
+          "README.md:752-755",
+          "docs/playbook/works/recall-and-loss/spec.md:19"
+        ]
+      },
+      {
+        "id": "F3",
+        "location": "cmd/mc-accept/main.go:115-118",
+        "severity": "SUGGESTION",
+        "claim": "With -hybrid, mc-accept prints Hits[0].Score under the label 'top cosine' (also at lines 193-199), but in hybrid mode that value is the fused rank score. The wrong label predates this change. The constant only changes the scale: the maximum fused score goes from 1.5/61 (about 0.025) to 1.5/6 (0.25), so the number now looks more like a real cosine and cannot be compared with earlier hybrid runs. It is only printed, never compared with a threshold.",
+        "evidence_class": "deterministic",
+        "causal_disposition": "pre-existing",
+        "proof_refs": [
+          "cmd/mc-accept/main.go:87",
+          "cmd/mc-accept/main.go:115-118",
+          "cmd/mc-accept/main.go:193-199",
+          "internal/accept/accept.go:178",
+          "internal/memory/search.go:551-555"
+        ]
+      }
+    ],
+    "evidence": [
+      "Static inspection only: no test, build or mc-accept run was executed. The gold-set and LongMemEval numbers were not verified.",
+      "Read all of internal/memory/search.go, including fuse() and its only caller, find(). Ties: the stable sort keeps dense order. Empty lists: an empty dense list skips the winner pin and keeps lexical order; an empty lexical list keeps dense order. k above the pool: K is capped at 20, and fuse gets len(dense)+len(lex), so it never truncates.",
+      "Searched the Go files for uses of Score: no fused score is compared with a threshold. Confidence uses the dense cosine captured before fusion (search.go:204-212, 251).",
+      "Test arithmetic at 5: the keyword match at dense rank 40 and lexical rank 1 scores 1/45+0.5/6=0.1056, below dense ranks 2 (0.1429), 3 (0.125) and 4 (0.1111) and above rank 5 (0.1). It lands fifth, so both assertions hold.",
+      "Test arithmetic at 60: 1/100+0.5/61=0.0182 exceeds dense rank 2 at 1/62=0.0161, so the keyword match takes second place and the test fails for the old value as intended. The comment's rank 40 versus rank 2 claim is correct.",
+      "Test setup: after the full 1.3 overlap boost, rank 40 scores 0.65, below rank 39 at 0.833, so it stays last in dense order. The save and search helpers fail the test on error. The fmt.Sscanf result is ignored, but a parse failure would leave all notes at the same cosine and put the boosted note 40 first, so the test would fail visibly.",
+      "Resilience: the lexical-only fallback does not call fuse and is unchanged. A lexical-only hit, such as a memory without a vector, improves: at lexical rank 1 it scores 0.5/6, tying dense rank 7, whereas at 60 it scored 0.5/61, below all 50 dense candidates.",
+      "Read the README Benchmark section through the LoCoMo table, and unit U1 of docs/playbook/works/recall-and-loss/spec.md. The README's v0.2.0 attribution was not independently confirmed."
+    ]
+  }
+}

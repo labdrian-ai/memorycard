@@ -15,6 +15,18 @@ var privateTag = regexp.MustCompile(`(?s)<private>.*?</private>`)
 // Private replaces <private>...</private> blocks by Marker.
 func Private(s string) string { return privateTag.ReplaceAllString(s, Marker) }
 
+// PrivateMultiline replaces only the <private> blocks that hold a line break. A
+// caller that splits text by lines runs it first: a part that has one tag of a
+// block and not the other can no longer be told to be private.
+func PrivateMultiline(s string) string {
+	return privateTag.ReplaceAllStringFunc(s, func(block string) string {
+		if strings.Contains(block, "\n") {
+			return Marker
+		}
+		return block
+	})
+}
+
 // secretPatterns find credentials by shape. Each match is replaced by
 // Marker, keeping the leading group (the variable name, "Bearer ",
 // the URL scheme and user) so the text still says what was removed.

@@ -1,0 +1,25 @@
+{
+  "verdicts": [
+    {
+      "id": "F1",
+      "result": "reproduced",
+      "command": "go test ./internal/memory -run GoingBackToTheReplacement (test of the next fix commit)",
+      "output": "FAIL: supersedes must name the memory that replaced this content",
+      "base_result": "not-run"
+    },
+    {
+      "id": "F2",
+      "result": "not-run",
+      "command": "",
+      "output": "agreed by reading; recorded as open in the spec",
+      "base_result": "not-run"
+    },
+    {
+      "id": "F3",
+      "result": "not-run",
+      "command": "",
+      "output": "agreed by reading; recorded as open in the spec",
+      "base_result": "not-run"
+    }
+  ]
+}

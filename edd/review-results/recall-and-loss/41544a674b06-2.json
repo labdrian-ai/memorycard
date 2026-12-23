@@ -1,0 +1,51 @@
+{
+  "version": 1,
+  "binding": {
+    "base": "b99829818b5856623ab52845ce3ea79978dc3c90",
+    "head": "41544a674b06697304daac17750733c6aacb8e7d",
+    "diff_sha256": "f2df947a1f71355570b00761fd052435e4d0dd80e6e25eddaab09233100a1e7d",
+    "paths": [
+      "README.md",
+      "docs/playbook/product.md",
+      "internal/accept/accept_test.go",
+      "internal/accept/digest.go",
+      "internal/cli/cli.go",
+      "internal/memory/ops.go",
+      "internal/memory/ops_test.go"
+    ]
+  },
+  "rows": [
+    "default",
+    "readability"
+  ],
+  "reply": {
+    "candidate": {
+      "base": "b99829818b5856623ab52845ce3ea79978dc3c90",
+      "head": "41544a674b06697304daac17750733c6aacb8e7d",
+      "diff_sha256": "f2df947a1f71355570b00761fd052435e4d0dd80e6e25eddaab09233100a1e7d"
+    },
+    "inspection": {
+      "status": "completed",
+      "paths": [
+        "README.md",
+        "docs/playbook/product.md",
+        "internal/accept/accept_test.go",
+        "internal/accept/digest.go",
+        "internal/cli/cli.go",
+        "internal/memory/ops.go",
+        "internal/memory/ops_test.go"
+      ],
+      "reason": ""
+    },
+    "findings": [],
+    "evidence": [
+      "Static inspection only: tests, build and the before/after store-copy digest were not run.",
+      "internal/memory/ops.go Context: traced 0 to 3 learnings (no suffix), more than 3 (the third line holds the count), pinned learnings (separate tier, not counted), global learnings (selected by the same query, share the cap) and learnings stored in parts (folded into one document before the cap, so counted once).",
+      "internal/memory/ops.go budget cut: for a cut in the pinned, stale or recent tier, Omitted adds each cut line plus its More, and adds StaleOmitted only when the stale footer is cut too. A shown line's More is not added again. The 40-byte footer reserve still fits the larger counts.",
+      "internal/memory/ops_test.go, by reading: without the cap, the 4 and 6 learning cases and the pinned test fail. With the cap but the old Omitted formula, the budget-cut test gives 17 instead of 20 and fails. No test cuts between two learning lines or uses global learnings; both paths were checked by reading only.",
+      "internal/accept/digest.go and its test: Learnings, LearningShare and Total are consistent, an empty digest gives 0, and Share and Noisy keep their behavior.",
+      "Callers: internal/mcpserver/server.go DigestText (shared by the CLI context command and mem_context) uses only Entries and Text, and the usage event counts the shown lines. DigestNoise uses Entries only. No non-test consumer of Omitted, More or MoreKind exists outside ops.go.",
+      "README.md session digest section, the context usage text in internal/cli/cli.go and docs/playbook/product.md were compared with the code and with unit U2 of the spec; they match."
+    ]
+  }
+}

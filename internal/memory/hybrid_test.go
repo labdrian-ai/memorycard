@@ -1,6 +1,9 @@
 package memory
 
 import (
+	"fmt"
+	"math"
+	"slices"
 	"strings"
 	"testing"
 )
@@ -87,6 +90,43 @@ func TestHybridKeepsTheDenseWinnerFirst(t *testing.T) {
 	r := search(t, s, SearchInput{Query: "authorization", Project: "p"})
 	if len(r.Hits) < 2 || r.Hits[0].ID != m["auth"] || r.Hits[1].ID != other {
 		t.Fatalf("hits = %v, want auth (%d) then the checklist (%d)", ids(r), m["auth"], other)
+	}
+}
+
+// Forty memories in a known dense order; only the last holds the query's word,
+// so it is also the lexical first. Its keyword match brings it into the top
+// five, but not above a memory 38 dense ranks closer to the query.
+func TestHybridKeywordMatchDoesNotPassAFarBetterDenseRank(t *testing.T) {
+	s := withEmbedder(t, &fakeEmbedder{fn: func(text string) []float32 {
+		c := 1.0 // the query
+		var rank int
+		if i := strings.Index(text, "Note "); i >= 0 {
+			if _, err := fmt.Sscanf(text[i:], "Note %d", &rank); err != nil {
+				t.Errorf("no rank in %q: %v", text, err)
+			}
+			c = 0.95 - 0.003*float64(rank)
+		}
+		if rank == 40 {
+			c = 0.5 // low enough that the overlap boost leaves it last
+		}
+		return []float32{float32(c), float32(math.Sqrt(1 - c*c)), 0}
+	}})
+	id := map[int]int64{}
+	for rank := 1; rank <= 40; rank++ {
+		body := fmt.Sprintf("plain text number %d", rank)
+		if rank == 40 {
+			body = "the zephyrine is here"
+		}
+		id[rank] = save(t, s, SaveInput{Project: "p", Title: fmt.Sprintf("Note %d", rank), Body: body}).ID
+	}
+	q := SearchInput{Query: "zephyrine", Project: "p"}
+	s.SetHybrid(true)
+	got := ids(search(t, s, q))
+	if len(got) != 5 || got[0] != id[1] || got[1] != id[2] {
+		t.Fatalf("hits = %v, want dense ranks 1 and 2 (%d, %d) first", got, id[1], id[2])
+	}
+	if !slices.Contains(got, id[40]) {
+		t.Fatalf("hits = %v, want the keyword match (%d) among them", got, id[40])
 	}
 }
 

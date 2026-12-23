@@ -64,7 +64,8 @@ func (s *Service) EmbedInputs(ctx context.Context, ins []SaveInput) error {
 	return nil
 }
 
-// alreadyStored reports whether a Save of in, already normalized, would create
+// alreadyStored reports whether a Save of in, already normalized and naming no
+// memory to supersede, would create
 // no memory, by the rules of write: its topic key is taken and the save keeps
 // what is there or says the same, or its content is stored already. Archived
 // content under another key or scope does not count, since write creates then.

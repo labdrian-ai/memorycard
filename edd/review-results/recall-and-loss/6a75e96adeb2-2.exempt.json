@@ -1,0 +1,28 @@
+{
+  "version": 1,
+  "binding": {
+    "base": "ddd9fc9faa3924d5df541099aa968a1fd066aa52",
+    "head": "6a75e96adeb2a8555fb173abb2d99d93e1fb11aa",
+    "diff_sha256": "65e8b25c5dee835b4e50ea1f24141c634b90f3a3648243f6dad07056f9042108",
+    "paths": [
+      "README.md",
+      "cmd/mc-accept/main.go",
+      "cmd/mc-accept/main_test.go"
+    ]
+  },
+  "risk": "none",
+  "report": {
+    "checks": [
+      {
+        "command": "go vet ./...",
+        "result": "pass",
+        "output": "no output, exit 0"
+      },
+      {
+        "command": "go test ./...",
+        "result": "pass",
+        "output": "second run; the first, with another suite running beside it, failed once in TestAnEditWithoutTheProviderTakesTheMarkOff (held_test.go:215, sent [\"\"]), not reproduced in 360 runs of that test\nok  \tgithub.com/labdrian-ai/memorycard/cmd/mc-accept\t0.237s\n?   \tgithub.com/labdrian-ai/memorycard/cmd/mc-bench\t[no test files]\n?   \tgithub.com/labdrian-ai/memorycard/cmd/mc-qa\t[no test files]\n?   \tgithub.com/labdrian-ai/memorycard/cmd/memorycard\t[no test files]\nok  \tgithub.com/labdrian-ai/memorycard/internal/accept\t0.368s\nok  \tgithub.com/labdrian-ai/memorycard/internal/bench\t0.347s\nok  \tgithub.com/labdrian-ai/memorycard/internal/cli\t9.618s\nok  \tgithub.com/labdrian-ai/memorycard/internal/embed\t1.449s\nok  \tgithub.com/labdrian-ai/memorycard/internal/importer\t0.489s\nok  \tgithub.com/labdrian-ai/memorycard/internal/mcpserver\t1.635s\nok  \tgithub.com/labdrian-ai/memorycard/internal/memory\t16.048s\nok  \tgithub.com/labdrian-ai/memorycard/internal/names\t0.004s\nok  \tgithub.com/labdrian-ai/memorycard/internal/plugintest\t0.038s\nok  \tgithub.com/labdrian-ai/memorycard/internal/project\t0.064s\n?   \tgithub.com/labdrian-ai/memorycard/internal/redaction\t[no test files]\nok  \tgithub.com/labdrian-ai/memorycard/internal/render\t0.005s\nok  \tgithub.com/labdrian-ai/memorycard/internal/store\t0.684s"
+      }
+    ]
+  }
+}
