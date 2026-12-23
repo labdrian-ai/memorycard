@@ -4,6 +4,7 @@ import (
 	"encoding/json"
 	"net/http"
 	"net/http/httptest"
+	"slices"
 	"strings"
 	"sync"
 	"testing"
@@ -199,7 +200,7 @@ func TestCaptureSameInputTwiceAddsNothing(t *testing.T) {
 
 func TestCaptureWithoutBlockOrItemsSavesNothing(t *testing.T) {
 	db := newDB(t)
-	for _, in := range []string{"", "just text\n1. not in a block\n", "## Key Learnings\n\nnone today\n"} {
+	for _, in := range []string{"", "just text\n1. not in a block\n", "just text\n- not in a block\n"} {
 		code, out, errOut := run(t, db, in, "capture")
 		if code != 0 || errOut != "" || out != "" {
 			t.Errorf("input %q: code=%d out=%q err=%q", in, code, out, errOut)
@@ -207,6 +208,83 @@ func TestCaptureWithoutBlockOrItemsSavesNothing(t *testing.T) {
 	}
 	if n := memoriesCount(t, db); n != "0" {
 		t.Errorf("memories = %s, want 0", n)
+	}
+}
+
+// A block capture finds no item in is told apart from a report without one:
+// otherwise learnings in a format it does not read are lost in silence.
+func TestCaptureSaysWhenABlockYieldsNoItems(t *testing.T) {
+	db := newDB(t)
+	for _, in := range []string{"## Key Learnings\n\nnone today\n", "## Key Learnings:\n"} {
+		code, out, errOut := run(t, db, in, "capture")
+		if want := "capture: the Key Learnings block has no numbered or bulleted items\n"; code != 0 || out != "" || errOut != want {
+			t.Errorf("input %q: code=%d out=%q err=%q, want 0, no output and %q", in, code, out, errOut, want)
+		}
+	}
+}
+
+func TestKeyLearningsBullets(t *testing.T) {
+	const h = "## Key Learnings\n\n"
+	for _, c := range []struct {
+		name, in string
+		want     []string
+	}{
+		{"each marker", h + "- one\n* two\n• three\n", []string{"one", "two", "three"}},
+		{"continuation lines", h + "- one\n  goes on\n- two\n", []string{"one goes on", "two"}},
+		{"blank line between", h + "- one\n\n- two\n", []string{"one", "two"}},
+		{"nested bullet joins its item", h + "- one\n  - detail\n- two\n", []string{"one - detail", "two"}},
+		{"nested bullet after a blank line opens nothing", h + "- one\n\n  - detail\n- two\n", []string{"one", "two"}},
+		{"indented block", h + "  - one\n    - detail\n  - two\n- three\n", []string{"one - detail", "two", "three"}},
+		{"bullet right under a numbered item joins it", h + "1. one\n- detail\n   - more\n2. two\n", []string{"one - detail - more", "two"}},
+		{"bullet after a numbered item closed", h + "1. one\n\n- two\n", []string{"one", "two"}},
+		{"numbered item after a bullet", h + "- one\n1. two\n- three\n", []string{"one", "two", "three"}},
+		{"marker without a space", h + "-one\n**two** is bold\n---\n", nil},
+		{"each block has its own first item", h + "- one\n\n" + h + "1. two\n- detail\n", []string{"one", "two - detail"}},
+		{"bullets before and after the block", "- no\n" + h + "- one\n## Next\n- no\n", []string{"one"}},
+		{"carriage returns", "## Key Learnings\r\n- one\r\n- two\r\n", []string{"one", "two"}},
+	} {
+		if got := keyLearnings(c.in); !slices.Equal(got, c.want) {
+			t.Errorf("%s: got %q, want %q", c.name, got, c.want)
+		}
+	}
+}
+
+func TestKeyLearningsHeadingMayEndWithAColon(t *testing.T) {
+	for _, h := range []string{"## Key Learnings:", "### key learnings :  "} {
+		if got := keyLearnings(h + "\n1. one\n"); !slices.Equal(got, []string{"one"}) {
+			t.Errorf("%q: got %q, want one item", h, got)
+		}
+	}
+	if got := keyLearnings("## Key Learnings: none\n1. one\n"); got != nil {
+		t.Errorf("a heading that goes on after the colon opened a block: %q", got)
+	}
+}
+
+// One item Save rejects does not take the ones after it with it.
+func TestCaptureGoesOnAfterARejectedItem(t *testing.T) {
+	db := newDB(t)
+	in := "## Key Learnings\n" +
+		"- The first learning is a standalone factual sentence about the store.\n" +
+		"- <private>A learning that is wholly private leaves Save nothing to store.</private>\n" +
+		"- The third learning is also long enough to be saved as a memory.\n"
+	code, out, errOut := run(t, db, in, "capture")
+	if code != 1 {
+		t.Errorf("code = %d, want 1", code)
+	}
+	if want := "created #1\ncreated #2\ncaptured: 2 saved, 0 skipped, 1 failed\n"; out != want {
+		t.Errorf("out = %q, want %q", out, want)
+	}
+	if want := "not saved: [REDACTED]: title and body must not be empty\n"; errOut != want {
+		t.Errorf("err = %q, want %q", errOut, want)
+	}
+	if n := memoriesCount(t, db); n != "2" {
+		t.Errorf("memories = %s, want 2", n)
+	}
+	// The hook form saves the same items and still exits 0.
+	db = newDB(t)
+	code, _, _ = captureFrom(t, db, nil, stopEvent(t, map[string]any{"last_assistant_message": in}))
+	if n := savedRows(t, db); code != 0 || n != 2 {
+		t.Errorf("--from: code=%d rows=%d, want 0 and 2", code, n)
 	}
 }
 

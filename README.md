@@ -72,13 +72,13 @@ memorycard search "how do sessions expire"
 ```
 
 For hooks: `memorycard project` prints the project the other commands resolve, and
-`memorycard capture` reads text on stdin and saves each numbered item of its
+`memorycard capture` reads text on stdin and saves each numbered or bulleted (`-`, `*`, `•`) item of its
 `## Key Learnings` block as one memory (type `learning`, scope `project`,
 topic `learning/<16 hex digits of its content hash>`, so each learning has its
 own curated key and promotion to a vault can take it). The same input twice
 adds nothing, nor does a learning already saved without a topic, and capturing
-a learning again never overwrites an edit made to it. Input with no block or
-no items saves nothing and exits 0. `capture --transcript <file>` takes the subagent's transcript: when
+a learning again never overwrites an edit made to it. Input with no block saves
+nothing and exits 0; a block with no items does too, and says so on stderr. `capture --transcript <file>` takes the subagent's transcript: when
 it names paths in another git repository more often than in the working
 directory's, the memories go to that repository's project. A pinned
 `MEMORYCARD_PROJECT` still wins, and a missing transcript is ignored.
@@ -427,6 +427,13 @@ until a later catch-up or `memorycard embed`. Each item then gets the same hints
 a single save gives, compared only with memories saved before it. A last line
 reports the counts: `captured: 3 saved, 2 skipped (1 too short, 1 duplicate)`.
 
+In a block that starts with a bullet, each bullet indented no more than the
+first is an item. In a block that starts with a number, a bullet right under an
+item is part of it, and one after a blank line is an item of its own. A deeper
+bullet is never an item. An item that cannot be saved, such as one that
+is wholly `<private>`, is named on stderr (`not saved: <title>: <reason>`) and
+counted (`, 1 failed`); the items after it are saved, and `capture` exits 1.
+
 `capture --from claude-subagent` is the form for a Claude Code hook: it reads
 the hook event on stdin instead of plain text. A `SubagentStop` event gives its
 `last_assistant_message`; a `PostToolUse` event of the `SubagentHandback` tool
@@ -436,7 +443,7 @@ report arriving through both events is saved once. The project comes from the
 event's `cwd` (a worktree files under its main checkout; `MEMORYCARD_PROJECT`
 wins), and `agent_transcript_path` works like `--transcript`. Any other event,
 empty text or unreadable input saves nothing, says why on stderr and exits 0: a
-hook never fails the session. An unknown `--from` value exits 2.
+hook never fails the session, not even when an item cannot be saved. An unknown `--from` value exits 2.
 
 `save --defer-embed` stores the memory without calling the embedder (no vector,
 no similar-memory hints); `memorycard stats` counts it under `without
