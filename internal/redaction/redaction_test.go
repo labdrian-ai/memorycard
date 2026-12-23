@@ -3,6 +3,7 @@ package redaction
 import (
 	"strings"
 	"testing"
+	"time"
 )
 
 const (
@@ -120,6 +121,19 @@ func TestRedact(t *testing.T) {
 		"no end, then a name":   {head + "\n" + b64a + "\napiKey=\"abcd\" z", "[REDACTED]\"[REDACTED]\" z"},
 		"no end, cut title":     {"key " + head + " MIIBOg", "key [REDACTED]"},
 
+		// A quote inside a value, and quotes after an equals sign.
+		"escaped quote inside":    {`password: 'pa\'ss word'`, `password: '[REDACTED]'`},
+		"doubled quote inside":    {"password: 'it''s secret'", "password: '[REDACTED]'"},
+		"escaped quote in JSON":   {`{"password": "ab\"cd", "user": "bob"}`, `{"password": "[REDACTED]", "user": "bob"}`},
+		"two in ticks":            {"password: `a` or `b`", "password: `[REDACTED]"},
+		"assigned, escaped quote": {`GH_TOKEN=\"abcd1234\" z`, `GH_TOKEN=\"[REDACTED]\" z`},
+		"compared":                {`password == "hunter2"`, `password == "[REDACTED]"`},
+		"arrow":                   {`'password' => 'hunter2'`, `'password' => '[REDACTED]'`},
+		"assigned, spaces":        {`PASSWORD="correct horse battery" z`, `PASSWORD="[REDACTED]" z`},
+
+		"no end, grep":      {"1:" + head + "\n2-" + b64a + "\n3-" + b64b + "\n4-and prose", "1:[REDACTED]\n4-and prose"},
+		"no end, grep file": {"k.pem:" + head + "\nk.pem-" + b64a + "\nk.pem-" + b64b + "\nand prose", "k.pem:[REDACTED]\nand prose"},
+
 		"plain text": {"nothing to hide here: 1, 2 and 3.", "nothing to hide here: 1, 2 and 3."},
 	} {
 		t.Run(name, func(t *testing.T) {
@@ -131,5 +145,17 @@ func TestRedact(t *testing.T) {
 				t.Errorf("a second pass changed %q to %q", got, again)
 			}
 		})
+	}
+}
+
+// A long line of names must not cost the square of its length.
+func TestRedactALongLineOfNames(t *testing.T) {
+	for _, unit := range []string{"password: ", "key:", "key=", "secret: x ", head + " "} {
+		text := strings.Repeat(unit, 100_000/len(unit))
+		start := time.Now()
+		Redact(text)
+		if took := time.Since(start); took > 2*time.Second {
+			t.Errorf("%q over 100 KB took %v", unit, took)
+		}
 	}
 }

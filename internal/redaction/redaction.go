@@ -38,15 +38,17 @@ const (
 	pemBreak = `(?:\r?\n|\\r\\n|\\n)`
 	pemQuote = "\"'`"
 	pemB64   = `[A-Za-z0-9+/=]`
+	// What grep prints before a line of context: "k.pem-" or "k.pem-12-".
+	pemFile = pemBreak + `[\w./\-]{1,200}-`
 )
 
 var (
 	pemBegin = regexp.MustCompile(`-----BEGIN [A-Z0-9 ]+-----`)
 	pemEnd   = regexp.MustCompile(`-----END [A-Z0-9 ]+-----`)
-	pemPiece = regexp.MustCompile(`^(?:\\[nrt]|//|\.\.\.|…|\d{1,6}[ \t:|→]+|[\s>|,\\+#*;()\[\]{}\-` + pemQuote + `])*` +
+	pemPiece = regexp.MustCompile(`^(?:` + pemFile + `|\\[nrt]|//|\.\.\.|…|\d{1,6}[ \t:|→\-]+|[\s>|,\\+#*;()\[\]{}\-` + pemQuote + `])*` +
 		`(?:(?:Proc-Type|DEK-Info|Version|Comment|Hash|Charset|MessageID): [^\r\n\\]*|` + pemB64 + `{16,}|` + pemB64 + `{4,}(?:\.\.\.|…))`)
 	pemPadded = regexp.MustCompile(`^[ \t]+(?:[A-Za-z0-9+/]+={1,2}|[A-Za-z+/]*[0-9+/][A-Za-z0-9+/]{2,})`)
-	pemShort  = regexp.MustCompile(`^` + pemBreak + `[ \t>|#+*\-` + pemQuote + `]*(?:\d{1,6}[ \t:|→]+)?` + pemB64 + `+`)
+	pemShort  = regexp.MustCompile(`^(?:` + pemFile + `|` + pemBreak + `)[ \t>|#+*\-` + pemQuote + `]*(?:\d{1,6}[ \t:|→\-]+)?` + pemB64 + `+`)
 	pemClosed = regexp.MustCompile(`^(?:[` + pemQuote + `]|\\["']|[ \t,;+)\\]*(?:` + pemBreak + `|$))`)
 	pemCut    = regexp.MustCompile(`^[ \t]*` + pemB64 + `+(?:\.\.\.|…)?\s*$`)
 )
@@ -122,18 +124,24 @@ const (
 	endsWord  = `\b[A-Za-z0-9_.\-]*(?i:key|password|passwd|secret|token)`
 	colon     = "[\"'`*_\\\\]{0,4}[ \\t]?:[ \\t\"'`*_\\\\]*"
 	oneWord   = "([^\\s\"'`]+)"
+	equals    = `\s*:?={1,3}>?\s*`
+	inDouble  = `((?:[^"\\\n]|\\.)+\\?)"`
+	inSingle  = `((?:[^'\\\n]|\\.|'')+\\?)'`
 )
 
 var (
-	quoted        = regexp.MustCompile(`(` + holdsWord + `"?\s*:\s*")([^"\n]+)"`)
+	quoted        = regexp.MustCompile(`(` + holdsWord + `"?\s*:\s*")` + inDouble)
 	quotedEscaped = regexp.MustCompile(`(` + holdsWord + `\\"\s*:\s*\\")([^"\\\n]+)\\"`)
-	quotedSingle  = regexp.MustCompile(`(` + endsWord + `'?[ \t]*:[ \t]*')([^'\n]+)'`)
+	quotedSingle  = regexp.MustCompile(`(` + endsWord + `'?[ \t]*:[ \t]*')` + inSingle)
 	quotedTicks   = regexp.MustCompile("(" + endsWord + "`?[ \\t]*:[ \\t]*`)([^`\\n]+)`")
 	// A password may hold spaces, so it takes the rest of the line.
-	colonLine = regexp.MustCompile(`(\b[A-Za-z0-9_.\-]*(?i:password|passwd)` + colon + `)([^\r\n]+)`)
+	colonLine = regexp.MustCompile(`(\b[A-Za-z0-9_.\-]*(?i:password|passwd)` + colon + `)([^:\r\n][^\r\n]*)`)
 	colonWord = regexp.MustCompile(`(\b[A-Za-z0-9_.\-]*(?i:secret|key|token)` + colon + `)` + oneWord)
-	// NAME=value, name := value and name: type = value.
-	assignment = regexp.MustCompile(`(` + holdsWord + `(?:[ \t]*:[ \t]*[A-Za-z0-9_.\[\]<>]+)?\s*:?=\s*[` + pemQuote + `]?)` + oneWord)
+	// NAME=value, name := value, name == value, 'name' => value and
+	// name: type = value.
+	assignment     = regexp.MustCompile(`(` + holdsWord + `(?:[ \t]*:[ \t]*[A-Za-z0-9_.\[\]<>]+)?[` + pemQuote + `]?` + equals + `\\?[` + pemQuote + `]?)` + oneWord)
+	assignedDouble = regexp.MustCompile(`(` + holdsWord + `(?:[ \t]*:[ \t]*[A-Za-z0-9_.\[\]<>]+)?["']?` + equals + `")` + inDouble)
+	assignedSingle = regexp.MustCompile(`(` + holdsWord + `(?:[ \t]*:[ \t]*[A-Za-z0-9_.\[\]<>]+)?["']?` + equals + `')` + inSingle)
 	// An upper-case name that goes on after the word, such as API_KEY_PROD, or
 	// has its value on the next line.
 	upperColon = regexp.MustCompile(`(\b[A-Z0-9_]*(?:KEY|PASSWORD|PASSWD|SECRET|TOKEN)[A-Z0-9_]*:\s*)([^\s"']{4,})`)
@@ -144,13 +152,15 @@ var (
 )
 
 // colonValue is how much of what follows a name and its colon is the value to
-// redact, 0 for none. A quote before the value ends it. "Key::new" is code, and
-// "|" starts a block of YAML.
+// redact, 0 for none. A quote before the value ends it, unless it is escaped or
+// doubled; a backtick does not, since it is prose that may go on. "Key::new" is
+// code, and "|" starts a block of YAML.
 func colonValue(name, value string) int {
-	if q := name[len(name)-1]; strings.IndexByte(pemQuote, q) >= 0 {
-		if end := strings.IndexByte(value, q); end >= 0 {
-			value = strings.TrimSuffix(value[:end], `\`)
-		}
+	if q := name[len(name)-1]; q == '"' || q == '\'' {
+		value = value[:closing(value, q, strings.HasSuffix(name[:len(name)-1], `\`))]
+	}
+	if value == "" {
+		return 0
 	}
 	switch {
 	case strings.HasSuffix(name, ":") && value[0] == ':', ordinaryName.MatchString(name):
@@ -161,13 +171,32 @@ func colonValue(name, value string) int {
 	return len(value)
 }
 
+// closing is where the quote q ends value, its length when none does. When the
+// opening quote was escaped, an escaped one ends the value.
+func closing(value string, q byte, escaped bool) int {
+	for i := 0; i < len(value); i++ {
+		switch {
+		case value[i] == '\\' && i+1 < len(value):
+			if escaped && value[i+1] == q {
+				return i
+			}
+			i++
+		case value[i] == q && q == '\'' && i+1 < len(value) && value[i+1] == q:
+			i++
+		case value[i] == q:
+			return i
+		}
+	}
+	return len(value)
+}
+
 // assigned is colonValue for an assignment. A plain number is a count, such as
 // max_tokens=4096, unless the name says it is a password or a secret.
 func assigned(name, value string) int {
 	if number.MatchString(value) && !secretName.MatchString(name) {
 		return 0
 	}
-	return len(value)
+	return len(strings.TrimSuffix(value, `\`)) // the backslash of an escaped quote
 }
 
 func always(_, value string) int { return len(value) }
@@ -190,8 +219,12 @@ var valueRules = []struct {
 	{colonLine, colonValue},
 	{colonWord, colonValue},
 	{assignment, assigned},
+	{assignedDouble, assigned},
+	{assignedSingle, assigned},
 	{upperColon, always},
 }
+
+const longName = 100
 
 func valueSpans(s string) [][2]int {
 	var spans [][2]int
@@ -201,10 +234,13 @@ func valueSpans(s string) [][2]int {
 			if m == nil {
 				break
 			}
-			if n := r.redact(s[from+m[2]:from+m[3]], s[from+m[4]:from+m[5]]); n > 0 {
+			n := r.redact(s[from+m[2]:from+m[3]], s[from+m[4]:from+m[5]])
+			if n > 0 {
 				spans = append(spans, [2]int{from + m[4], from + m[4] + n})
 			}
-			from += m[4] // a value may hold the next name
+			// A value may end in the next name. Only its end is read again: the
+			// rest is redacted, and reading it all takes the square of its length.
+			from += m[4] + max(0, n-longName)
 		}
 	}
 	return spans
