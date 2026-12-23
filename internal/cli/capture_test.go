@@ -237,6 +237,10 @@ func TestKeyLearningsBullets(t *testing.T) {
 		{"indented block", h + "  - one\n    - detail\n  - two\n- three\n", []string{"one - detail", "two", "three"}},
 		{"bullet right under a numbered item joins it", h + "1. one\n- detail\n   - more\n2. two\n", []string{"one - detail - more", "two"}},
 		{"bullet after a numbered item closed", h + "1. one\n\n- two\n", []string{"one", "two"}},
+		{"bullets after a numbered item closed", h + "1. one\n\n- two\n- three\n", []string{"one", "two", "three"}},
+		{"thematic break closes an item", h + "1. one\n\n* * *\nprose\n", []string{"one"}},
+		{"thematic break right under an item", h + "- one\n- - -\nprose\n", []string{"one"}},
+		{"thematic break before the first item", h + "* * *\n\n1. one\n- detail\n", []string{"one - detail"}},
 		{"numbered item after a bullet", h + "- one\n1. two\n- three\n", []string{"one", "two", "three"}},
 		{"marker without a space", h + "-one\n**two** is bold\n---\n", nil},
 		{"each block has its own first item", h + "- one\n\n" + h + "1. two\n- detail\n", []string{"one", "two - detail"}},
@@ -245,6 +249,33 @@ func TestKeyLearningsBullets(t *testing.T) {
 	} {
 		if got := keyLearnings(c.in); !slices.Equal(got, c.want) {
 			t.Errorf("%s: got %q, want %q", c.name, got, c.want)
+		}
+	}
+}
+
+// A private block over several lines is removed before the text is split into
+// items: a bullet inside it would otherwise be an item without its tags, which
+// Save cannot tell is private.
+func TestCaptureKeepsAPrivateBlockOverSeveralLinesOut(t *testing.T) {
+	const kept = "1. A learning that may be told, long enough to be saved as a memory.\n"
+	for name, block := range map[string]string{
+		"around bullets":  "\n<private>\n- zanzibar is a secret sentence, long enough to be saved as a memory.\n</private>\n",
+		"between bullets": "\n- <private>zanzibar is a secret sentence, long enough to be saved as one.\n- zanzibar again, and long enough to be saved as a memory too.</private>\n",
+		"around numbers":  "\n<private>\n2. zanzibar is a secret sentence, long enough to be saved as a memory.\n</private>\n",
+	} {
+		for _, form := range []string{"plain", "hook"} {
+			db := newDB(t)
+			in := "## Key Learnings\n\n" + kept + block
+			var out, errOut string
+			if form == "plain" {
+				_, out, errOut = run(t, db, in, "capture")
+			} else {
+				_, out, errOut = captureFrom(t, db, nil, stopEvent(t, map[string]any{"last_assistant_message": in}))
+			}
+			_, found, _ := run(t, db, "", "search", "--project", "", "zanzibar")
+			if n := memoriesCount(t, db); n != "1" || strings.Contains(out+errOut+found, "secret sentence") {
+				t.Errorf("%s, %s: %s memories, out %q, err %q, search %q", name, form, n, out, errOut, found)
+			}
 		}
 	}
 }

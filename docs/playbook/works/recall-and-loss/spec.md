@@ -30,7 +30,9 @@ Check: tests for 3 or fewer, for more than 3, and for pinned ones; `mc-accept -d
 
 ### U3. Learnings written as bullets
 
-- In a `## Key Learnings` block, a line that starts with `-`, `*` or `•` and a space opens an item when it is indented no more than the first item of the block, and either the block's first item is a bullet or no item is open. A bullet right under a numbered item stays joined to it, as today.
+- In a `## Key Learnings` block, a line that starts with `-`, `*` or `•` and a space opens an item when it is indented no more than the first item of the block, and the block's first item is a bullet, or the last item is, or no item is open. A bullet right under a numbered item stays joined to it, as today.
+- A thematic break (`---`, `* * *`) ends the item before it and is never one.
+- A `<private>` block over several lines is redacted before the text is split into items, so no line of it becomes an item.
 - The heading may end with a colon.
 - A block that yields no items says so on stderr, exit code 0. Text with no block stays silent.
 - An item `Save` rejects is named on stderr and counted, and the items after it are saved. The exit code is then 1.

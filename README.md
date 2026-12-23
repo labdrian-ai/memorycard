@@ -441,8 +441,10 @@ reports the counts: `captured: 3 saved, 2 skipped (1 too short, 1 duplicate)`.
 
 In a block that starts with a bullet, each bullet indented no more than the
 first is an item. In a block that starts with a number, a bullet right under an
-item is part of it, and one after a blank line is an item of its own. A deeper
-bullet is never an item. An item that cannot be saved, such as one that
+item is part of it; one after a blank line is an item of its own, and so are the
+bullets that follow it. A deeper bullet is never an item, nor is a thematic break
+(`---`, `* * *`), which ends the item before it. A `<private>` block over several
+lines is redacted before the items are read. An item that cannot be saved, such as one that
 is wholly `<private>`, is named on stderr (`not saved: <title>: <reason>`) and
 counted (`, 1 failed`); the items after it are saved, and `capture` exits 1.
 
