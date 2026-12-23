@@ -366,6 +366,30 @@ func TestDigestNoiseClassifiesLines(t *testing.T) {
 	}
 }
 
+// A learning line is reported apart: it is not noise by itself.
+func TestDigestNoiseCountsLearnings(t *testing.T) {
+	f := newFixture(t, false)
+	addRecords(t, f,
+		memory.ImportRecord{Key: "30", Project: "d", Type: "learning", Title: "A learned fact", Body: "one"},
+		memory.ImportRecord{Key: "31", Project: "d", Type: "learning", Title: "A learned fact that was cut...", Body: "two"},
+		memory.ImportRecord{Key: "32", Project: "d", Type: "discovery", Title: "Plain note", Body: "three"},
+		memory.ImportRecord{Key: "33", Project: "e", Type: "learning", Title: "Another learned fact", Body: "four"},
+	)
+	got, err := DigestNoise(context.Background(), f.svc, []string{"d", "e", "none"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if d := got[0]; d.Lines != 3 || d.Learnings != 2 || d.Noisy != 1 || d.LearningShare() != 2.0/3 {
+		t.Errorf("project d = %+v learning share %v, want 3 lines, 2 learnings, 1 noisy, 2/3", d, d.LearningShare())
+	}
+	if s := got[2].LearningShare(); s != 0 {
+		t.Errorf("empty digest learning share = %v, want 0", s)
+	}
+	if tot := Total(got); tot.Learnings != 3 || tot.LearningShare() != 3.0/4 {
+		t.Errorf("total = %+v learning share %v, want 3 learnings of 4 lines", tot, tot.LearningShare())
+	}
+}
+
 func TestLoadGoldReadsOutdated(t *testing.T) {
 	dir := t.TempDir()
 	os.WriteFile(filepath.Join(dir, "queries.tsv"), []byte("id\tquery\tlang\nmc:7\twhich\ten\n"), 0o644)

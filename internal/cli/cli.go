@@ -139,7 +139,8 @@ commands:
                            print the project digest: pinned, up to 3 stale
                            decisions, then recent memories, one line per
                            document; session summaries and sdd/ odd/ project/
-                           mirrors one line each; a query appends its top 5 hits
+                           mirrors one line each, learnings up to 3 besides
+                           the pinned ones; a query appends its top 5 hits
   capture                  read text on stdin and save each numbered item of its
                            "## Key Learnings" block as a memory (type learning,
                            topic learning/<hash>);
