@@ -36,7 +36,10 @@ commands:
   save   --title T --body B [--type X] [--topic K] [--scope S] [--supersedes ID]
          [--defer-embed]
                            save a memory (--body - reads stdin); --defer-embed
-                           skips embedding; run embed to index it later
+                           skips embedding; run embed to index it later;
+                           repeating a superseded memory stores nothing and
+                           names what replaced it: pass that id as --supersedes
+                           to go back to the earlier content
   search [--type X] [--k N] [--titles] [--all] [--project P]
          [--since YYYY-MM-DD] [--until YYYY-MM-DD] <query>
                            find memories by meaning; --all includes superseded

@@ -63,6 +63,9 @@ func Save(r memory.SaveResult) string {
 	} else {
 		fmt.Fprintf(&b, "%s #%d\n", r.Action, r.ID)
 	}
+	if r.ReplacedBy != 0 {
+		fmt.Fprintf(&b, "that content was replaced by #%d; to go back to it, save it again with supersedes=%d\n", r.ReplacedBy, r.ReplacedBy)
+	}
 	if len(r.Parts) > 0 {
 		b.WriteString("parts:")
 		for _, id := range r.Parts {
