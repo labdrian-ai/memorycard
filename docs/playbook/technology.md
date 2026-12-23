@@ -16,7 +16,7 @@ Checks: `go vet ./...`, `go test ./...` and `CGO_ENABLED=0 go build ./cmd/memory
 
 ## Delivery and versions
 
-Tagging does not install. Installing a release on the owner's machine means: back up the store with `.backup` and the old binary under `~/.memorycard/`, build from the tagged checkout and replace `~/.local/bin/memorycard` with an atomic rename, then restart every agent, because a running MCP server keeps the old binary. If the Codex hooks changed, re-trust them. ([audit-2026-12-07-4](works/audit-2026-12-07/decisions.md))
+Tagging does not install. Installing a release on the owner's machine means: back up the store with `.backup` and the old binary under `~/.memorycard/`, build from the tagged checkout and replace `~/.local/bin/memorycard` with an atomic rename, then restart every agent, because a running MCP server keeps the old binary and a running Claude Code keeps the plugin hooks it started with: `/clear` does not load them again, `/reload-plugins` does ([session-episode](works/session-episode/spec.md)). If the Codex hooks changed, re-trust them. ([audit-2026-12-07-4](works/audit-2026-12-07/decisions.md))
 
 Delivery default: one branch and one pull request per work. ([audit-2026-12-06-4](works/audit-2026-12-06/decisions.md))
 
