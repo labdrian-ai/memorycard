@@ -456,9 +456,10 @@ title is the item's first sentence, cut at 100 characters on a word boundary.
 The items, every chunk included, are embedded together before they are saved,
 waiting at most 10 seconds. When the time runs out or the embedder fails, the
 items embedded before that are treated as usual; the rest are saved without the
-near-duplicate check or hints and stay pending until a later catch-up or
-`memorycard embed`, and a warning says how many. Each item then gets the same
-hints a single save gives, compared only with memories saved before it. A last line
+near-duplicate check and tried once more in the time left. Those still without
+an embedding get no hints and stay pending until a later catch-up or
+`memorycard embed`, and a warning says how many. The others get the same hints a
+single save gives, compared only with memories saved before them. A last line
 reports the counts: `captured: 3 saved, 2 skipped (1 too short, 1 duplicate)`.
 
 In a block that starts with a bullet, each bullet indented no more than the

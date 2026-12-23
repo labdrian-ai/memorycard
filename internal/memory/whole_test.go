@@ -380,3 +380,19 @@ func TestAPartWithNewTitleAndText(t *testing.T) {
 	}
 	wantAll(t, s, ids[1:], "active")
 }
+
+// The superseded part 1 of an older version does not hide that part 1 of this
+// one was not found.
+func TestAChangedFirstPartOfAReplacement(t *testing.T) {
+	title, text := "Better", "new text"
+	s := newSvc(t)
+	old := doc(t, s, "Design", "", "a")
+	now := save(t, s, SaveInput{Project: "p", Title: "Design", Body: paragraphs(30, "b"), Supersedes: old[0]}).Parts
+	if _, err := s.Update(context.Background(), now[0], UpdateInput{Title: &title, Body: &text}); err != nil {
+		t.Fatal(err)
+	}
+	if r := setArchived(t, s, now[1], true); r.Whole != nil || !warned(r, "part 1 of 3 was not found") {
+		t.Errorf("result %+v, want only #%d and a warning", r, now[1])
+	}
+	wantAll(t, s, []int64{now[0], now[2]}, "active")
+}

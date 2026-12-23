@@ -55,7 +55,7 @@ func document(ctx context.Context, tx *sql.Tx, id int64) (parts []partOf, why st
 	}
 	named := all[k]
 	all = slices.DeleteFunc(all, func(p partOf) bool {
-		return p.n != named.n || (p.changed && p.id != id) || !slices.ContainsFunc(p.titles, func(t string) bool { return slices.Contains(named.titles, t) })
+		return p.n != named.n || !slices.ContainsFunc(p.titles, func(t string) bool { return slices.Contains(named.titles, t) })
 	})
 	// Everything joined to the named part, directly or through another.
 	group := []partOf{named}
@@ -72,6 +72,11 @@ func document(ctx context.Context, tx *sql.Tx, id int64) (parts []partOf, why st
 		}
 		return nil, "", nil
 	}
+	// A changed part 1 is not found, whatever an older version left in its place.
+	changed := slices.ContainsFunc(group, func(p partOf) bool { return p.changed && p.status != "superseded" })
+	group = slices.DeleteFunc(group, func(p partOf) bool {
+		return p.id != id && (p.changed || (changed && p.i == 1 && p.status == "superseded"))
+	})
 	byPart := map[int]partOf{named.i: named}
 	for _, p := range group[1:] {
 		have, taken := byPart[p.i]

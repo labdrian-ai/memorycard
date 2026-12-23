@@ -225,7 +225,7 @@ func (s *Service) embedMemories(ctx context.Context, ids []int64, firstOnly bool
 			err = s.putVectors(ctx, id, titles[i], bodies[i], mine[0], mine[1:])
 		}
 		if err != nil {
-			return i, err
+			return i, errors.Join(failed, err)
 		}
 	}
 	return len(pending), failed
