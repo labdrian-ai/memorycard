@@ -22,13 +22,17 @@ const (
 	SnippetRunes = 150
 	// FusionPool is how many dense candidates hybrid search ranks, and
 	// FusionLexPool how many lexical ones join them; FusionRRF is the constant
-	// of reciprocal rank fusion (score = sum of weight/(FusionRRF + rank)); 60 is
-	// the usual value. The lexical list counts at FusionLexWeight and only its
-	// head, because BM25 is noisy on short Spanish questions.
+	// of reciprocal rank fusion (score = sum of weight/(FusionRRF + rank)). The
+	// lexical list counts at FusionLexWeight and only its head, because BM25 is
+	// noisy on short Spanish questions. FusionRRF is 5, not the usual 60: at 60
+	// ranks far apart score almost the same, so dense rank 40 with a keyword
+	// match passed dense rank 2. On the gold sets (249 questions) 5 raised
+	// hit@5 from 209 to 216, lost no question and kept hit@1; every constant
+	// from 1 to 5 gave 215 or 216.
 	FusionPool      = 50
 	FusionLexPool   = 10
 	FusionLexWeight = 0.5
-	FusionRRF       = 60
+	FusionRRF       = 5
 	// OverlapBoost scales a dense score by 1 + OverlapBoost * the share of
 	// query terms in the title and the best OverlapWindow bytes of the body.
 	// The window is the embed window's size, so long bodies gain no edge from
