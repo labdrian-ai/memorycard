@@ -15,7 +15,7 @@ memory they can save to and search by meaning, across sessions and across
 agents, without a service or a cloud account. It speaks MCP, so it works with
 Claude Code, Codex, OpenCode, Pi and any other MCP client.
 
-Status: v0.9.0, episodic memory (decisions, fixes, discoveries, session summaries).
+Status: v0.10.0, episodic memory (decisions, fixes, discoveries, session summaries).
 
 ## Why
 
@@ -53,7 +53,7 @@ two versions and `/mcp` to reconnect. A build from a checkout also lists the
 commits the new binary brings:
 
 ```sh
-go build -ldflags "-X github.com/labdrian-ai/memorycard/internal/mcpserver.Version=0.10.0-dev+$(git rev-parse --short HEAD) \
+go build -ldflags "-X github.com/labdrian-ai/memorycard/internal/mcpserver.Version=0.11.0-dev+$(git rev-parse --short HEAD) \
   -X github.com/labdrian-ai/memorycard/internal/mcpserver.SourceDir=$PWD" -o ~/.local/bin/memorycard ./cmd/memorycard
 ```
 
@@ -780,7 +780,7 @@ CPU only, `bge-m3` through a local ollama, search p50 about 230 ms on a store
 of 3,600 memories, query embedding included.
 
 The default-search figures in this section, end-to-end QA and LoCoMo included,
-are from v0.2.0, with a rank fusion constant of 60. After v0.9.0 the constant is
+are from v0.2.0, with a rank fusion constant of 60. Since v0.10.0 the constant is
 5, chosen on 249 private questions: hit@5 went from 209 to 216, with none lost.
 The figures were not rerun in their own setup. A LongMemEval_S run of both
 constants over cached first-window vectors, which is not that setup, raised all@5

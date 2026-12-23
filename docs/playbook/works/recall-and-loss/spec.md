@@ -1,6 +1,6 @@
 # recall-and-loss
 
-Status: Accepted on 2026-12-23 ([recall-and-loss-1](decisions.md)). Branch: `feat/recall-and-loss`. U1 to U4 are built and reviewed; not merged or released.
+Status: Accepted on 2026-12-23 ([recall-and-loss-1](decisions.md)). Branch: `feat/recall-and-loss`. U1 to U4 are built, reviewed and merged on 2026-12-23 in pull request [#64](https://github.com/labdrian-ai/memorycard/pull/64), for `v0.10.0`.
 
 Delivery: one branch and one pull request per work.
 
