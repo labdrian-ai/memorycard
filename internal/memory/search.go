@@ -28,7 +28,7 @@ const (
 	// ranks far apart score almost the same, so dense rank 40 with a keyword
 	// match passed dense rank 2. On the gold sets (249 questions) 5 raised
 	// hit@5 from 209 to 216, lost no question and kept hit@1; every constant
-	// from 1 to 5 gave 215 or 216.
+	// from 1 to 5 gave 215 to 217.
 	FusionPool      = 50
 	FusionLexPool   = 10
 	FusionLexWeight = 0.5

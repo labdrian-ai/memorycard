@@ -1,6 +1,6 @@
 # recall-and-loss
 
-Status: Accepted on 2026-12-23 ([recall-and-loss-1](decisions.md)). Branch: `feat/recall-and-loss`.
+Status: Accepted on 2026-12-23 ([recall-and-loss-1](decisions.md)). Branch: `feat/recall-and-loss`. U1 to U4 are built and reviewed; not merged or released.
 
 Delivery: one branch and one pull request per work.
 
@@ -16,7 +16,7 @@ The units change different files and none uses another.
 
 `FusionRRF` in `internal/memory/search.go` goes from 60 to 5. The weight (0.5), the pools (50 and 10) and the pinned dense winner stay. At 60, two ranks far apart score almost the same, so a memory at dense rank 40 that is also in the keyword head passes one at dense rank 2.
 
-Measured in the review: hit@5 on the private gold sets 209 to 216 of 249, 7 won and 0 lost, hit@1 unchanged; every constant from 1 to 5 gives 215 or 216. LongMemEval all@5 rises 3.2 points. 34 real search-then-open pairs are neutral.
+Measured in the review: hit@5 on the private gold sets 209 to 216 of 249, 7 won and 0 lost, hit@1 unchanged; every constant from 1 to 5 gives 215 to 217. LongMemEval all@5 rises 3.2 points. 34 real search-then-open pairs are neutral.
 
 Check: a test where dense rank 2 without a keyword match stays above dense rank 40 in the keyword head, and `mc-accept` on the five gold sets before and after, with no set losing a hit@5.
 
@@ -37,7 +37,7 @@ Check: tests for 3 or fewer, for more than 3, and for pinned ones; `mc-accept -d
 
 Measured in the review: since 2026-12-05, 59 learnings written as bullets were lost against 439 numbered ones found.
 
-Check: one test per rule above; every existing capture test unchanged.
+Check: one test per rule above; every existing capture test unchanged, except the one that required silence for a block without items.
 
 ### U4. Going back to an earlier fact
 
@@ -54,3 +54,11 @@ Check: a test for each rule, with a topic key and without, and for a body stored
 - `go vet ./...`, `go test ./...` and `CGO_ENABLED=0 go build ./cmd/memorycard` pass.
 - Each unit was read by a reviewer that did not write it: they touch ranking, stored data and a hook.
 - `README.md`, `memorycard help` and the wiki's shared pages say what the code does.
+
+## Left
+
+- A `supersedes` that names one part of a memory stored in parts retires only that part; the others stay active.
+- A keyed save can still bring back superseded content without `supersedes` when another active memory holds that key: refusing it would also block ordinary updates.
+- After going back to an earlier fact, importing it again maps its key to the superseded copy.
+- A learning whose topic key and title make it a workflow mirror is counted with the mirrors, so the digest can show a fourth learning line.
+- The LongMemEval figures of `README.md` were measured at `v0.2.0` with a constant of 60 and were not rerun in that setup.
