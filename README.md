@@ -458,7 +458,7 @@ waiting at most 10 seconds. When the time runs out or the embedder fails, the
 items embedded before that are treated as usual; the rest are saved without the
 near-duplicate check and tried once more in the time left. Those still without
 an embedding get no hints and stay pending until a later catch-up or
-`memorycard embed`, and a warning says how many. The others get the same hints a
+`memorycard embed`. A warning says how many missed the check. The others get the same hints a
 single save gives, compared only with memories saved before them. A last line
 reports the counts: `captured: 3 saved, 2 skipped (1 too short, 1 duplicate)`.
 

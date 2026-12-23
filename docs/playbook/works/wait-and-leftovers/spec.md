@@ -1,6 +1,6 @@
 # wait-and-leftovers
 
-Status: Accepted on 2026-12-23 ([wait-and-leftovers-4](decisions.md)); the four units are built; next, the fixes of their reviews. Branch: `feat/wait-and-leftovers`.
+Status: Accepted on 2026-12-23 ([wait-and-leftovers-4](decisions.md)); the four units are built and reviewed; next, the pull request. Branch: `feat/wait-and-leftovers`.
 
 Delivery: one branch and one pull request per work.
 
@@ -38,7 +38,7 @@ Check:
 ### U2. A document in parts is one document
 
 - A document is the set of memories of one project and scope whose titles, now or in the version history, are the same but for `(part i/N)` with the same N, and whose keys derive from one base key, moved keys of the importer included. The base key and N come from the named part, whichever it is. Without a topic key, the parts also share their creation time.
-- `supersedes` marks the named part whatever its status, as today, and every other active part, as superseded by the first part of the new memory. A memory the save wrote or reused is never marked: when the named part is one of them, the save is refused, as today.
+- `supersedes` marks the named part whatever its status, as today, and every other active part, as superseded by the part with its number in the new memory, or by its first part when the two have a different number of parts. A memory the save wrote or reused is never marked: when the named part is one of them, the save is refused, as today.
 - `mem_update` with `archive` archives every active part, or restores every archived one. Parts left over from a longer version have another N, so they do not come back. Parts archived by hand one at a time do.
 - A memory whose title lost its part number is still a part when that edit kept the text; so is a later part whatever changed. When the title and the text of part 1 changed, it may be one memory now: only it changes, with a warning when other parts are active. Each superseded part names the part that took its place, so a new version joins the parts it kept from the version it replaced.
 - When two memories claim the same part, or a part is missing, only the named part changes and the answer says why.
