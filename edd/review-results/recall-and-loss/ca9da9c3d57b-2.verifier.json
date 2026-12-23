@@ -1,0 +1,11 @@
+{
+  "verdicts": [
+    {
+      "id": "F1",
+      "result": "not-run",
+      "command": "",
+      "output": "wording of a comment, agreed by reading, carried",
+      "base_result": "not-run"
+    }
+  ]
+}

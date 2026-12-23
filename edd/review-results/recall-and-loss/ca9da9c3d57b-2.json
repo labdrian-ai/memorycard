@@ -1,0 +1,56 @@
+{
+  "version": 1,
+  "binding": {
+    "base": "5640aa9d955e0299547e616310bb7c4ce139447a",
+    "head": "ca9da9c3d57b4adc6f692c4cdd0c0d59689c02a2",
+    "diff_sha256": "1c1b185775079866f9eab576a6a5f258430cc21c9185c5df31d2c618ffaa2b01",
+    "paths": [
+      "docs/playbook/works/recall-and-loss/spec.md",
+      "internal/memory/goback_test.go",
+      "internal/memory/save.go"
+    ]
+  },
+  "rows": [
+    "default",
+    "readability"
+  ],
+  "reply": {
+    "candidate": {
+      "base": "5640aa9d955e0299547e616310bb7c4ce139447a",
+      "head": "ca9da9c3d57b4adc6f692c4cdd0c0d59689c02a2",
+      "diff_sha256": "1c1b185775079866f9eab576a6a5f258430cc21c9185c5df31d2c618ffaa2b01"
+    },
+    "inspection": {
+      "status": "completed",
+      "paths": [
+        "docs/playbook/works/recall-and-loss/spec.md",
+        "internal/memory/goback_test.go",
+        "internal/memory/save.go"
+      ],
+      "reason": ""
+    },
+    "findings": [
+      {
+        "id": "F1",
+        "location": "internal/memory/save.go:505-506",
+        "severity": "SUGGESTION",
+        "claim": "The new comment says saved are 'the memories this save wrote', but the caller passes ids, which holds every memory the pieces landed on. That includes active duplicates and unchanged memories the save did not write, and the archived copy it only restores, which is the case this commit fixes. 'The memories this save landed on or wrote' would match the code. Behavior is not affected.",
+        "evidence_class": "inferential",
+        "causal_disposition": "introduced",
+        "proof_refs": [
+          "internal/memory/save.go:208 passes ids",
+          "internal/memory/save.go:423 returns an active duplicate's id without writing it",
+          "internal/memory/save.go:439 returns a restored id with ActionUnchanged"
+        ]
+      }
+    ],
+    "evidence": [
+      "Read the whole diff, and save.go, goback_test.go and spec.md at head. No test or command was run; the conclusions come from reading the code.",
+      "Reliability: ids holds only memories the pieces landed on, so the exclusion skips a replacement only when it is itself one of the memories of the saved body. A different active replacement of another part still sets holds and is rejected. No path was found where the exclusion leaves a different replacement active or loses one.",
+      "Reliability of the test, traced by hand: in the last save the newest copy a2 is superseded, so old=a2, and a1 is archived with the same scope and key, so it is restored. replacement(a2) is a1, which is now active and is not the target. Without the exclusion checkGoBack returns ErrGoBackTarget naming a1, so the test would fail without the code.",
+      "Resilience: a target equal to any landed id is still rejected at save.go:203 before checkGoBack. When the save is accepted this way the restored memory is active in the same transaction, so the target update at save.go:256-259 meets its active condition and points to ids[0]. An error still rolls back the restore.",
+      "Readability: the sentence added to the Left section of the spec matches the code. A keyed save that lands on another active memory returns old=0, and a part archived under another key with no superseded copy is created with old=0, which sets fresh and skips checkGoBack.",
+      "Not reported, as instructed: the import order and the choices the Left section records as open."
+    ]
+  }
+}
