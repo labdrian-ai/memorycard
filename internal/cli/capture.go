@@ -5,6 +5,7 @@ import (
 	"fmt"
 	"io"
 	"regexp"
+	"slices"
 	"strings"
 	"time"
 	"unicode/utf8"
@@ -38,8 +39,9 @@ const (
 )
 
 var (
-	learningsHeading = regexp.MustCompile(`(?i)^#{1,6}\s+key learnings\s*$`)
-	numberedItem     = regexp.MustCompile(`^\s*\d+[.)]\s+(.*\S)\s*$`)
+	learningsHeading = regexp.MustCompile(`(?i)^#{1,6}\s+key learnings\s*:?\s*$`)
+	numberedItem     = regexp.MustCompile(`^(\s*)\d+[.)]\s+(.*\S)\s*$`)
+	bulletItem       = regexp.MustCompile(`^(\s*)[-*•]\s+(.*\S)\s*$`)
 	// probeMarker matches the tokens hook and pipeline checks write on
 	// purpose, such as codexprobe1730, probe42 or PROBE-42: a word ending in
 	// "probe" followed by digits, with an optional - or _ between.
@@ -49,23 +51,35 @@ var (
 	sentenceEnd = regexp.MustCompile(`[.!?]\s`)
 )
 
-// keyLearnings returns the numbered items of every "## Key Learnings" block
-// in text. A block ends at the next heading; an item continues over the
-// non-blank lines that follow it.
+// keyLearnings returns the numbered and bulleted items of every
+// "## Key Learnings" block in text. A block ends at the next heading; an item
+// continues over the non-blank lines that follow it. A bullet opens an item
+// only when it is indented no more than the first item of its block, and that
+// first item is a bullet or no item is open: any other is detail of an item.
 func keyLearnings(text string) []string {
 	var items []string
 	in, open := false, false
+	indent, bullets := -1, false // of the block's first item; -1 before it
+	add := func(item, space string, bullet bool) {
+		if indent < 0 {
+			indent, bullets = len(space), bullet
+		}
+		items = append(items, item)
+		open = true
+	}
 	for _, line := range strings.Split(text, "\n") {
 		line = strings.TrimRight(line, "\r")
+		num, bul := numberedItem.FindStringSubmatch(line), bulletItem.FindStringSubmatch(line)
 		switch {
 		case learningsHeading.MatchString(strings.TrimSpace(line)):
-			in, open = true, false
+			in, open, indent = true, false, -1
 		case !in:
 		case strings.HasPrefix(strings.TrimSpace(line), "#"):
 			in, open = false, false
-		case numberedItem.MatchString(line):
-			items = append(items, numberedItem.FindStringSubmatch(line)[1])
-			open = true
+		case num != nil:
+			add(num[2], num[1], false)
+		case bul != nil && (indent < 0 || len(bul[1]) <= indent && (bullets || !open)):
+			add(bul[2], bul[1], true)
 		case strings.TrimSpace(line) == "":
 			open = false
 		case open:
@@ -73,6 +87,13 @@ func keyLearnings(text string) []string {
 		}
 	}
 	return items
+}
+
+// hasLearningsHeading reports whether text opens a Key Learnings block.
+func hasLearningsHeading(text string) bool {
+	return slices.ContainsFunc(strings.Split(text, "\n"), func(line string) bool {
+		return learningsHeading.MatchString(strings.TrimSpace(line))
+	})
 }
 
 // learningTopic is the curated topic of a captured learning: learning/ and the first 16 hex digits of the
@@ -129,8 +150,10 @@ func skipReason(item string) string {
 // items are embedded together before they are saved, so that one an active
 // memory of the project already says is skipped, named and logged; without an
 // embedder, or when it fails or takes longer than captureEmbedTimeout, only
-// identical content is skipped. A last line
-// counts what was saved and skipped, and why. In what is left of that time it
+// identical content is skipped. An item
+// Save rejects is named on stderr and the ones after it are still saved; the
+// exit code is then 1. A last line counts what was saved, skipped, and why,
+// and what failed. In what is left of that time it
 // then catches up memories that have no vector.
 //
 // With --transcript, the memories go to the project of the repository the
@@ -148,6 +171,9 @@ func (a *app) capture(ctx context.Context, svc *memory.Service, args []string) i
 	}
 	items := keyLearnings(string(b))
 	if len(items) == 0 {
+		if hasLearningsHeading(string(b)) {
+			fmt.Fprintln(a.err, "capture: the Key Learnings block has no numbered or bulleted items")
+		}
 		return 0
 	}
 	return a.saveLearnings(ctx, svc, items, a.captureProject(*transcript))
@@ -165,15 +191,6 @@ func (a *app) saveLearnings(ctx context.Context, svc *memory.Service, items []st
 	}
 	var lines []line
 	var results []*memory.SaveResult
-	flush := func() {
-		for _, l := range lines {
-			if l.res != nil {
-				fmt.Fprint(a.out, render.Save(*l.res))
-			} else {
-				fmt.Fprint(a.out, l.text)
-			}
-		}
-	}
 	var inputs []memory.SaveInput // of the items worth saving, in order
 	for _, item := range items {
 		if skipReason(item) != "" {
@@ -189,7 +206,7 @@ func (a *app) saveLearnings(ctx context.Context, svc *memory.Service, items []st
 	embedCtx, cancel := context.WithTimeout(ctx, captureEmbedTimeout)
 	defer cancel()
 	gateErr := svc.EmbedInputs(embedCtx, inputs)
-	nSaved := 0
+	nSaved, nFailed := 0, 0
 	for _, item := range items {
 		title := captureTitle(item)
 		if why := skipReason(item); why != "" {
@@ -215,8 +232,9 @@ func (a *app) saveLearnings(ctx context.Context, svc *memory.Service, items []st
 			r, err = svc.Save(ctx, in)
 		}
 		if err != nil {
-			flush()
-			return a.fail(err)
+			fmt.Fprintf(a.err, "not saved: %s: %v\n", title, err)
+			nFailed++
+			continue
 		}
 		lines = append(lines, line{res: &r})
 		results = append(results, &r)
@@ -229,7 +247,13 @@ func (a *app) saveLearnings(ctx context.Context, svc *memory.Service, items []st
 	}
 	// Embeds whatever EmbedInputs did not, under the same deadline.
 	embedErr := svc.FinishDeferred(embedCtx, results)
-	flush()
+	for _, l := range lines {
+		if l.res != nil {
+			fmt.Fprint(a.out, render.Save(*l.res))
+		} else {
+			fmt.Fprint(a.out, l.text)
+		}
+	}
 	if gateErr != nil {
 		fmt.Fprintf(a.out, "warning: near-duplicate check skipped: %v\n", gateErr)
 	}
@@ -238,10 +262,17 @@ func (a *app) saveLearnings(ctx context.Context, svc *memory.Service, items []st
 	} else if reason := svc.EmbedderError(); reason != nil && nSaved > 0 {
 		fmt.Fprintf(a.out, "warning: embedding pending: %v\n", reason)
 	}
-	fmt.Fprintf(a.out, "captured: %d saved, %d skipped%s\n", nSaved,
-		len(items)-nSaved, skipDetail(skipped))
+	failed := ""
+	if nFailed > 0 {
+		failed = fmt.Sprintf(", %d failed", nFailed)
+	}
+	fmt.Fprintf(a.out, "captured: %d saved, %d skipped%s%s\n", nSaved,
+		len(items)-nSaved-nFailed, skipDetail(skipped), failed)
 	if gateErr == nil && embedErr == nil {
 		catchUp(embedCtx, svc)
+	}
+	if nFailed > 0 {
+		return 1
 	}
 	return 0
 }

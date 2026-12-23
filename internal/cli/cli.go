@@ -140,16 +140,18 @@ commands:
                            decisions, then recent memories, one line per
                            document; session summaries and sdd/ odd/ project/
                            mirrors one line each; a query appends its top 5 hits
-  capture                  read text on stdin and save each numbered item of its
-                           "## Key Learnings" block as a memory (type learning,
-                           topic learning/<hash>);
+  capture                  read text on stdin and save each numbered or bulleted
+                           item of its "## Key Learnings" block as a memory
+                           (type learning, topic learning/<hash>);
                            items under 60 characters or with a probe marker are
                            skipped; with the embedder on, so is an item an
                            active memory of the project already says (cosine
                            0.89 or above with bge-m3, 0.86 with
                            text-embedding-3-small, as measured, and no new
                            number), which is logged;
-                           no block or no items saves nothing;
+                           no block saves nothing; a block with no items also
+                           says so on stderr; an item that cannot be saved is
+                           named there, the rest are saved and it exits 1;
                            --transcript FILE files them under the repository
                            the subagent's transcript names most;
                            it then embeds pending memories in what is left of
