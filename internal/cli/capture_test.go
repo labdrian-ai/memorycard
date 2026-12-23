@@ -456,7 +456,7 @@ func TestCaptureSkippedLineHoldsNoPrivateBlock(t *testing.T) {
 	}
 }
 
-func TestCaptureEmbedsAllItemsInOneBatch(t *testing.T) {
+func TestCaptureEmbedsEachItemOnce(t *testing.T) {
 	db := newDB(t)
 	// Distinct vectors: identical ones would make the items near-duplicates.
 	f := &fakeOllama{vec: func(s string) []float32 {
@@ -473,8 +473,8 @@ func TestCaptureEmbedsAllItemsInOneBatch(t *testing.T) {
 	if code != 0 || errOut != "" {
 		t.Fatalf("code=%d err=%q", code, errOut)
 	}
-	if len(f.calls) != 1 || len(f.calls[0]) != 3 {
-		t.Errorf("embed requests = %d (%v), want one request with 3 inputs", len(f.calls), f.calls)
+	if len(f.calls) != 3 {
+		t.Errorf("embed requests = %d (%v), want one per item", len(f.calls), f.calls)
 	}
 	if !strings.HasSuffix(out, "captured: 3 saved, 0 skipped\n") {
 		t.Errorf("out = %q", out)
@@ -512,8 +512,8 @@ func TestCaptureKeepsDuplicateHint(t *testing.T) {
 	if code != 0 || errOut != "" || out != want {
 		t.Errorf("second capture: code=%d err=%q\nout  %q\nwant %q", code, errOut, out, want)
 	}
-	if len(f.calls) != 2 {
-		t.Errorf("embed requests = %d, want one per capture", len(f.calls))
+	if len(f.calls) != 3 {
+		t.Errorf("embed requests = %d, want one per item", len(f.calls))
 	}
 }
 

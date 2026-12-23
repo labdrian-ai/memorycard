@@ -152,7 +152,7 @@ func (s *Service) index(ctx context.Context, id int64, title, body string) ([]fl
 }
 
 // embedAll embeds texts as documents in requests of at most batch texts and
-// returns them as unit vectors.
+// returns them as unit vectors, on an error the ones of the first texts.
 func (s *Service) embedAll(ctx context.Context, texts []string, batch int) ([][]float32, error) {
 	if batch <= 0 {
 		batch = len(texts)
@@ -161,14 +161,14 @@ func (s *Service) embedAll(ctx context.Context, texts []string, batch int) ([][]
 	for i := 0; i < len(texts); i += batch {
 		part := texts[i:min(i+batch, len(texts))]
 		vecs, err := s.embedder.Embed(ctx, part, embed.KindDocument)
-		if err != nil {
-			return nil, err
-		}
-		if len(vecs) != len(part) {
-			return nil, fmt.Errorf("embedder returned %d vectors for %d texts", len(vecs), len(part))
+		if err == nil && len(vecs) != len(part) {
+			return out, fmt.Errorf("embedder returned %d vectors for %d texts", len(vecs), len(part))
 		}
 		for _, v := range vecs {
 			out = append(out, unit(v))
+		}
+		if err != nil {
+			return out, err
 		}
 	}
 	return out, nil

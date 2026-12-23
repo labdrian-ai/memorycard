@@ -20,6 +20,15 @@ func wantStatus(t *testing.T, s *Service, id int64, want string) {
 	}
 }
 
+// leavePart leaves one part of a document in a state of its own, as v0.10.0 and
+// earlier did.
+func leavePart(t *testing.T, s *Service, id int64, status string) {
+	t.Helper()
+	if _, err := s.db.SQL().Exec(`update memories set status = ?, superseded_by = null where id = ?`, status, id); err != nil {
+		t.Fatal(err)
+	}
+}
+
 // A, then B replaces A, then A replaces B.
 func TestSaveGoesBackToASupersededMemory(t *testing.T) {
 	for _, key := range []string{"", "plan"} {
@@ -130,7 +139,7 @@ func TestRepeatingASupersededSplitBodyLeavesItsArchivedPartsAlone(t *testing.T) 
 			a := SaveInput{Project: "p", Title: "Doc", Body: paragraphs(20, "a"), TopicKey: key}
 			first := save(t, s, a)
 			b := save(t, s, SaveInput{Project: "p", Title: "Short", Body: "b", Supersedes: first.ID}).ID
-			archive(t, s, first.Parts[1])
+			leavePart(t, s, first.Parts[1], "archived")
 			r := save(t, s, a)
 			if r.Action != ActionDuplicate || r.ReplacedBy != b || restoredWarning(r) {
 				t.Errorf("got %+v, want duplicate replaced by #%d", r, b)
@@ -151,6 +160,7 @@ func TestSaveOfAKeyedSplitBodyWhoseLaterPartWasSuperseded(t *testing.T) {
 	doc := SaveInput{Project: "p", Title: "Doc", Body: paragraphs(20, "a"), TopicKey: "doc"}
 	first := save(t, s, doc)
 	b := save(t, s, SaveInput{Project: "p", Title: "Short", Body: "b", Supersedes: first.Parts[1]}).ID
+	leavePart(t, s, first.Parts[0], "active")
 
 	r := save(t, s, doc)
 	if r.Action != ActionDuplicate || r.ReplacedBy != b || len(r.Parts) != 2 {

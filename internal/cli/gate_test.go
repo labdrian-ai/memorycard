@@ -1,6 +1,7 @@
 package cli
 
 import (
+	"encoding/json"
 	"net/http"
 	"net/http/httptest"
 	"strings"
@@ -57,8 +58,8 @@ func TestCaptureSkipsANearDuplicateNamesItAndLogsIt(t *testing.T) {
 	if n := statsLine(t, db, env, "without embedding: "); n != "0" {
 		t.Errorf("without embedding = %s, want 0", n)
 	}
-	if len(f.calls) != 2 {
-		t.Errorf("embed requests = %d, want one per capture", len(f.calls))
+	if len(f.calls) != 3 {
+		t.Errorf("embed requests = %d, want one per item", len(f.calls))
 	}
 	events := readEvents(t, db)
 	if len(events) != 1 || events[0].tool != "capture" || events[0].project != "p" ||
@@ -199,6 +200,42 @@ func TestCaptureSavesWhenTheEmbedderHangs(t *testing.T) {
 	if code != 0 || errOut != "" || !strings.Contains(out, "warning: near-duplicate check skipped:") ||
 		!strings.Contains(out, "warning: embedding pending:") || !strings.HasSuffix(out, "captured: 2 saved, 0 skipped\n") {
 		t.Errorf("code=%d out=%q err=%q", code, out, errOut)
+	}
+}
+
+// The learnings embedded before the time runs out are checked and searchable;
+// only the rest are saved unchecked and left pending.
+func TestCaptureKeepsWhatWasEmbeddedInTime(t *testing.T) {
+	db := newDB(t)
+	f := &fakeOllama{vec: topicVec}
+	runEnv(t, db, f.start(t), block(limit16), "capture")
+
+	old := captureEmbedTimeout
+	captureEmbedTimeout = 300 * time.Millisecond
+	t.Cleanup(func() { captureEmbedTimeout = old })
+	release := make(chan struct{})
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		var req struct{ Input []string }
+		json.NewDecoder(r.Body).Decode(&req)
+		if strings.Contains(req.Input[0], "lighthouse") {
+			<-release
+			return
+		}
+		json.NewEncoder(w).Encode(map[string]any{"embeddings": [][]float32{topicVec(req.Input[0])}})
+	}))
+	t.Cleanup(srv.Close)
+	t.Cleanup(func() { close(release) }) // runs before srv.Close
+	env := map[string]string{"MEMORYCARD_EMBED": "on", "MEMORYCARD_OLLAMA_URL": srv.URL}
+
+	slow := "The lighthouse sentence is the one whose embedding never comes back in time here."
+	code, out, errOut := runEnv(t, db, env, block(limit16Again, cacheNote, slow), "capture")
+	if code != 0 || errOut != "" || !strings.HasPrefix(out, "skipped (near-duplicate of #1): ") ||
+		!strings.Contains(out, "warning: near-duplicate check skipped: 1 of 3 not embedded: ") ||
+		!strings.HasSuffix(out, "captured: 2 saved, 1 skipped (1 near-duplicate)\n") {
+		t.Errorf("code=%d out=%q err=%q", code, out, errOut)
+	}
+	if n := statsLine(t, db, env, "without embedding: "); n != "1" {
+		t.Errorf("without embedding = %s, want only the slow one", n)
 	}
 }
 

@@ -145,16 +145,20 @@ func (s *Service) Update(ctx context.Context, id int64, in UpdateInput) (SaveRes
 			return SaveResult{}, err
 		}
 		hash := contentHash(next.Title, next.Body)
-		if hash != oldHash {
-			var other int64
-			err := tx.QueryRowContext(ctx,
-				`select id from memories where project = ? and content_hash = ? and id != ? limit 1`,
-				next.Project, hash, id).Scan(&other)
-			if err == nil {
-				return SaveResult{}, fmt.Errorf("%w (#%d)", ErrDuplicateContent, other)
-			}
-			if !errors.Is(err, sql.ErrNoRows) {
-				return SaveResult{}, err
+		if hash != oldHash || !sameText(cur.Title, cur.Body, next.Title, next.Body) {
+			// With the same hash it is a correction of case or spacing, and a
+			// superseded copy may hold that hash too.
+			if hash != oldHash {
+				var other int64
+				err := tx.QueryRowContext(ctx,
+					`select id from memories where project = ? and content_hash = ? and id != ? limit 1`,
+					next.Project, hash, id).Scan(&other)
+				if err == nil {
+					return SaveResult{}, fmt.Errorf("%w (#%d)", ErrDuplicateContent, other)
+				}
+				if !errors.Is(err, sql.ErrNoRows) {
+					return SaveResult{}, err
+				}
 			}
 			if err := s.update(ctx, tx, id, cur.Title, cur.Body, next, hash, stamp); err != nil {
 				return SaveResult{}, err
@@ -173,18 +177,31 @@ func (s *Service) Update(ctx context.Context, id int64, in UpdateInput) (SaveRes
 		// Archiving records its time in updated_at, so a later save can tell
 		// whether it is newer. Restoring keeps it: a restore is no review, and
 		// must not clear a stale flag.
-		q, args := `update memories set status = 'archived', updated_at = ? where id = ? and status = 'active'`, []any{stamp, id}
+		from, done := "active", "archived"
+		q, args := `update memories set status = 'archived', updated_at = ? where id = ? and status = 'active'`, []any{stamp}
 		if !*in.Archive {
-			q, args = `update memories set status = 'active' where id = ? and status = 'archived'`, []any{id}
+			from, done = "archived", "restored"
+			q, args = `update memories set status = 'active' where id = ? and status = 'archived'`, nil
 		}
-		r, err := tx.ExecContext(ctx, q, args...)
+		group, why, err := whole(ctx, tx, id, from)
 		if err != nil {
 			return SaveResult{}, err
 		}
-		if n, err := r.RowsAffected(); err != nil {
-			return SaveResult{}, err
-		} else if n > 0 {
+		var changed []int64
+		for _, part := range group {
+			r, err := tx.ExecContext(ctx, q, append(args, part)...)
+			if err != nil {
+				return SaveResult{}, err
+			}
+			if n, err := r.RowsAffected(); err != nil {
+				return SaveResult{}, err
+			} else if n > 0 {
+				changed = append(changed, part)
+			}
+		}
+		if len(changed) > 0 {
 			res.Action = ActionUpdated
+			res.whole(done, id, changed, why)
 		}
 	}
 	if in.Reviewed {

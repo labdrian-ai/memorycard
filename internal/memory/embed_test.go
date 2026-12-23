@@ -223,3 +223,81 @@ func TestHintIgnoresSupersededMemories(t *testing.T) {
 		t.Errorf("hint pointed at a superseded memory: %+v", r.Hint)
 	}
 }
+
+// stallingEmbedder embeds left texts, then answers with what it has and an error.
+type stallingEmbedder struct{ left int }
+
+func (*stallingEmbedder) Model() string { return "bge-m3" }
+
+func (e *stallingEmbedder) Embed(_ context.Context, texts []string, _ embed.Kind) ([][]float32, error) {
+	var out [][]float32
+	for range texts {
+		if e.left == 0 {
+			return out, embed.ErrUnavailable
+		}
+		e.left--
+		out = append(out, []float32{1, 0, 0})
+	}
+	return out, nil
+}
+
+// An input embedded only in part gets no vectors, and neither does one after it:
+// the leading chunks of the long one are not the short one's.
+func TestEmbedInputsNeverGivesAnInputTheChunksOfAnother(t *testing.T) {
+	s := newSvc(t)
+	s.SetEmbedder(&stallingEmbedder{left: 2})
+	ins := []SaveInput{
+		{Project: "p", Title: "short", Body: "one chunk"},
+		{Project: "p", Title: "long", Body: strings.Repeat("word ", 1000)},
+		{Project: "p", Title: "last", Body: "one chunk too"},
+	}
+	err := s.EmbedInputs(context.Background(), ins)
+	if !errors.Is(err, embed.ErrUnavailable) || !strings.Contains(err.Error(), "2 of 3 not embedded") {
+		t.Errorf("err = %v", err)
+	}
+	if ins[0].vecs == nil || ins[1].vecs != nil || ins[2].vecs != nil {
+		t.Errorf("vectors: %v %v %v, want only the first", ins[0].vecs != nil, ins[1].vecs != nil, ins[2].vecs != nil)
+	}
+}
+
+// What was embedded before the time ran out is stored and gets its hints, though
+// the context of the embedder is over by then.
+func TestFinishDeferredKeepsWhatWasEmbeddedInTime(t *testing.T) {
+	s := withEmbedder(t, &fakeEmbedder{fn: same, model: "bge-m3"})
+	old := save(t, s, SaveInput{Project: "p", Type: "learning", Title: "old", Body: "a"}).ID
+	a := save(t, s, SaveInput{Project: "p", Type: "learning", Title: "first", Body: "b", DeferEmbed: true})
+	b := save(t, s, SaveInput{Project: "p", Type: "learning", Title: "second", Body: "c", DeferEmbed: true})
+	ctx, cancel := context.WithCancel(context.Background())
+	s.SetEmbedder(cancelling{&stallingEmbedder{left: 1}, cancel})
+	if err := s.FinishDeferred(ctx, []*SaveResult{&a, &b}); !errors.Is(err, embed.ErrUnavailable) {
+		t.Errorf("err = %v, want ErrUnavailable", err)
+	}
+	var ids []int64
+	rows, err := s.db.SQL().Query(`select memory_id from vectors order by memory_id`)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer rows.Close()
+	for rows.Next() {
+		var id int64
+		rows.Scan(&id)
+		ids = append(ids, id)
+	}
+	if len(ids) != 2 || ids[1] != a.ID {
+		t.Errorf("vectors of %v, want #%d and #%d", ids, old, a.ID)
+	}
+	if a.Hint == nil || a.Hint.ID != old || b.Hint != nil {
+		t.Errorf("hints: first %+v, second %+v, want #%d and none", a.Hint, b.Hint, old)
+	}
+}
+
+// cancelling ends the context of the call once the embedder has answered.
+type cancelling struct {
+	*stallingEmbedder
+	cancel context.CancelFunc
+}
+
+func (c cancelling) Embed(ctx context.Context, texts []string, kind embed.Kind) ([][]float32, error) {
+	defer c.cancel()
+	return c.stallingEmbedder.Embed(ctx, texts, kind)
+}

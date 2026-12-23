@@ -64,6 +64,12 @@ Without it memorycard still works, with keyword search only.
 ollama pull bge-m3
 ```
 
+ollama unloads a model after 5 minutes without use, and the next search waits
+for it to load: about 1.6 s instead of 0.13 s on a CPU-only machine. To keep it
+longer, set `OLLAMA_KEEP_ALIVE` in the environment of the ollama server, for
+example to `30m`. The cost is memory: `bge-m3` holds about 1.1 GB while loaded.
+A search waits at most 15 seconds for its embedding, then answers by keywords.
+
 ## Try it
 
 ```sh
@@ -422,6 +428,18 @@ is an error that says which to pass.
 `mem_update` with `archive` answers `unchanged` when the memory was already in
 that state, or is superseded.
 
+A document stored in parts is retired whole: `supersedes` or `archive` with the
+id of any part acts on all of them, restoring included, and the answer lists
+them (`superseded as one document: #12 #13 #14`). One part cannot be archived
+alone. The parts are found by title, part number and topic key; when one is
+missing or two memories claim the same one, only the memory named changes and a
+warning says why. Parts left over from a longer version are not restored.
+
+Case and white space do not count when looking for a duplicate. They do in a
+save under a `topic_key` that exists and in a `mem_update`: a text that differs
+only in them updates the memory, with a version. Only a difference in the white
+space at the end of a line answers `unchanged`.
+
 `capture` skips items shorter than 60 characters and items with a probe marker
 (a word ending in "probe" followed by digits, such as `codexprobe1730`). With
 an embedder it also skips an item that an active memory of the project, of any
@@ -436,10 +454,12 @@ text is kept in the usage log (tool `capture`), its only copy, which
 instead. The
 title is the item's first sentence, cut at 100 characters on a word boundary.
 The items, every chunk included, are embedded together before they are saved,
-in requests of at most 16 texts, waiting at most 10 seconds; if that fails,
-none is skipped as a near-duplicate, and what cannot be embedded stays pending
-until a later catch-up or `memorycard embed`. Each item then gets the same hints
-a single save gives, compared only with memories saved before it. A last line
+waiting at most 10 seconds. When the time runs out or the embedder fails, the
+items embedded before that are treated as usual; the rest are saved without the
+near-duplicate check and tried once more in the time left. Those still without
+an embedding get no hints and stay pending until a later catch-up or
+`memorycard embed`. A warning says how many missed the check. The others get the same hints a
+single save gives, compared only with memories saved before them. A last line
 reports the counts: `captured: 3 saved, 2 skipped (1 too short, 1 duplicate)`.
 
 In a block that starts with a bullet, each bullet indented no more than the
@@ -505,9 +525,15 @@ ignored. Only a bad `--from` or a missing verb exits 2.
   project. `MEMORYCARD_PROJECT` still wins.
 - Secrets are replaced by `[REDACTED]` on `session ingest` and `session
   backfill` only: values of
-  KEY/PASSWORD/SECRET/TOKEN assignments, `Bearer` tokens, `ghp_`/`gho_`/
-  `github_pat_`, `sk-` and AWS `AKIA` keys, JWTs, PEM blocks and `user:pass@`
-  in URLs.
+  KEY/PASSWORD/SECRET/TOKEN assignments (`NAME=value`), `Bearer` tokens, the
+  tokens of GitHub, GitLab, Slack, Stripe and Google, `sk-` and AWS `AKIA` keys,
+  JWTs, PEM blocks and `user:pass@` in URLs. So is `name: value` on one line, in
+  any case, when the name ends in `password`, `passwd`, `secret`, `key` or
+  `token`: one word, or the rest of the line for a password. In doubt it is
+  redacted, so ordinary text such as `topic key: x` goes too; a plain number is
+  kept in `NAME=value` (`max_tokens=4096`) unless the name says password or
+  secret. A private-key header with no end takes only the lines that look like a
+  key.
 - The memory is saved first, then its first window (title and first 1500
   characters) is embedded, so a search by meaning can return it. The command
   waits at most 10 s for the embedder. With the embedder off, down or slower

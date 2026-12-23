@@ -157,9 +157,9 @@ func skipReason(item string) string {
 // the same Save every other command uses, so redaction, caps and dedup by
 // content are the save's own. Short items and probe markers are skipped. The
 // items are embedded together before they are saved, so that one an active
-// memory of the project already says is skipped, named and logged; without an
-// embedder, or when it fails or takes longer than captureEmbedTimeout, only
-// identical content is skipped. An item
+// memory of the project already says is skipped, named and logged. An item with
+// no vector, because there is no embedder, it failed or captureEmbedTimeout ran
+// out, is skipped only when its content is identical. An item
 // Save rejects is named on stderr and the ones after it are still saved; the
 // exit code is then 1. A last line counts what was saved, skipped, and why,
 // and what failed. In what is left of that time it

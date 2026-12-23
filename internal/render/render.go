@@ -77,6 +77,13 @@ func Save(r memory.SaveResult) string {
 		}
 		b.WriteString("\n")
 	}
+	if len(r.Whole) > 0 {
+		fmt.Fprintf(&b, "%s as one document:", r.WholeDone)
+		for _, id := range r.Whole {
+			fmt.Fprintf(&b, " #%d", id)
+		}
+		b.WriteString("\n")
+	}
 	for _, w := range r.Warnings {
 		fmt.Fprintf(&b, "warning: %s\n", w)
 	}

@@ -39,7 +39,8 @@ commands:
                            skips embedding; run embed to index it later;
                            repeating a superseded memory stores nothing and
                            names what replaced it: pass that id as --supersedes
-                           to go back to the earlier content
+                           to go back to the earlier content; --supersedes
+                           with any part of a document retires all its parts
   search [--type X] [--k N] [--titles] [--all] [--project P]
          [--since YYYY-MM-DD] [--until YYYY-MM-DD] <query>
                            find memories by meaning; --all includes superseded
@@ -752,7 +753,7 @@ func (a *app) embed(ctx context.Context, svc *memory.Service, emb embed.Embedder
 		return a.fail(errors.New("the embedder is off (MEMORYCARD_EMBED=off)"))
 	}
 	fs := a.flags("embed")
-	limit := fs.Int("limit", 8, "memories per embedder request (large notes time out in bigger batches)")
+	limit := fs.Int("limit", 8, "memories per batch; ollama gets one text per request whatever the limit")
 	sendStored := fs.Bool("send-stored", false, "also embed what is left out: memories held back from a hosted provider, and vectors of another model that are kept")
 	if fs.Parse(args) != nil {
 		return 2
