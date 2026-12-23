@@ -21,7 +21,7 @@ The units change different code and none uses another. U2 and U4 both edit `save
 ### U1. A search does not wait behind a batch
 
 - The ollama embedder sends one text per request, whatever the caller passes. Hosted providers keep their batches.
-- A query to ollama has 15 seconds; after that the search answers in lexical mode and says so, as it does today when ollama is down. A document keeps the 60 s it has, now for each text.
+- A query to ollama has 15 seconds; after that the search answers in lexical mode and says so, as it does today when ollama is down. A document keeps the 60 s it has, now for each text, so with a slow ollama the save of a very long memory may wait longer than before.
 - A `capture` that runs out of its 10 s keeps the vectors it has: those learnings are checked against the store and found by meaning, and the rest stay pending. ([wait-and-leftovers-5](decisions.md))
 - `README.md` explains `OLLAMA_KEEP_ALIVE`: what a cold model costs a search, and the RAM a longer time takes.
 

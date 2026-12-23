@@ -208,11 +208,14 @@ func (s *Service) embedMemories(ctx context.Context, ids []int64, firstOnly bool
 	// Every chunk of every memory goes in requests of at most
 	// CaptureEmbedBatch texts, so a block of long items stays well inside
 	// the embedder's request timeout.
-	vecs, err := s.embedAll(ctx, texts, CaptureEmbedBatch)
-	if err != nil {
-		return 0, err
-	}
+	vecs, failed := s.embedAll(ctx, texts, CaptureEmbedBatch)
+	// The time of ctx is the embedder's: what it answered is stored even when
+	// that time is over.
+	ctx = context.WithoutCancel(ctx)
 	for i, id := range pending {
+		if len(vecs) < chunks[i] {
+			return i, failed
+		}
 		mine := vecs[:chunks[i]]
 		vecs = vecs[chunks[i]:]
 		if firstOnly {
@@ -224,7 +227,7 @@ func (s *Service) embedMemories(ctx context.Context, ids []int64, firstOnly bool
 			return i, err
 		}
 	}
-	return len(pending), nil
+	return len(pending), failed
 }
 
 // FinishDeferred completes saves made with DeferEmbed, in their order: it
@@ -232,8 +235,9 @@ func (s *Service) embedMemories(ctx context.Context, ids []int64, firstOnly bool
 // result's duplicate hint and neighbours the way Save does. Each save sees the
 // memories saved before it, never the later ones of the same batch, so the
 // hints match what saving them one by one would have given. Duplicate and
-// unchanged results get nothing. On an embedder error nothing is stored, no
-// hint is set, and the memories stay pending for EmbedPending.
+// unchanged results get nothing. On an embedder error the memories embedded
+// before it keep their vectors and get their hints; the rest get none and stay
+// pending for EmbedPending.
 func (s *Service) FinishDeferred(ctx context.Context, res []*SaveResult) error {
 	if s.embedder == nil {
 		return nil
@@ -242,9 +246,8 @@ func (s *Service) FinishDeferred(ctx context.Context, res []*SaveResult) error {
 	for _, r := range res {
 		ids = append(ids, written(r)...)
 	}
-	if _, err := s.EmbedMemories(ctx, ids); err != nil {
-		return err
-	}
+	_, failed := s.EmbedMemories(ctx, ids)
+	ctx = context.WithoutCancel(ctx) // the lookups are not the embedder's time
 	// later holds the ids written by the current save and every save after it.
 	later := map[int64]bool{}
 	for _, id := range ids {
@@ -259,7 +262,7 @@ func (s *Service) FinishDeferred(ctx context.Context, res []*SaveResult) error {
 			delete(later, id)
 		}
 	}
-	return nil
+	return failed
 }
 
 // written returns the ids a save wrote text to: all its parts, or its id.

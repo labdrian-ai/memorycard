@@ -442,10 +442,11 @@ text is kept in the usage log (tool `capture`), its only copy, which
 instead. The
 title is the item's first sentence, cut at 100 characters on a word boundary.
 The items, every chunk included, are embedded together before they are saved,
-in requests of at most 16 texts, waiting at most 10 seconds; if that fails,
-none is skipped as a near-duplicate, and what cannot be embedded stays pending
-until a later catch-up or `memorycard embed`. Each item then gets the same hints
-a single save gives, compared only with memories saved before it. A last line
+waiting at most 10 seconds. When the time runs out or the embedder fails, the
+items embedded before that are treated as usual; the rest are saved without the
+near-duplicate check or hints and stay pending until a later catch-up or
+`memorycard embed`, and a warning says how many. Each item then gets the same
+hints a single save gives, compared only with memories saved before it. A last line
 reports the counts: `captured: 3 saved, 2 skipped (1 too short, 1 duplicate)`.
 
 In a block that starts with a bullet, each bullet indented no more than the

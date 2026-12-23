@@ -54,11 +54,11 @@ func TestOllamaFailureInTheMiddleKeepsTheFirstOnes(t *testing.T) {
 			http.Error(w, "boom", http.StatusInternalServerError)
 			return
 		}
-		json.NewEncoder(w).Encode(map[string]any{"embeddings": [][]float32{{1}}})
+		json.NewEncoder(w).Encode(map[string]any{"embeddings": [][]float32{{float32(n)}}})
 	}))
 	defer srv.Close()
 	vecs, err := NewOllama(srv.URL, "m").Embed(context.Background(), []string{"a", "b", "c"}, KindDocument)
-	if !errors.Is(err, ErrUnavailable) || len(vecs) != 1 {
+	if !errors.Is(err, ErrUnavailable) || len(vecs) != 1 || vecs[0][0] != 1 {
 		t.Errorf("vecs = %v, err = %v, want the first one and ErrUnavailable", vecs, err)
 	}
 	if n != 2 {
