@@ -64,6 +64,12 @@ Without it memorycard still works, with keyword search only.
 ollama pull bge-m3
 ```
 
+ollama unloads a model after 5 minutes without use, and the next search waits
+for it to load: about 1.6 s instead of 0.13 s on a CPU-only machine. To keep it
+longer, set `OLLAMA_KEEP_ALIVE` in the environment of the ollama server, for
+example to `30m`. The cost is memory: `bge-m3` holds about 1.1 GB while loaded.
+A search waits at most 15 seconds for its embedding, then answers by keywords.
+
 ## Try it
 
 ```sh

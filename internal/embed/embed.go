@@ -24,6 +24,7 @@ var ErrUnavailable = errors.New("embedder unavailable")
 type Embedder interface {
 	// Model identifies the model; stored vectors are only comparable within a model.
 	Model() string
+	// Embed may return the vectors of the first texts beside an error.
 	Embed(ctx context.Context, texts []string, kind Kind) ([][]float32, error)
 }
 

@@ -1,6 +1,6 @@
 # wait-and-leftovers
 
-Status: Accepted on 2026-12-23 ([wait-and-leftovers-4](decisions.md)); next, U1. Branch: `feat/wait-and-leftovers`.
+Status: Accepted on 2026-12-23 ([wait-and-leftovers-4](decisions.md)); U1 is built; next, U3. Branch: `feat/wait-and-leftovers`.
 
 Delivery: one branch and one pull request per work.
 
@@ -22,6 +22,7 @@ The units change different code and none uses another. U2 and U4 both edit `save
 
 - The ollama embedder sends one text per request, whatever the caller passes. Hosted providers keep their batches.
 - A query to ollama has 15 seconds; after that the search answers in lexical mode and says so, as it does today when ollama is down. A document keeps the 60 s it has, now for each text.
+- A `capture` that runs out of its 10 s keeps the vectors it has: those learnings are checked against the store and found by meaning, and the rest stay pending. ([wait-and-leftovers-5](decisions.md))
 - `README.md` explains `OLLAMA_KEEP_ALIVE`: what a cold model costs a search, and the RAM a longer time takes.
 
 Measured in the review: a search issued during an 8-text request took 14.6 s, and 1.4 s with the same texts sent one by one, in the same total time (one run each). In use, 3 of 87 searches took over 5 s, the longest 48.6 s.
@@ -32,7 +33,7 @@ Check:
 
 - With a fake server: one text per request with the order kept, a failure in the middle, and the limit of a query and not of a document.
 - With ollama, on a store copy, 5 searches during `embed` before and after: every one after answers by meaning, and their median is under 3 s. One search with the model unloaded answers by meaning.
-- `capture` of 8 learnings while `embed` runs: all 8 get a vector, with no warning of a skipped near-duplicate check or a pending embedding. If it does not hold, the owner sees the numbers before the unit goes on.
+- `capture` of 8 learnings: idle, all 8 get a vector; while `embed` runs, the ones embedded within its 10 s keep theirs.
 
 ### U2. A document in parts is one document
 

@@ -24,8 +24,9 @@ func (e *nearDuplicate) Error() string { return fmt.Sprintf("near-duplicate of #
 // first (SkipNearDuplicate). The texts are the ones Save would store, so
 // <private> blocks never reach the embedder. An input Save would reject or
 // split into parts is left as it is, and so is, with a hosted embedder, one whose
-// Save would create nothing: its memory may be held (see held.go). On error no input is changed. Without an
-// embedder it does nothing.
+// Save would create nothing: its memory may be held (see held.go). On an error the inputs embedded before it
+// keep their vectors, and the error says how many have none. Without an embedder
+// it does nothing.
 func (s *Service) EmbedInputs(ctx context.Context, ins []SaveInput) error {
 	if s.embedder == nil {
 		return nil
@@ -52,14 +53,21 @@ func (s *Service) EmbedInputs(ctx context.Context, ins []SaveInput) error {
 		return nil
 	}
 	vecs, err := s.embedAll(ctx, texts, CaptureEmbedBatch)
-	if err != nil {
-		return err
-	}
+	all, left := 0, 0
 	for i, n := range counts {
-		if n > 0 {
-			chunks := vecs[:n]
-			ins[i].vecs, vecs = &chunks, vecs[n:]
+		if n == 0 {
+			continue
 		}
+		all++
+		if left > 0 || len(vecs) < n {
+			left++
+			continue
+		}
+		chunks := vecs[:n]
+		ins[i].vecs, vecs = &chunks, vecs[n:]
+	}
+	if err != nil {
+		return fmt.Errorf("%d of %d not embedded: %w", left, all, err)
 	}
 	return nil
 }
