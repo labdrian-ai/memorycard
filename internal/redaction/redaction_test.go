@@ -79,6 +79,47 @@ func TestRedact(t *testing.T) {
 		"token with digit": {"token=4096a", "token=[REDACTED]"},
 		"assignment":       {"export GH_TOKEN=tok123456789 end", "export GH_TOKEN=[REDACTED] end"},
 
+		// One rule must not take what another needs to see the credential.
+		"private after a name":       {"token: <private>my secret thing</private> z", "token: [REDACTED] z"},
+		"private over lines":         {"password: <private>line one\nline two</private>\nz", "password: [REDACTED]\nz"},
+		"assignment after a name":    {"Missing secret: DB_PASSWORD = hunter2 z", "Missing secret: [REDACTED] = [REDACTED] z"},
+		"assignment under a heading": {"SECRETS:\nDB_PASSWORD = hunter2", "SECRETS:\n[REDACTED] = [REDACTED]"},
+		"password under a heading":   {"SECRETS:\npassword: hunter2", "SECRETS:\n[REDACTED] [REDACTED]"},
+		"key under a heading":        {"SECRETS:\napi_key: abcd", "SECRETS:\n[REDACTED] [REDACTED]"},
+		"value that holds a word":    {"DB_PASSWORD=supersecret: then", "DB_PASSWORD=[REDACTED] [REDACTED]"},
+		"an error, not a name":       {"KeyError: 'abcd' and keys: `a b`", "KeyError: 'abcd' and keys: `a b`"},
+		"name after a name":          {"secret: token: abcd z", "secret: [REDACTED] [REDACTED] z"},
+		"name, value below":          {"token: API_KEY:\nabcd1234", "token: [REDACTED]\n[REDACTED]"},
+		"password, then a name":      {"password: x, GH_TOKEN:\nabcd1234", "password: [REDACTED]\n[REDACTED]"},
+		"name after an assignment":   {"token = secret: abcd z", "token = [REDACTED] [REDACTED] z"},
+		"password in an assignment":  {"key = password: hunter2", "key = [REDACTED] [REDACTED]"},
+		"two in a line of JSON":      {`{"password": "x y", "db_password": 12345678}`, `{"password": "[REDACTED]", "db_password": [REDACTED]`},
+		"quoted, then not":           {`"password": "x", admin password: hunter2`, `"password": "[REDACTED]", admin password: [REDACTED]`},
+
+		// More spellings of a name and its value.
+		"acronym":           {"HFToken: abcd SSHKey: abcd", "HFToken: [REDACTED] SSHKey: [REDACTED]"},
+		"glued":             {"githubtoken: abcd masterkey: abcd", "githubtoken: [REDACTED] masterkey: [REDACTED]"},
+		"escaped JSON":      {`{\"password\":\"hunter2\",\"user\":\"bob\"}`, `{\"password\":\"[REDACTED]\",\"user\":\"bob\"}`},
+		"escaped, a number": {`{\"api_key\":1234}`, `{\"api_key\":[REDACTED]`},
+		"short assignment":  {`token := "abcd"`, `token := "[REDACTED]"`},
+		"typed":             {`apiKey: string = "abcd"`, `apiKey: [REDACTED] = "[REDACTED]"`},
+		"single quotes":     {"secret: 'two words' z", "secret: '[REDACTED]' z"},
+		"backticks":         {"secret: `two words` z", "secret: `[REDACTED]` z"},
+		"only symbols":      {"client_secret: !@#$%^&*", "client_secret: [REDACTED]"},
+		"YAML block":        {"token: |\n  x", "token: |\n  x"},
+
+		// A key with no end, as tools and code print it.
+		"no end, numbered":      {"1\t" + head + "\n2\t" + b64a + "\n3\t" + b64b + "\n4\tand prose", "1\t[REDACTED]\n4\tand prose"},
+		"no end, arrows":        {head + "\n  2→" + b64a + "\n  3→" + b64b, "[REDACTED]"},
+		"no end, diff":          {"-" + head + "\n-" + b64a + "\n-" + b64b + "\n+removed it", "-[REDACTED]\n+removed it"},
+		"no end, comments":      {"# " + head + "\n# " + b64a + "\n// " + b64b + "\n# and prose", "# [REDACTED]\n# and prose"},
+		"no end, concatenated":  {`"` + head + `\n" +` + "\n" + `"` + b64a + `\n" +` + "\n" + `"` + b64b + `\n"` + "\nreturn k", `"[REDACTED]\n"` + "\nreturn k"},
+		"no end, elided":        {head + "\nMIIEow...\n" + b64b + "\nand prose", "[REDACTED]\nand prose"},
+		"no end, short tail":    {head + " " + b64a + " x9Qk= and prose", "[REDACTED] and prose"},
+		"no end, tail in ticks": {"`" + head + "\n" + b64a + "\nx9Qk` and prose", "`[REDACTED]` and prose"},
+		"no end, then a name":   {head + "\n" + b64a + "\napiKey=\"abcd\" z", "[REDACTED]\"[REDACTED]\" z"},
+		"no end, cut title":     {"key " + head + " MIIBOg", "key [REDACTED]"},
+
 		"plain text": {"nothing to hide here: 1, 2 and 3.", "nothing to hide here: 1, 2 and 3."},
 	} {
 		t.Run(name, func(t *testing.T) {
