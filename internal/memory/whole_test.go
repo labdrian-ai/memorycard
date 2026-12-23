@@ -226,3 +226,93 @@ func TestGoingBackWithDocumentsInParts(t *testing.T) {
 		}
 	}
 }
+
+// Naming a part left over from when the document was longer never reaches the
+// memory the document is now.
+func TestALeftoverPartDoesNotStandForTheDocument(t *testing.T) {
+	for _, n := range []int{20, 0} { // two parts, and one memory
+		s := newSvc(t)
+		ids := doc(t, s, "Design", "doc", "a")
+		text, live := "short now", ids[:1]
+		if n > 0 {
+			text, live = paragraphs(n, "a"), ids[:2]
+		}
+		save(t, s, SaveInput{Project: "p", Title: "Design", Body: text, TopicKey: "doc"})
+
+		setArchived(t, s, ids[2], true)
+		wantAll(t, s, live, "active")
+		setArchived(t, s, ids[2], false)
+		setArchived(t, s, ids[2], true)
+		wantAll(t, s, live, "active")
+		save(t, s, SaveInput{Project: "p", Title: "Other", Body: "x", Supersedes: ids[2]})
+		wantAll(t, s, live, "active")
+
+		setArchived(t, s, ids[0], true)
+		left := parts(t, s, `id not in (?, ?, ?) or status = 'active'`, ids[0], ids[1], ids[2])
+		if len(left) != 1 || left[0].title != "Other" {
+			t.Errorf("n=%d: active after archiving the document: %+v", n, left)
+		}
+	}
+}
+
+// revised saves a document and a new version of it that keeps parts 2 and 3.
+func revised(t *testing.T, s *Service, key string) (old, now []int64) {
+	t.Helper()
+	old = doc(t, s, "Design", "", "a")
+	r := save(t, s, SaveInput{Project: "p", Title: "Design", TopicKey: key, Supersedes: old[0],
+		Body: strings.Replace(paragraphs(30, "a"), "paragraph 000", "paragraph new", 1)})
+	if r.ID == old[0] || !slices.Equal(r.Parts[1:], old[1:]) {
+		t.Fatalf("result %+v, want a new part 1 beside %v", r, old[1:])
+	}
+	return old, r.Parts
+}
+
+func TestAVersionThatReusesPartsIsOneDocument(t *testing.T) {
+	for _, key := range []string{"", "doc"} {
+		for i := range 3 {
+			s := newSvc(t)
+			old, now := revised(t, s, key)
+			r := setArchived(t, s, now[i], true)
+			slices.Sort(r.Whole)
+			want := slices.Sorted(slices.Values(now))
+			if !slices.Equal(r.Whole, want) || len(r.Warnings) != 0 {
+				t.Errorf("key=%q part %d: %+v, want all of %v", key, i+1, r, want)
+			}
+			wantAll(t, s, now, "archived")
+			wantStatus(t, s, old[0], "superseded")
+		}
+
+		// The part the revision replaced stands for the old version only.
+		s := newSvc(t)
+		old, now := revised(t, s, key)
+		if r := setArchived(t, s, old[0], true); r.Action != ActionUnchanged {
+			t.Errorf("key=%q: archiving the replaced part: %+v, want unchanged", key, r)
+		}
+		wantAll(t, s, now, "active")
+		save(t, s, SaveInput{Project: "p", Title: "Other", Body: "x", Supersedes: old[0]})
+		wantAll(t, s, now, "active")
+	}
+}
+
+func TestRestoringAfterTheTitleWasEdited(t *testing.T) {
+	ctx := context.Background()
+	no, title := false, "Better"
+	s := newSvc(t)
+	ids := doc(t, s, "Design", "doc", "a")
+	setArchived(t, s, ids[1], true)
+	r, err := s.Update(ctx, ids[0], UpdateInput{Title: &title, Archive: &no})
+	if err != nil || !slices.Equal(r.Whole, ids) {
+		t.Errorf("result %+v, err %v, want all of %v", r, err, ids)
+	}
+	wantAll(t, s, ids, "active")
+}
+
+// The answer names what changed when it was another part than the named one.
+func TestTheAnswerNamesTheOnlyOtherPart(t *testing.T) {
+	s := newSvc(t)
+	ids := save(t, s, SaveInput{Project: "p", Title: "Design", Body: paragraphs(20, "a"), TopicKey: "doc"}).Parts
+	leavePart(t, s, ids[1], "archived")
+	if r := setArchived(t, s, ids[1], true); !slices.Equal(r.Whole, ids[:1]) {
+		t.Errorf("result %+v, want #%d listed", r, ids[0])
+	}
+}

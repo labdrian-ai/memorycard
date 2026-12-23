@@ -124,7 +124,8 @@ type SaveResult struct {
 	// ReplacementGone is set when the memory of ReplacedBy is not active either.
 	ReplacementGone bool
 	// Whole holds the ids of a document in parts that were superseded, archived or
-	// restored together (WholeDone says which), when they were more than one.
+	// restored together (WholeDone says which), when they were more than the memory
+	// named.
 	Whole     []int64
 	WholeDone string
 }

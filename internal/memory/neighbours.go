@@ -98,8 +98,9 @@ func (s *Service) neighbours(ctx context.Context, in SaveInput, ids []int64, res
 // model, in one embedder call, and returns how many it embedded. Saves made
 // with DeferEmbed use it to share one batch. It leaves out the memories with a
 // protected vector of another model, and with a hosted embedder the ones held
-// back (see held.go). On error nothing is stored and
-// the memories stay pending for EmbedPending.
+// back (see held.go). On an error the memories
+// embedded before it are stored and counted; the rest stay pending for
+// EmbedPending.
 func (s *Service) EmbedMemories(ctx context.Context, ids []int64) (int, error) {
 	return s.embedMemories(ctx, ids, false)
 }

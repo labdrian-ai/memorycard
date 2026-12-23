@@ -40,7 +40,7 @@ Check:
 - A document is the set of memories of one project and scope whose titles, now or in the version history, are the same but for `(part i/N)` with the same N, and whose keys derive from one base key, moved keys of the importer included. The base key and N come from the named part, whichever it is. Without a topic key, the parts also share their creation time.
 - `supersedes` marks the named part whatever its status, as today, and every other active part, as superseded by the first part of the new memory. A memory the save wrote or reused is never marked: when the named part is one of them, the save is refused, as today.
 - `mem_update` with `archive` archives every active part, or restores every archived one. Parts left over from a longer version have another N, so they do not come back. Parts archived by hand one at a time do.
-- With N known only from the version history, restoring brings back only the parts archived at the same moment.
+- A memory whose title lost its part number is still a part when that edit kept the text; when the text changed too, the document became one memory. A new version joins the parts it kept from the version it replaced.
 - When two memories claim the same part, or a part is missing, only the named part changes and the answer says why.
 - The answer lists the ids it acted on.
 - Going back to an earlier fact ([recall-and-loss](../recall-and-loss/spec.md), U4) holds with documents in parts on either side.
@@ -56,9 +56,9 @@ Check: tests for each action from the first and from a later part; with a key, a
 - `NAME: value` is redacted in any case when the name is or ends in `password`, `passwd`, `secret`, `key` or `token`, in snake, hyphen or camel case, such as `access_token` or `apiKey`. The value has to be on the same line. After `password` and `passwd` it is the rest of the line; after the others it is the first word.
 - In `NAME=value`, a value that is only digits is let through when the name holds `key` or `token`, such as `max_tokens = 4096`; not when it holds `password` or `secret`.
 
-Measured on 2026-12-23 on a store copy: over 976 session summaries, the colon rule would redact 3 bare `key:` or `token:`, 2 compound names and no password. Over all 7,144 memories, as sent to a hosted provider, 28, 9 and 9. So the bare names need no rule of their own. Built, with both rules of names: 7 of 986 summaries of the store changed, 31 of 416 in the transcripts and 71 of 7,175 memories, nearly all an ordinary word after `topic key:` or `API key:`, or a number let through. In the review, 1 of 331 summaries had a header with no end, and no leaked credential was found.
+Measured on 2026-12-23 on a store copy: over 976 session summaries, the colon rule would redact 3 bare `key:` or `token:`, 2 compound names and no password. Over all 7,144 memories, as sent to a hosted provider, 28, 9 and 9. So the bare names need no rule of their own. Built, with both rules of names: 8 of 986 summaries of the store changed, 34 of 416 in the transcripts and 73 of 7,175 memories, nearly all an ordinary word after `topic key:` or `API key:`, or a number let through. In the review, 1 of 331 summaries had a header with no end, and no leaked credential was found.
 
-Check: a table test with texts to redact and texts to keep, every case above included; the count of what changes over the summaries and transcripts, with every change up to 50 read. The text never leaves the machine.
+Check: a table test with texts to redact and texts to keep, every case above included; the count of what changes over the summaries and transcripts, with every change up to 50 read. The text never leaves the machine. Added after the review: the old and the new code over 180,000 invented combinations, to find what only the new one lets through; 41, all a token glued to a name.
 
 ### U4. A correction of case or spacing is kept
 

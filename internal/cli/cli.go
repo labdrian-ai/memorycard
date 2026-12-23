@@ -39,7 +39,8 @@ commands:
                            skips embedding; run embed to index it later;
                            repeating a superseded memory stores nothing and
                            names what replaced it: pass that id as --supersedes
-                           to go back to the earlier content
+                           to go back to the earlier content; --supersedes
+                           with any part of a document retires all its parts
   search [--type X] [--k N] [--titles] [--all] [--project P]
          [--since YYYY-MM-DD] [--until YYYY-MM-DD] <query>
                            find memories by meaning; --all includes superseded
