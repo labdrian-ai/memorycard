@@ -865,7 +865,8 @@ accepted; the run reports how often the current answer ranks above them.
 
 `-digest p1,p2` reports, per project, the share of `memorycard context` lines
 that are session summaries, further parts of a document already listed, or
-titles cut with "...". It needs neither a gold set nor the embedder.
+titles cut with "...", and the share that are learnings. It needs neither a
+gold set nor the embedder.
 
 ## Development
 

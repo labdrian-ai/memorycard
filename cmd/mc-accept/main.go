@@ -36,7 +36,7 @@ func run(args []string, out, errOut io.Writer, getenv func(string) string) int {
 	golds := fs.String("gold", "", "comma-separated gold directories (queries.tsv [+ relevant.tsv] [+ outdated.tsv]); keys are Engram ids or mc:<memorycard id>")
 	includeOld := fs.Bool("include-old", true, "let superseded and archived memories compete, as the lab index did (false = active only, what agents see)")
 	project := fs.String("project", "", "search scope: empty = all projects (default), "+accept.ProjectTarget+" = the project of each question's answer, or a project name")
-	digest := fs.String("digest", "", "comma-separated projects: report the share of their memorycard context lines that are session summaries, further parts of a listed document or cut titles")
+	digest := fs.String("digest", "", "comma-separated projects: report the share of their memorycard context lines that are session summaries, further parts of a listed document or cut titles, and the share that are learnings")
 	sim := fs.Float64("similarity", 0, "also accept memories with cosine >= this to the target (0 = off)")
 	k := fs.Int("k", 10, "results examined per query")
 	negatives := fs.String("negatives", "", "file with one off-topic question per line: prints their top-score distribution")
@@ -148,8 +148,8 @@ func run(args []string, out, errOut io.Writer, getenv func(string) string) int {
 		}
 		fmt.Fprintln(out, "== digest noise (session summaries, further parts, cut titles)")
 		for _, c := range append(cs, accept.Total(cs)) {
-			fmt.Fprintf(out, "  %-22s lines %3d  summaries %d  parts %d  cut %d  noisy %d (%.0f%%)\n",
-				c.Project, c.Lines, c.Summaries, c.Parts, c.Truncated, c.Noisy, c.Share()*100)
+			fmt.Fprintf(out, "  %-22s lines %3d  learnings %d (%.0f%%)  summaries %d  parts %d  cut %d  noisy %d (%.0f%%)\n",
+				c.Project, c.Lines, c.Learnings, c.LearningShare()*100, c.Summaries, c.Parts, c.Truncated, c.Noisy, c.Share()*100)
 		}
 	}
 	if err := integrity(ctx, out, db); err != nil {
