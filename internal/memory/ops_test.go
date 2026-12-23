@@ -305,6 +305,26 @@ func TestContextPinnedLearningsDoNotCountTowardTheCap(t *testing.T) {
 	}
 }
 
+// When the budget cuts the line that counts the capped learnings, its count
+// joins the footer: no memory goes unmentioned.
+func TestContextCountsCappedLearningsWhoseLineTheBudgetCut(t *testing.T) {
+	s := newSvc(t)
+	const learnings, notes = 6, 14
+	for i := 0; i < learnings; i++ {
+		save(t, s, SaveInput{Project: "p", Type: "learning", Title: fmt.Sprintf("learned %d", i), Body: fmt.Sprintf("l%d", i)})
+	}
+	for i := 0; i < notes; i++ {
+		save(t, s, SaveInput{Project: "p", Type: "discovery", Title: fmt.Sprintf("%s %d", strings.Repeat("long title ", 16), i), Body: fmt.Sprintf("n%d", i)})
+	}
+	d := digest(t, s, "p")
+	if strings.Contains(d.Text(), "learning") {
+		t.Fatalf("text = %q, want the budget to cut every learning", d.Text())
+	}
+	if got := len(d.Entries) + d.Omitted; got != learnings+notes {
+		t.Errorf("entries %d + omitted %d = %d, want %d", len(d.Entries), d.Omitted, got, learnings+notes)
+	}
+}
+
 func TestContextKeepsTitledArchitectureNotesUnderProject(t *testing.T) {
 	s := newSvc(t)
 	a := save(t, s, SaveInput{Project: "p", Type: "architecture", Title: "ADR-001: data in three layers", Body: "a", TopicKey: "project/app/architecture/adr-001"}).ID

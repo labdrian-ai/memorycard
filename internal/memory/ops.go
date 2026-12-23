@@ -259,7 +259,7 @@ type DigestEntry struct {
 type Digest struct {
 	Entries      []DigestEntry
 	StaleOmitted int // stale memories past the stale tier cap
-	Omitted      int // digest lines that did not fit the budget
+	Omitted      int // lines that did not fit the budget, plus the memories they count
 }
 
 // Text renders the digest, one line per entry.
@@ -358,7 +358,9 @@ func (s *Service) Context(ctx context.Context, project string, budget int) (Dige
 			n += len(staleFooter(d.StaleOmitted))
 		}
 		if used+n > budget-omittedFooterReserve {
-			d.Omitted = len(all) - i
+			for _, cut := range all[i:] {
+				d.Omitted += 1 + cut.More
+			}
 			if i < len(pinned)+len(stale) {
 				// The stale footer was cut too: its count joins the rest.
 				d.Omitted += d.StaleOmitted

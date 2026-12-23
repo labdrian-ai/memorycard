@@ -568,10 +568,11 @@ architecture note under `project/`, such as an ADR, keeps its own line): the
 newest one with `(+N more session
 summaries)` or `(+N more mirrors)`. Learnings take up to three lines, the
 newest ones, and the third ends with `(+N more learnings)` when there are more;
-a pinned learning keeps its own line and does not count. `--project` picks the
-project. A query (`--query`, or positional words) appends
-`top hits for "<query>":` with the top 5 search hits. `mem_context` takes the
-same optional `query`.
+a pinned learning keeps its own line and does not count. What the 2048 bytes
+leave out is counted at the end, `... N more (use mem_search)`, with the
+memories a cut line stood for. `--project` picks the project. A query
+(`--query`, or positional words) appends `top hits for "<query>":` with the top
+5 search hits. `mem_context` takes the same optional `query`.
 
 ### Long memories are embedded in chunks
 
