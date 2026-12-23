@@ -1,0 +1,44 @@
+{
+  "version": 1,
+  "binding": {
+    "base": "82f81ceee9b1eeb415a6576ddb889c44c07fe052",
+    "head": "9126796e70fee63d8cfddffa08706bb2453f6441",
+    "diff_sha256": "308240ba0658641e6466e93817987eb360b746d72856f327260f6b035a10b600",
+    "paths": [
+      "README.md",
+      "docs/playbook/works/recall-and-loss/spec.md",
+      "internal/cli/capture.go",
+      "internal/cli/capture_test.go"
+    ]
+  },
+  "rows": [
+    "default",
+    "readability"
+  ],
+  "reply": {
+    "candidate": {
+      "base": "82f81ceee9b1eeb415a6576ddb889c44c07fe052",
+      "head": "9126796e70fee63d8cfddffa08706bb2453f6441",
+      "diff_sha256": "308240ba0658641e6466e93817987eb360b746d72856f327260f6b035a10b600"
+    },
+    "inspection": {
+      "status": "completed",
+      "paths": [
+        "README.md",
+        "docs/playbook/works/recall-and-loss/spec.md",
+        "internal/cli/capture.go",
+        "internal/cli/capture_test.go"
+      ],
+      "reason": ""
+    },
+    "findings": [],
+    "evidence": [
+      "Inspection was by reading only; no test, build or vet was run.",
+      "reliability: traced keyLearnings in internal/cli/capture.go:64-99. A break deeper than the first item fails the new condition at line 86. The '* * *' form also matches bulletItem, but the indent test at line 90 rejects it, so it opens no item. It is then appended to the open item at line 95, or dropped when no item is open, like any other deeper text. A break before the first item (indent < 0), or no deeper than it, still closes the item as before.",
+      "reliability: by reading, the new test case at internal/cli/capture_test.go:244 fails without the condition. The old case closed the item at the first '---', which would give [\"one\"] instead of [\"one --- more * * * end\"].",
+      "resilience: plain capture (internal/cli/capture.go:181) and the hook form (internal/cli/capture_from.go:120) both call keyLearnings, so both get the new condition.",
+      "readability: compared README.md:445-454, spec.md lines 34 and 68 and the keyLearnings comment with the parser, redaction.PrivateMultiline, skipReason and the existing tests. The statements about deeper breaks, multi-line private blocks skipped as too short, and tags mentioned apart match the code.",
+      "Joining the text after a deeper break to its item, and the hiding of text between separated private tags, were treated as the recorded choices named in the prompt and not reported."
+    ]
+  }
+}

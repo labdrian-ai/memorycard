@@ -1,0 +1,87 @@
+{
+  "version": 1,
+  "binding": {
+    "base": "9126796e70fee63d8cfddffa08706bb2453f6441",
+    "head": "8ff465857be3cf6faab08581031f73ef7e7e3cd7",
+    "diff_sha256": "05fbb367cef07c3dc9fd53b3d78aea767e235898d3ff52d9899f37628fb1a720",
+    "paths": [
+      "internal/memory/goback_test.go",
+      "internal/memory/save.go"
+    ]
+  },
+  "rows": [
+    "default",
+    "readability"
+  ],
+  "reply": {
+    "candidate": {
+      "base": "9126796e70fee63d8cfddffa08706bb2453f6441",
+      "head": "8ff465857be3cf6faab08581031f73ef7e7e3cd7",
+      "diff_sha256": "05fbb367cef07c3dc9fd53b3d78aea767e235898d3ff52d9899f37628fb1a720"
+    },
+    "inspection": {
+      "status": "completed",
+      "paths": [
+        "internal/memory/goback_test.go",
+        "internal/memory/save.go"
+      ],
+      "reason": ""
+    },
+    "findings": [
+      {
+        "id": "F1",
+        "location": "internal/memory/save.go:206-210",
+        "severity": "WARNING",
+        "claim": "A go-back can be rejected with an id that does not work, and then no value of supersedes is accepted. This happens when the superseded copy's replacement is the archived copy that this same save restores. write() restores the archived copy (same) and also returns old. checkGoBack then runs after the restore, sees that copy as active and different from the target, and says to pass its id. Passing that id fails at line 202 with ErrSupersedeTarget, because it equals ids[0]. Sequence: (1) save A without a key (#1) and archive it; (2) save A with key x, which creates #2; (3) unarchive #1; (4) save A without a key and supersedes=2, which answers duplicate of #1 and marks #2 superseded by #1; (5) archive #1; (6) save A without a key and supersedes=<other active memory>. Step 6 fails with 'pass supersedes=1', supersedes=1 fails with 'must name an existing memory of the same project', and supersedes=2 fails like step 6. Base accepted step 6: its checkGoBack ran before the writes and returned nil when an archived copy existed, so #1 was restored and the target superseded. The transaction rolls back, so nothing is corrupted, but the only way out is mem_update archive=false. A replacement that is one of the ids this save wrote should not count as staying active beside the content. No test covers it.",
+        "evidence_class": "deterministic",
+        "causal_disposition": "introduced",
+        "proof_refs": [
+          "internal/memory/save.go:437-439 restores same and returns old",
+          "internal/memory/save.go:515-526 isActive(by) is read after that restore and names by in the error",
+          "internal/memory/save.go:202-204 rejects Supersedes == ids[i]",
+          ".candidate.diff:111-115 removed check that ran before the writes",
+          ".candidate.diff:287-293 removed early return for a live or archived copy"
+        ]
+      },
+      {
+        "id": "F2",
+        "location": "internal/memory/save.go:391",
+        "severity": "WARNING",
+        "claim": "A keyed save with a wrong supersedes is now accepted while the memory that replaced the content stays active, with no error or warning. When the topic key belongs to an active or archived memory D with other text, write() returns ActionUpdated with old=0, so the piece counts as fresh and checkGoBack is skipped. That is safe only when D is itself the replacement, which is the only case the new test covers. Sequence: A (no key) is superseded by B; D is active under key k; 'other' is active. Saving A's content with key k and supersedes=other rewrites D to A's content, retires 'other' and leaves B active beside A. Base rejected this save and named B. The spec (U4) and the README say any id other than the active replacement is an error. The gap recorded as left open covers only keyed saves without supersedes.",
+        "evidence_class": "deterministic",
+        "causal_disposition": "introduced",
+        "proof_refs": [
+          "internal/memory/save.go:370-391 the key branch returns old=0 without looking at superseded copies of the new content",
+          "internal/memory/save.go:186-210 old==0 with ActionUpdated sets fresh, which skips checkGoBack",
+          ".candidate.diff:284-302 removed check that looked up superseded copies by content hash whatever the key",
+          "docs/playbook/works/recall-and-loss/spec.md:49",
+          "README.md:419-421",
+          "internal/memory/goback_test.go:357-367 covers only D == B"
+        ]
+      },
+      {
+        "id": "F3",
+        "location": "internal/memory/save.go:188",
+        "severity": "SUGGESTION",
+        "claim": "For a split body, an archived part under another key still hides what replaced the content, although the new test comment states the opposite rule for a single memory. Sequence: save a two-part body with key doc; B supersedes part 1; archive part 2 (key doc/part-2); save the same body without a key and supersedes=other. Part 2 finds only an archived copy of another key, so it is created with old=0 and counts as fresh ('text not stored before', which is not true here). The check is skipped and B stays active beside the restored document. Base also accepted this save, because its check returned nil at any archived copy, so the change leaves the case unfixed rather than causing it.",
+        "evidence_class": "deterministic",
+        "causal_disposition": "pre-existing",
+        "proof_refs": [
+          "internal/memory/save.go:427-453",
+          "internal/memory/save.go:173",
+          "internal/memory/save.go:206",
+          "internal/memory/goback_test.go:389-401"
+        ]
+      }
+    ],
+    "evidence": [
+      "Static reading only: no tests or commands were run (not run), so the sequences in F1 to F3 are traced through the code, not executed.",
+      "Read the full .candidate.diff, internal/memory/save.go and internal/memory/goback_test.go at head, README.md lines 390-429, and the U4 and Left sections of docs/playbook/works/recall-and-loss/spec.md.",
+      "Checked every return of write(): active duplicate, key branch (KeepExisting, restore, unchanged, updated), superseded duplicate, restored archived copy, near-duplicate, created, and the error returns.",
+      "Cursor: the rows loop either returns early, where the deferred Close runs, or reaches the end of rows.Next, which closes the cursor before restore, repeated or create run on the same transaction. No defect found.",
+      "Rollback: checkGoBack and all the error returns before Commit leave through the deferred tx.Rollback, and vectors and hints are written only after Commit. A rejected save leaves nothing behind.",
+      "Cycles, a chain with no recorded replacement, an archived end of chain and naming the repeated memory itself were traced through replacement() and checkGoBack; no defect found beyond F1.",
+      "Tests against the base code, by reading: the tests that expect ErrGoBackTarget do not compile without the new error. The key-of-the-replacement, partly superseded split body, archived copy of another key and no-recorded-replacement cases also differ in behavior from base."
+    ]
+  }
+}
