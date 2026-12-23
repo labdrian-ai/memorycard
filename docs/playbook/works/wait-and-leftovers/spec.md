@@ -1,6 +1,6 @@
 # wait-and-leftovers
 
-Status: Accepted on 2026-12-23 ([wait-and-leftovers-4](decisions.md)); U1 is built; next, U3. Branch: `feat/wait-and-leftovers`.
+Status: Accepted on 2026-12-23 ([wait-and-leftovers-4](decisions.md)); U1 and U3 are built; next, U4 and U2. Branch: `feat/wait-and-leftovers`.
 
 Delivery: one branch and one pull request per work.
 
@@ -55,7 +55,7 @@ Check: tests for each action from the first and from a later part; with a key, a
 - `NAME: value` is redacted in any case when the name is or ends in `password`, `passwd`, `secret`, `key` or `token`, in snake, hyphen or camel case, such as `access_token` or `apiKey`. The value has to be on the same line. After `password` and `passwd` it is the rest of the line; after the others it is the first word.
 - In `NAME=value`, a value that is only digits is let through when the name holds `key` or `token`, such as `max_tokens = 4096`; not when it holds `password` or `secret`.
 
-Measured on 2026-12-23 on a store copy: over 976 session summaries, the colon rule would redact 3 bare `key:` or `token:`, 2 compound names and no password. Over all 7,144 memories, as sent to a hosted provider, 28, 9 and 9. So the bare names need no rule of their own. In the review, 1 of 331 summaries had a header with no end, and no leaked credential was found.
+Measured on 2026-12-23 on a store copy: over 976 session summaries, the colon rule would redact 3 bare `key:` or `token:`, 2 compound names and no password. Over all 7,144 memories, as sent to a hosted provider, 28, 9 and 9. So the bare names need no rule of their own. Built, with both rules of names: 7 of 986 summaries of the store changed, 31 of 416 in the transcripts and 71 of 7,175 memories, nearly all an ordinary word after `topic key:` or `API key:`, or a number let through. In the review, 1 of 331 summaries had a header with no end, and no leaked credential was found.
 
 Check: a table test with texts to redact and texts to keep, every case above included; the count of what changes over the summaries and transcripts, with every change up to 50 read. The text never leaves the machine.
 

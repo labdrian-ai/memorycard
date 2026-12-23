@@ -511,9 +511,15 @@ ignored. Only a bad `--from` or a missing verb exits 2.
   project. `MEMORYCARD_PROJECT` still wins.
 - Secrets are replaced by `[REDACTED]` on `session ingest` and `session
   backfill` only: values of
-  KEY/PASSWORD/SECRET/TOKEN assignments, `Bearer` tokens, `ghp_`/`gho_`/
-  `github_pat_`, `sk-` and AWS `AKIA` keys, JWTs, PEM blocks and `user:pass@`
-  in URLs.
+  KEY/PASSWORD/SECRET/TOKEN assignments (`NAME=value`), `Bearer` tokens, the
+  tokens of GitHub, GitLab, Slack, Stripe and Google, `sk-` and AWS `AKIA` keys,
+  JWTs, PEM blocks and `user:pass@` in URLs. So is `name: value` on one line, in
+  any case, when the name ends in `password`, `passwd`, `secret`, `key` or
+  `token`: one word, or the rest of the line for a password. In doubt it is
+  redacted, so ordinary text such as `topic key: x` goes too; a plain number is
+  kept in `NAME=value` (`max_tokens=4096`) unless the name says password or
+  secret. A private-key header with no end takes only the lines that look like a
+  key.
 - The memory is saved first, then its first window (title and first 1500
   characters) is embedded, so a search by meaning can return it. The command
   waits at most 10 s for the embedder. With the embedder off, down or slower
