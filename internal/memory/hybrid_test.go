@@ -101,7 +101,9 @@ func TestHybridKeywordMatchDoesNotPassAFarBetterDenseRank(t *testing.T) {
 		c := 1.0 // the query
 		var rank int
 		if i := strings.Index(text, "Note "); i >= 0 {
-			fmt.Sscanf(text[i:], "Note %d", &rank)
+			if _, err := fmt.Sscanf(text[i:], "Note %d", &rank); err != nil {
+				t.Errorf("no rank in %q: %v", text, err)
+			}
 			c = 0.95 - 0.003*float64(rank)
 		}
 		if rank == 40 {
