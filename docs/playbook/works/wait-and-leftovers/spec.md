@@ -1,6 +1,6 @@
 # wait-and-leftovers
 
-Status: Accepted on 2026-12-23 ([wait-and-leftovers-4](decisions.md)); the four units are built and reviewed; next, the pull request. Branch: `feat/wait-and-leftovers`.
+Status: Accepted on 2026-12-23 ([wait-and-leftovers-4](decisions.md)); Branch: `feat/wait-and-leftovers`. U1 to U4 are built, reviewed and merged on 2026-12-23 in pull request [#66](https://github.com/labdrian-ai/memorycard/pull/66), for `v0.11.0`.
 
 Delivery: one branch and one pull request per work.
 
@@ -75,6 +75,7 @@ Check: tests for the save, the update, the title, space at the end of a line, a 
 - A deadline for the embedding inside `mem_save`.
 - Redacting what other save paths store ([episodic-capture-5](../episodic-capture/decisions.md)), and cleaning what is stored already.
 - Memories for subagents (issue #41).
+- A part whose title was edited and then changed five more times, since the history keeps five versions, and imported topic keys cut at 120 bytes: only the named part changes.
 
 ## Done when
 
