@@ -1,0 +1,15 @@
+{
+  "kind": "sweeper",
+  "base": "6a75e96adeb2a8555fb173abb2d99d93e1fb11aa",
+  "head": "0173dfc1d8f79578da34ec3259e1491ccf741428",
+  "diff_sha256": "23ca31230d082d116aea9893fc54caa42950644f39243585d606319fe282487a",
+  "sweep": "0173dfc1d8f7-1.sweep.json",
+  "commit": null,
+  "candidates": [
+    {
+      "candidate": "T2 errcheck .: internal/memory/save.go: unchecked error: defer rows.Close()",
+      "disposition": "live",
+      "evidence": "a deferred Close() stays unchecked by the rule of .claude/rules for **/*.go: the convention of the repository, not a finding"
+    }
+  ]
+}

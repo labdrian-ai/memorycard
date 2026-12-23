@@ -1,0 +1,46 @@
+{
+  "verdicts": [
+    {
+      "id": "F1",
+      "result": "reproduced",
+      "command": "go test ./internal/memory -run TestGoingBackNamesTheMemoryThatHoldsNow (added later on the branch)",
+      "output": "FAIL: supersedes=2: err = <nil>; B superseded by #5, want still #3",
+      "base_result": "not-run"
+    },
+    {
+      "id": "F2",
+      "result": "reproduced",
+      "command": "go test ./internal/memory -run TestGoingBackWhenTheReplacementIsArchived (added later on the branch)",
+      "output": "FAIL: the answer names the archived replacement and does not say it is archived",
+      "base_result": "not-run"
+    },
+    {
+      "id": "F3",
+      "result": "not-run",
+      "command": "",
+      "output": "suggestion, read, not run",
+      "base_result": "not-run"
+    },
+    {
+      "id": "F4",
+      "result": "not-run",
+      "command": "",
+      "output": "suggestion, read, not run",
+      "base_result": "not-run"
+    },
+    {
+      "id": "F5",
+      "result": "not-run",
+      "command": "",
+      "output": "suggestion, read, not run",
+      "base_result": "not-run"
+    },
+    {
+      "id": "F6",
+      "result": "not-run",
+      "command": "",
+      "output": "suggestion, read, not run",
+      "base_result": "not-run"
+    }
+  ]
+}

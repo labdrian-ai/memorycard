@@ -1,0 +1,39 @@
+{
+  "verdicts": [
+    {
+      "id": "F1",
+      "result": "reproduced",
+      "command": "go test ./internal/cli -run PrivateBlockOver (test added in be9a1ed, on the code of head)",
+      "output": "FAIL: 2 memories saved, the private sentence printed and found by search, for bullets and for numbers",
+      "base_result": "not-run"
+    },
+    {
+      "id": "F2",
+      "result": "reproduced",
+      "command": "go test ./internal/cli -run TestKeyLearningsBullets (cases added in be9a1ed)",
+      "output": "FAIL: got [\"one\" \"* * prose\"], want [\"one\"]",
+      "base_result": "not-run"
+    },
+    {
+      "id": "F3",
+      "result": "reproduced",
+      "command": "go test ./internal/cli -run TestKeyLearningsBullets (cases added in be9a1ed)",
+      "output": "FAIL: got [\"one\" \"two - three\"], want [\"one\" \"two\" \"three\"]",
+      "base_result": "not-run"
+    },
+    {
+      "id": "F4",
+      "result": "not-run",
+      "command": "",
+      "output": "suggestion, read and agreed, not run",
+      "base_result": "not-run"
+    },
+    {
+      "id": "F5",
+      "result": "not-run",
+      "command": "",
+      "output": "suggestion, a trade-off, not run",
+      "base_result": "not-run"
+    }
+  ]
+}
