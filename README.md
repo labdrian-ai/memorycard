@@ -407,6 +407,18 @@ To retire an outdated one, save the new memory again with `supersedes=<id>`
 hints. Session summaries get no hints. The `possible duplicate of #N` line
 (cosine ≥ 0.97 with `bge-m3`) stays as before.
 
+Saving the content of a superseded memory again stores nothing, so an outdated
+fact does not come back by being repeated. The answer names what holds now:
+
+```text
+duplicate of #3586 (nothing written)
+that content was replaced by #3772; to go back to it, save it again with supersedes=3772
+```
+
+With `supersedes`, that save stores the content as a new active memory.
+`mem_update` with `archive` answers `unchanged` when the memory was already in
+that state, or is superseded.
+
 `capture` skips items shorter than 60 characters and items with a probe marker
 (a word ending in "probe" followed by digits, such as `codexprobe1730`). With
 an embedder it also skips an item that an active memory of the project, of any

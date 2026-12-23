@@ -177,10 +177,15 @@ func (s *Service) Update(ctx context.Context, id int64, in UpdateInput) (SaveRes
 		if !*in.Archive {
 			q, args = `update memories set status = 'active' where id = ? and status = 'archived'`, []any{id}
 		}
-		if _, err := tx.ExecContext(ctx, q, args...); err != nil {
+		r, err := tx.ExecContext(ctx, q, args...)
+		if err != nil {
 			return SaveResult{}, err
 		}
-		res.Action = ActionUpdated
+		if n, err := r.RowsAffected(); err != nil {
+			return SaveResult{}, err
+		} else if n > 0 {
+			res.Action = ActionUpdated
+		}
 	}
 	if in.Reviewed {
 		if _, err := tx.ExecContext(ctx, `update memories set updated_at = ? where id = ?`, stamp, id); err != nil {

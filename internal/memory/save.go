@@ -116,6 +116,7 @@ type SaveResult struct {
 	Hint       *Hint   // set when a similar memory already exists; never blocks the write
 	Neighbours []Hint  // closest active memories of the same project and type, closest first
 	Parts      []int64 // ids of every part, in order, when the body was split
+	ReplacedBy int64   // with ActionDuplicate, what replaced the superseded memory this save repeats
 }
 
 // Save stores a memory following the write rules: redaction, size caps,
@@ -164,14 +165,23 @@ func (s *Service) Save(ctx context.Context, in SaveInput) (SaveResult, error) {
 	}
 	ids := make([]int64, len(pieces))
 	actions := make([]string, len(pieces))
+	fresh := false     // a piece holds text not stored before
+	var outdated []int // the pieces that repeat a superseded memory
 	for i, p := range pieces {
-		var restored bool
-		if ids[i], actions[i], restored, err = s.write(ctx, tx, p, contentHash(p.Title, p.Body), stamp); err != nil {
+		var restored, old bool
+		if ids[i], actions[i], restored, old, err = s.write(ctx, tx, p, contentHash(p.Title, p.Body), stamp); err != nil {
 			var near *nearDuplicate
 			if errors.As(err, &near) {
 				return SaveResult{ID: near.match.ID, Action: ActionNearDuplicate, Hint: &near.match}, nil
 			}
 			return SaveResult{}, err
+		}
+		fresh = fresh || actions[i] == ActionCreated || actions[i] == ActionUpdated
+		if old {
+			outdated = append(outdated, i)
+		}
+		if restored {
+			actions[i] = ActionUpdated
 		}
 		// A later part archived when the document shrank is restored silently:
 		// that archiving was the store's own, not the user's.
@@ -181,6 +191,24 @@ func (s *Service) Save(ctx context.Context, in SaveInput) (SaveResult, error) {
 		if in.Supersedes == ids[i] {
 			return SaveResult{}, ErrSupersedeTarget
 		}
+	}
+	if len(outdated) > 0 && !fresh {
+		// Nothing is committed, not even a part restored above.
+		res := SaveResult{ID: ids[0], Action: ActionDuplicate}
+		if len(pieces) > 1 {
+			res.Parts = ids
+		}
+		res.ReplacedBy, err = replacement(ctx, tx, ids[outdated[0]])
+		return res, err
+	}
+	// The body as a whole is new, so the parts it shares with a superseded one
+	// are stored too: without them it would have holes.
+	for _, i := range outdated {
+		p := pieces[i]
+		if ids[i], err = s.create(ctx, tx, p, contentHash(p.Title, p.Body), stamp); err != nil {
+			return SaveResult{}, err
+		}
+		actions[i] = ActionCreated
 	}
 	// Parts the previous version had beyond the new count are left over. The
 	// importer may have moved a part to "<key>/part-i~<n>" and given
@@ -202,10 +230,19 @@ func (s *Service) Save(ctx context.Context, in SaveInput) (SaveResult, error) {
 		}
 	}
 	if in.Supersedes != 0 {
-		if _, err := tx.ExecContext(ctx,
-			`update memories set status='superseded', superseded_by=?, updated_at=? where id=?`,
-			ids[0], stamp, in.Supersedes); err != nil {
+		// KeepExisting can land on a memory that stays archived. The target then
+		// stays as it is: with both out of search, neither would be found.
+		r, err := tx.ExecContext(ctx,
+			`update memories set status='superseded', superseded_by=?, updated_at=?
+			 where id=? and exists (select 1 from memories where id=? and status='active')`,
+			ids[0], stamp, in.Supersedes, ids[0])
+		if err != nil {
 			return SaveResult{}, err
+		}
+		if n, err := r.RowsAffected(); err != nil {
+			return SaveResult{}, err
+		} else if n == 0 {
+			res.Warnings = append(res.Warnings, fmt.Sprintf("#%d was not superseded: #%d is not active", in.Supersedes, ids[0]))
 		}
 	}
 	if err := tx.Commit(); err != nil {
@@ -306,8 +343,10 @@ func overallAction(actions []string) string {
 
 // write stores one piece. A save that lands on an archived memory, by topic
 // key or by identical content, restores it: the save is the newer word on that
-// memory. restored reports it.
-func (s *Service) write(ctx context.Context, tx *sql.Tx, in SaveInput, hash, stamp string) (id int64, action string, restored bool, err error) {
+// memory. restored reports it, with ActionUnchanged when the text was the same.
+// outdated reports a duplicate of a superseded memory, which only a save that
+// names Supersedes may store again.
+func (s *Service) write(ctx context.Context, tx *sql.Tx, in SaveInput, hash, stamp string) (id int64, action string, restored, outdated bool, err error) {
 	if in.TopicKey != "" {
 		var oldHash, oldTitle, oldBody, status, updated string
 		err := tx.QueryRowContext(ctx,
@@ -318,78 +357,94 @@ func (s *Service) write(ctx context.Context, tx *sql.Tx, in SaveInput, hash, sta
 		switch {
 		case err == nil:
 			if in.KeepExisting && oldHash != hash {
-				return id, ActionUnchanged, false, nil
+				return id, ActionUnchanged, false, false, nil
 			}
 			if status == "archived" {
 				if err := restore(ctx, tx, id, updated, stamp); err != nil {
-					return 0, "", false, err
+					return 0, "", false, false, err
 				}
 				restored = true
 			}
 			if oldHash == hash {
-				if restored {
-					return id, ActionUpdated, true, nil
-				}
-				return id, ActionUnchanged, false, nil
+				return id, ActionUnchanged, restored, false, nil
 			}
-			return id, ActionUpdated, restored, s.update(ctx, tx, id, oldTitle, oldBody, in, hash, stamp)
+			return id, ActionUpdated, restored, false, s.update(ctx, tx, id, oldTitle, oldBody, in, hash, stamp)
 		case !errors.Is(err, sql.ErrNoRows):
-			return 0, "", false, err
+			return 0, "", false, false, err
 		}
 	}
 
-	// Identical content: a live or superseded memory makes this a duplicate.
-	// An archived one is restored only when it is the same memory (same scope
-	// and topic key); an archived memory of another key is left alone and this
-	// save creates its own.
+	// Identical content: an active memory makes this a duplicate. Without one the
+	// newest copy decides. A superseded one makes it a duplicate too, unless the
+	// save names what it supersedes: then it goes back to that content, in a
+	// memory of its own. An archived one is restored only when it is the same
+	// memory (same scope and topic key); an archived memory of another key is
+	// left alone and this save creates its own.
 	rows, err := tx.QueryContext(ctx,
 		`select id, status, updated_at, scope, coalesce(topic_key, '') from memories
-		 where project=? and content_hash=? order by status = 'archived', id`,
+		 where project=? and content_hash=?
+		 order by status != 'active', iif(status = 'active', id, -id)`,
 		in.Project, hash)
 	if err != nil {
-		return 0, "", false, err
+		return 0, "", false, false, err
 	}
-	var same int64
+	defer rows.Close()
+	var same, old int64
 	var sameUpdated string
+	var self bool // the save supersedes the superseded memory it repeats
 	for rows.Next() {
 		var dup int64
 		var status, updated, scope, topic string
 		if err := rows.Scan(&dup, &status, &updated, &scope, &topic); err != nil {
-			_ = rows.Close()
-			return 0, "", false, err
+			return 0, "", false, false, err
 		}
-		if status != "archived" {
-			_ = rows.Close()
-			return dup, ActionDuplicate, false, nil
-		}
-		if same == 0 && scope == in.Scope && topic == in.TopicKey {
+		switch {
+		case status == "active":
+			return dup, ActionDuplicate, false, false, nil
+		case status == "superseded":
+			self = self || dup == in.Supersedes
+			if same == 0 && old == 0 {
+				old = dup
+			}
+		case same == 0 && scope == in.Scope && topic == in.TopicKey:
 			same, sameUpdated = dup, updated
 		}
 	}
 	if err := rows.Err(); err != nil {
-		_ = rows.Close()
-		return 0, "", false, err
+		return 0, "", false, false, err
 	}
-	if err := rows.Close(); err != nil {
-		return 0, "", false, err
+	if old != 0 && in.Supersedes == 0 {
+		return old, ActionDuplicate, false, true, nil
 	}
 	if same != 0 {
-		if err := restore(ctx, tx, same, sameUpdated, stamp); err != nil {
-			return 0, "", false, err
+		return same, ActionUnchanged, true, false, restore(ctx, tx, same, sameUpdated, stamp)
+	}
+	if self {
+		by, err := replacement(ctx, tx, in.Supersedes)
+		if err != nil {
+			return 0, "", false, false, err
 		}
-		return same, ActionUpdated, true, nil
+		return 0, "", false, false, fmt.Errorf("%w: #%d holds this same content and was replaced by #%d; to go back to it, pass supersedes=%d",
+			ErrSupersedeTarget, in.Supersedes, by, by)
 	}
 
-	if in.SkipNearDuplicate && in.vecs != nil {
+	// A memory often looks like the one it replaces, so naming one skips the gate.
+	if in.SkipNearDuplicate && in.vecs != nil && in.Supersedes == 0 {
 		match, err := s.repeated(ctx, tx, in)
 		if err != nil {
-			return 0, "", false, err
+			return 0, "", false, false, err
 		}
 		if match != nil {
-			return 0, "", false, &nearDuplicate{*match}
+			return 0, "", false, false, &nearDuplicate{*match}
 		}
 	}
 
+	id, err = s.create(ctx, tx, in, hash, stamp)
+	return id, ActionCreated, false, false, err
+}
+
+// create inserts one piece as a new memory.
+func (s *Service) create(ctx context.Context, tx *sql.Tx, in SaveInput, hash, stamp string) (int64, error) {
 	var topic any
 	if in.TopicKey != "" {
 		topic = in.TopicKey
@@ -399,14 +454,31 @@ func (s *Service) write(ctx context.Context, tx *sql.Tx, in SaveInput, hash, sta
 		 values (?,?,?,?,?,?,?,?,?)`,
 		in.Project, in.Scope, in.Type, in.Title, in.Body, topic, hash, stamp, stamp)
 	if err != nil {
-		return 0, "", false, err
+		return 0, err
 	}
-	if id, err = r.LastInsertId(); err != nil {
-		return 0, "", false, err
+	id, err := r.LastInsertId()
+	if err != nil {
+		return 0, err
 	}
 	// The mark goes in the transaction of the text: a hosted embedder may send
 	// what it marks, and a failed save leaves neither.
-	return id, ActionCreated, false, s.markSaved(ctx, tx, id, in)
+	return id, s.markSaved(ctx, tx, id, in)
+}
+
+// replacement returns the memory that holds in place of superseded memory id:
+// the end of its chain of replacements, or its own replacement when the chain
+// is a circle, as two memories that superseded each other left in older stores.
+func replacement(ctx context.Context, tx *sql.Tx, id int64) (int64, error) {
+	var by int64
+	err := tx.QueryRowContext(ctx,
+		`with recursive chain(id, by) as (
+		   select id, superseded_by from memories where id = ?
+		   union
+		   select m.id, m.superseded_by from chain c join memories m on m.id = c.by
+		 )
+		 select coalesce((select id from chain where by is null),
+		                 (select superseded_by from memories where id = ?), 0)`, id, id).Scan(&by)
+	return by, err
 }
 
 // restore reactivates archived memory id for a save stamped stamp, only when
