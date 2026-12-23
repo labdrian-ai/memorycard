@@ -20,6 +20,7 @@ type partOf struct {
 	key        string // the document's topic key, "" without one
 	i, n       int
 	titles     []string // the document's titles, now and in the history
+	changed    bool     // part 1, whose title and text changed: maybe one memory now
 }
 
 var (
@@ -54,16 +55,22 @@ func document(ctx context.Context, tx *sql.Tx, id int64) (parts []partOf, why st
 	}
 	named := all[k]
 	all = slices.DeleteFunc(all, func(p partOf) bool {
-		return p.n != named.n || !slices.ContainsFunc(p.titles, func(t string) bool { return slices.Contains(named.titles, t) })
+		return p.n != named.n || (p.changed && p.id != id) || !slices.ContainsFunc(p.titles, func(t string) bool { return slices.Contains(named.titles, t) })
 	})
 	// Everything joined to the named part, directly or through another.
 	group := []partOf{named}
 	for g := 0; g < len(group); g++ {
 		for _, p := range all {
-			if joined(group[g], p) && !slices.ContainsFunc(group, func(q partOf) bool { return q.id == p.id }) {
+			if (joined(group[g], p) || replaced(all, group[g], p) || replaced(all, p, group[g])) && !slices.ContainsFunc(group, func(q partOf) bool { return q.id == p.id }) {
 				group = append(group, p)
 			}
 		}
+	}
+	if named.changed {
+		if slices.ContainsFunc(group[1:], func(p partOf) bool { return p.status == "active" }) {
+			return []partOf{named}, "its title and text changed, so it may no longer be a part", nil
+		}
+		return nil, "", nil
 	}
 	byPart := map[int]partOf{named.i: named}
 	for _, p := range group[1:] {
@@ -87,19 +94,32 @@ func document(ctx context.Context, tx *sql.Tx, id int64) (parts []partOf, why st
 
 // joined reports whether two parts of the same title and count belong to one
 // document: their topic keys derive from one, or, without a key, they were
-// created together, or one replaced the other. The last joins a new version to
-// the parts it kept from the old one.
+// created together.
 func joined(a, b partOf) bool {
 	return (a.key != "" && a.key == b.key) ||
-		(a.key == "" && b.key == "" && a.created == b.created) ||
-		(a.status == "superseded" && a.replacedBy == b.id) ||
-		(b.status == "superseded" && b.replacedBy == a.id)
+		(a.key == "" && b.key == "" && a.created == b.created)
+}
+
+// replaced reports whether b, one of all, replaced a and belongs to a version
+// that kept other parts of the old one. A version that has all its parts without
+// the old one is a document of its own.
+func replaced(all []partOf, a, b partOf) bool {
+	if a.status != "superseded" || a.replacedBy != b.id {
+		return false
+	}
+	for i := 1; i <= b.n; i++ {
+		if !slices.ContainsFunc(all, func(p partOf) bool { return p.i == i && (p.id == b.id || joined(p, b)) }) {
+			return true
+		}
+	}
+	return false
 }
 
 // partsLike lists every memory of the project and scope of id that is a part of
 // a document. One whose title says it no more is still a part when the edit that
-// dropped it kept the text. When the text changed too, the document became one
-// memory, and the parts left over from before are not its own.
+// dropped it kept the text, and so is any part after the first. When the text of
+// the first changed too, the document may have become one memory, and the parts
+// left over from before are not its own.
 func partsLike(ctx context.Context, tx *sql.Tx, id int64) ([]partOf, error) {
 	rows, err := tx.QueryContext(ctx,
 		`with named as (select project, scope from memories where id = ?),
@@ -120,7 +140,7 @@ func partsLike(ctx context.Context, tx *sql.Tx, id int64) ([]partOf, error) {
 	}
 	defer rows.Close()
 	var all []partOf
-	last, isPart := int64(0), false
+	last := int64(0)
 	for rows.Next() {
 		var p partOf
 		var topic, title string
@@ -139,16 +159,13 @@ func partsLike(ctx context.Context, tx *sql.Tx, id int64) ([]partOf, error) {
 			continue
 		}
 		if p.id == last {
-			if k := len(all) - 1; isPart && all[k].i == i && all[k].n == n {
+			if k := len(all) - 1; all[k].i == i && all[k].n == n {
 				all[k].titles = append(all[k].titles, m[1])
 			}
 			continue
 		}
-		last, isPart = p.id, kept
-		if !kept {
-			continue
-		}
-		p.i, p.n, p.titles = i, n, []string{m[1]}
+		last = p.id
+		p.i, p.n, p.titles, p.changed = i, n, []string{m[1]}, !kept && i == 1
 		if topic != "" {
 			p.key = documentKey(topic, i)
 		}

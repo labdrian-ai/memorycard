@@ -316,3 +316,67 @@ func TestTheAnswerNamesTheOnlyOtherPart(t *testing.T) {
 		t.Errorf("result %+v, want #%d listed", r, ids[0])
 	}
 }
+
+// A new version of a document without a key that changes a part after the first
+// keeps part 1, which is what the replaced part then names.
+func TestAVersionThatChangesALaterPartIsOneDocument(t *testing.T) {
+	for i := range 3 {
+		s := newSvc(t)
+		old := doc(t, s, "Design", "", "a")
+		text := strings.Replace(paragraphs(30, "a"), "paragraph 015", "paragraph new", 1)
+		v2 := save(t, s, SaveInput{Project: "p", Title: "Design", Body: text, Supersedes: old[1]}).Parts
+		if v2[0] != old[0] || v2[1] == old[1] || v2[2] != old[2] {
+			t.Fatalf("parts %v, want only the second new beside %v", v2, old)
+		}
+		text = strings.Replace(text, "paragraph 029", "paragraph end", 1)
+		v3 := save(t, s, SaveInput{Project: "p", Title: "Design", Body: text, Supersedes: v2[2]}).Parts
+		if v3[1] != v2[1] || v3[2] == v2[2] {
+			t.Fatalf("parts %v, want only the third new beside %v", v3, v2)
+		}
+		if r := setArchived(t, s, v3[i], true); len(r.Whole) != 3 || len(r.Warnings) != 0 {
+			t.Errorf("part %d: %+v, want all of %v", i+1, r, v3)
+		}
+		wantAll(t, s, v3, "archived")
+	}
+}
+
+// v0.10.0 and earlier superseded one part and left the others active, also when
+// the replacement had the same title and number of parts.
+func TestAReplacementOfTheSameTitleIsAnotherDocument(t *testing.T) {
+	s := newSvc(t)
+	old := doc(t, s, "Design", "", "a")
+	now := save(t, s, SaveInput{Project: "p", Title: "Design", Body: paragraphs(30, "b"), Supersedes: old[0]}).Parts
+	leavePart(t, s, old[1], "active")
+	leavePart(t, s, old[2], "active")
+
+	if r := setArchived(t, s, old[1], true); !slices.Equal(r.Whole, old[1:]) {
+		t.Errorf("result %+v, want #%d and #%d", r, old[1], old[2])
+	}
+	wantAll(t, s, now, "active")
+	if r := setArchived(t, s, now[0], true); !slices.Equal(r.Whole, now) {
+		t.Errorf("result %+v, want all of %v", r, now)
+	}
+}
+
+func TestAPartWithNewTitleAndText(t *testing.T) {
+	ctx := context.Background()
+	title, text := "Better", "new text"
+	s := newSvc(t)
+	ids := doc(t, s, "Design", "doc", "a")
+	if _, err := s.Update(ctx, ids[1], UpdateInput{Title: &title, Body: &text}); err != nil {
+		t.Fatal(err)
+	}
+	// A later part keeps its place: only the first can become the whole document.
+	if r := setArchived(t, s, ids[1], true); !slices.Equal(r.Whole, ids) {
+		t.Errorf("part 2: %+v, want all of %v", r, ids)
+	}
+	setArchived(t, s, ids[1], false)
+	text = "other text"
+	if _, err := s.Update(ctx, ids[0], UpdateInput{Title: &title, Body: &text}); err != nil {
+		t.Fatal(err)
+	}
+	if r := setArchived(t, s, ids[0], true); r.Whole != nil || !warned(r, "its title and text changed") {
+		t.Errorf("part 1: %+v, want only it and a warning", r)
+	}
+	wantAll(t, s, ids[1:], "active")
+}

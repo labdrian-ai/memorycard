@@ -159,6 +159,7 @@ func (s *Service) Save(ctx context.Context, in SaveInput) (SaveResult, error) {
 
 	var old []int64 // what this save supersedes: the target and the rest of its document
 	var oldWhy string
+	place := map[int64]int{} // the part number of each of old, when the new version has as many parts
 	if in.Supersedes != 0 {
 		var project string
 		err := tx.QueryRowContext(ctx, `select project from memories where id = ?`, in.Supersedes).Scan(&project)
@@ -171,6 +172,15 @@ func (s *Service) Save(ctx context.Context, in SaveInput) (SaveResult, error) {
 		// Before anything is written: the save may retitle a part, or leave it over.
 		if old, oldWhy, err = whole(ctx, tx, in.Supersedes, "active"); err != nil {
 			return SaveResult{}, err
+		}
+		parts, _, err := document(ctx, tx, in.Supersedes)
+		if err != nil {
+			return SaveResult{}, err
+		}
+		for _, p := range parts {
+			if p.n == len(pieces) {
+				place[p.id] = p.i
+			}
 		}
 	}
 
@@ -274,9 +284,14 @@ func (s *Service) Save(ctx context.Context, in SaveInput) (SaveResult, error) {
 			// A part the new version shares with the old one belongs to both.
 			old = slices.DeleteFunc(old, func(id int64) bool { return slices.Contains(ids, id) })
 			for _, id := range old {
+				// Part for part, so document can join a version to the parts it kept.
+				by := ids[0]
+				if i := place[id]; i > 0 {
+					by = ids[i-1]
+				}
 				if _, err := tx.ExecContext(ctx,
 					`update memories set status='superseded', superseded_by=?, updated_at=? where id=?`,
-					ids[0], stamp, id); err != nil {
+					by, stamp, id); err != nil {
 					return SaveResult{}, err
 				}
 			}
