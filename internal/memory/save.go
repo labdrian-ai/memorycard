@@ -10,6 +10,7 @@ import (
 	"fmt"
 	"regexp"
 	"strconv"
+	"slices"
 	"strings"
 	"time"
 	"unicode/utf8"
@@ -204,7 +205,7 @@ func (s *Service) Save(ctx context.Context, in SaveInput) (SaveResult, error) {
 		}
 	}
 	if len(back) > 0 && !fresh {
-		if err := checkGoBack(ctx, tx, back, in.Supersedes); err != nil {
+		if err := checkGoBack(ctx, tx, back, ids, in.Supersedes); err != nil {
 			return SaveResult{}, err
 		}
 	}
@@ -501,8 +502,9 @@ func isActive(ctx context.Context, tx *sql.Tx, id int64) (bool, error) {
 // checkGoBack rejects a save that stores the superseded memories back again but
 // names a target other than what replaced them: that one would stay active
 // beside the content it replaced. The parts of a body may have been replaced by
-// different memories; naming one of them is enough.
-func checkGoBack(ctx context.Context, tx *sql.Tx, back []int64, target int64) error {
+// different memories; naming one of them is enough. saved are the memories this
+// save wrote: one of them holds the content, so it is not beside it.
+func checkGoBack(ctx context.Context, tx *sql.Tx, back, saved []int64, target int64) error {
 	var holds int64
 	for _, id := range back {
 		by, err := replacement(ctx, tx, id)
@@ -516,7 +518,7 @@ func checkGoBack(ctx context.Context, tx *sql.Tx, back []int64, target int64) er
 		if err != nil {
 			return err
 		}
-		if active && holds == 0 {
+		if active && holds == 0 && !slices.Contains(saved, by) {
 			holds = by
 		}
 	}

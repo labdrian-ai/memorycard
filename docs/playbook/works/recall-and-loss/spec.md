@@ -61,7 +61,7 @@ Check: a test for each rule, with a topic key and without, and for a body stored
 ## Left
 
 - A `supersedes` that names one part of a memory stored in parts retires only that part; the others stay active.
-- A keyed save can still bring back superseded content without `supersedes` when another active memory holds that key: refusing it would also block ordinary updates.
+- A keyed save can still bring back superseded content without `supersedes` when another active memory holds that key: refusing it would also block ordinary updates. With `supersedes`, such a save is not held to name what replaced the content, nor is a body in parts one of whose parts is archived under another key.
 - After going back to an earlier fact, importing it again maps its key to the superseded copy.
 - A learning whose topic key and title make it a workflow mirror is counted with the mirrors, so the digest can show a fourth learning line.
 - The LongMemEval figures of `README.md` were measured at `v0.2.0` with a constant of 60 and were not rerun in that setup.

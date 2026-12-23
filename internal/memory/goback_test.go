@@ -411,3 +411,29 @@ func TestGoingBackWithNoReplacementRecorded(t *testing.T) {
 	r := save(t, s, SaveInput{Project: "p", Title: "A", Body: "a", Supersedes: a})
 	wantStatus(t, s, r.ID, "active")
 }
+
+// What replaced the content may be the archived copy this save restores: it
+// holds the content itself, so nothing else stays beside it.
+func TestGoingBackToTheReplacementItRestores(t *testing.T) {
+	s := newSvc(t)
+	in := SaveInput{Project: "p", Title: "A", Body: "a"}
+	a1 := save(t, s, in).ID
+	archive(t, s, a1)
+	keyed := in
+	keyed.TopicKey = "x"
+	a2 := save(t, s, keyed).ID
+	no := false
+	if _, err := s.Update(context.Background(), a1, UpdateInput{Archive: &no}); err != nil {
+		t.Fatal(err)
+	}
+	in.Supersedes = a2
+	save(t, s, in)
+	archive(t, s, a1)
+	other := save(t, s, SaveInput{Project: "p", Title: "other", Body: "o"}).ID
+	in.Supersedes = other
+	if r := save(t, s, in); r.ID != a1 {
+		t.Errorf("got %+v, want #%d restored", r, a1)
+	}
+	wantStatus(t, s, a1, "active")
+	wantStatus(t, s, other, "superseded")
+}
