@@ -225,8 +225,8 @@ func TestSupersedingTheRepeatedMemoryItselfNamesItsReplacement(t *testing.T) {
 	a := save(t, s, SaveInput{Project: "p", Title: "A", Body: "a"}).ID
 	b := save(t, s, SaveInput{Project: "p", Title: "B", Body: "b", Supersedes: a}).ID
 	_, err := s.Save(context.Background(), SaveInput{Project: "p", Title: "A", Body: "a", Supersedes: a})
-	if !errors.Is(err, ErrSupersedeTarget) || !strings.Contains(err.Error(), fmt.Sprintf("#%d", b)) {
-		t.Errorf("err = %v, want ErrSupersedeTarget naming #%d", err, b)
+	if !errors.Is(err, ErrGoBackTarget) || !strings.Contains(err.Error(), fmt.Sprintf("supersedes=%d", b)) {
+		t.Errorf("err = %v, want ErrGoBackTarget naming #%d", err, b)
 	}
 	if by := supersededBy(t, s, a); by != b {
 		t.Errorf("A superseded by #%d, want still #%d", by, b)
@@ -306,8 +306,8 @@ func TestGoingBackNamesTheMemoryThatHoldsNow(t *testing.T) {
 	other := save(t, s, SaveInput{Project: "p", Title: "other", Body: "o"}).ID
 	for _, target := range []int64{b, other} {
 		_, err := s.Save(context.Background(), SaveInput{Project: "p", Title: "A", Body: "a", Supersedes: target})
-		if !errors.Is(err, ErrSupersedeTarget) || !strings.Contains(err.Error(), fmt.Sprintf("supersedes=%d", c)) {
-			t.Errorf("supersedes=%d: err = %v, want ErrSupersedeTarget naming #%d", target, err, c)
+		if !errors.Is(err, ErrGoBackTarget) || !strings.Contains(err.Error(), fmt.Sprintf("supersedes=%d", c)) {
+			t.Errorf("supersedes=%d: err = %v, want ErrGoBackTarget naming #%d", target, err, c)
 		}
 	}
 	if by := supersededBy(t, s, b); by != c {
@@ -350,4 +350,64 @@ func TestANewSplitBodyMaySupersedeAnything(t *testing.T) {
 	r := save(t, s, SaveInput{Project: "p", Title: "doc", Body: shared + strings.Repeat("new tail\n", 2000), Supersedes: other})
 	wantStatus(t, s, r.ID, "active")
 	wantStatus(t, s, other, "superseded")
+}
+
+// A save by the key of the memory that holds now rewrites it in place, so
+// nothing stays beside the content and any target will do.
+func TestGoingBackByTheKeyOfTheReplacementRewritesIt(t *testing.T) {
+	s := newSvc(t)
+	a := save(t, s, SaveInput{Project: "p", Title: "A", Body: "a"}).ID
+	b := save(t, s, SaveInput{Project: "p", Title: "B", Body: "b", TopicKey: "k", Supersedes: a}).ID
+	other := save(t, s, SaveInput{Project: "p", Title: "other", Body: "o"}).ID
+	if r := save(t, s, SaveInput{Project: "p", Title: "A", Body: "a", TopicKey: "k", Supersedes: other}); r.ID != b {
+		t.Errorf("got %+v, want #%d rewritten", r, b)
+	}
+	wantStatus(t, s, b, "active")
+	wantStatus(t, s, other, "superseded")
+}
+
+// A body in parts goes back also when only one of its parts was superseded.
+func TestGoingBackToASplitBodyNamesTheMemoryThatHoldsNow(t *testing.T) {
+	s := newSvc(t)
+	body := strings.Repeat("a line of a body stored in parts\n", 3000)
+	old := save(t, s, SaveInput{Project: "p", Title: "doc", Body: body})
+	b := save(t, s, SaveInput{Project: "p", Title: "B", Body: "b", Supersedes: old.Parts[0]}).ID
+	other := save(t, s, SaveInput{Project: "p", Title: "other", Body: "o"}).ID
+	n := count(t, s, `select count(*) from memories`)
+	_, err := s.Save(context.Background(), SaveInput{Project: "p", Title: "doc", Body: body, Supersedes: other})
+	if !errors.Is(err, ErrGoBackTarget) || !strings.Contains(err.Error(), fmt.Sprintf("supersedes=%d", b)) {
+		t.Errorf("err = %v, want ErrGoBackTarget naming #%d", err, b)
+	}
+	wantStatus(t, s, other, "active")
+	if got := count(t, s, `select count(*) from memories`); got != n {
+		t.Errorf("%d rows, want still %d", got, n)
+	}
+	r := save(t, s, SaveInput{Project: "p", Title: "doc", Body: body, Supersedes: b})
+	wantStatus(t, s, r.ID, "active")
+}
+
+// An archived copy under another key is not the copy a save lands on, so it
+// does not hide what replaced the content.
+func TestGoingBackIgnoresAnArchivedCopyOfAnotherKey(t *testing.T) {
+	s := newSvc(t)
+	archive(t, s, save(t, s, SaveInput{Project: "p", Title: "A", Body: "a", TopicKey: "x"}).ID)
+	a := save(t, s, SaveInput{Project: "p", Title: "A", Body: "a"}).ID
+	b := save(t, s, SaveInput{Project: "p", Title: "B", Body: "b", Supersedes: a}).ID
+	other := save(t, s, SaveInput{Project: "p", Title: "other", Body: "o"}).ID
+	_, err := s.Save(context.Background(), SaveInput{Project: "p", Title: "A", Body: "a", Supersedes: other})
+	if !errors.Is(err, ErrGoBackTarget) || !strings.Contains(err.Error(), fmt.Sprintf("supersedes=%d", b)) {
+		t.Errorf("err = %v, want ErrGoBackTarget naming #%d", err, b)
+	}
+}
+
+// With no replacement recorded there is no id to pass, so naming the memory
+// itself goes back to it.
+func TestGoingBackWithNoReplacementRecorded(t *testing.T) {
+	s := newSvc(t)
+	a := save(t, s, SaveInput{Project: "p", Title: "A", Body: "a"}).ID
+	if _, err := s.db.SQL().Exec(`update memories set status = 'superseded' where id = ?`, a); err != nil {
+		t.Fatal(err)
+	}
+	r := save(t, s, SaveInput{Project: "p", Title: "A", Body: "a", Supersedes: a})
+	wantStatus(t, s, r.ID, "active")
 }
