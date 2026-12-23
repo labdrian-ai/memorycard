@@ -31,7 +31,7 @@ Check: tests for 3 or fewer, for more than 3, and for pinned ones; `mc-accept -d
 ### U3. Learnings written as bullets
 
 - In a `## Key Learnings` block, a line that starts with `-`, `*` or `•` and a space opens an item when it is indented no more than the first item of the block, and the block's first item is a bullet, or the last item is, or no item is open. A bullet right under a numbered item stays joined to it, as today.
-- A thematic break (`---`, `* * *`) ends the item before it and is never one.
+- A thematic break (`---`, `* * *`) ends the item before it and is never one; indented deeper than the first item, it is detail.
 - A `<private>` block over several lines is redacted before the text is split into items, so no line of it becomes an item.
 - The heading may end with a colon.
 - A block that yields no items says so on stderr, exit code 0. Text with no block stays silent.
@@ -65,3 +65,4 @@ Check: a test for each rule, with a topic key and without, and for a body stored
 - After going back to an earlier fact, importing it again maps its key to the superseded copy.
 - A learning whose topic key and title make it a workflow mirror is counted with the mirrors, so the digest can show a fourth learning line.
 - The LongMemEval figures of `README.md` were measured at `v0.2.0` with a constant of 60 and were not rerun in that setup.
+- An opening and a closing `<private>` tag mentioned apart in a report hide the learnings between them, with no message; and a private block nested in another ends at the first closing tag. The first errs on the safe side; the second is older than this work.

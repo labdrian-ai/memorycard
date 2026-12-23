@@ -43,7 +43,7 @@ var (
 	numberedItem     = regexp.MustCompile(`^(\s*)\d+[.)]\s+(.*\S)\s*$`)
 	bulletItem       = regexp.MustCompile(`^(\s*)[-*•]\s+(.*\S)\s*$`)
 	// thematicBreak is a Markdown rule whose marks are also bullets: "* * *".
-	thematicBreak = regexp.MustCompile(`^\s*(?:(?:-\s*){3,}|(?:\*\s*){3,})$`)
+	thematicBreak = regexp.MustCompile(`^(\s*)(?:(?:-\s*){3,}|(?:\*\s*){3,})$`)
 	// probeMarker matches the tokens hook and pipeline checks write on
 	// purpose, such as codexprobe1730, probe42 or PROBE-42: a word ending in
 	// "probe" followed by digits, with an optional - or _ between.
@@ -58,7 +58,8 @@ var (
 // continues over the non-blank lines that follow it. A bullet opens an item
 // only when it is indented no more than the first item of its block, and that
 // first item is a bullet, or the last item is, or no item is open: any other is
-// detail of an item. A thematic break ends the item before it. A private block
+// detail of an item. A thematic break no deeper than the first
+// item ends the item before it. A private block
 // over several lines is redacted before the split.
 func keyLearnings(text string) []string {
 	var items []string
@@ -75,13 +76,14 @@ func keyLearnings(text string) []string {
 	for _, line := range strings.Split(redaction.PrivateMultiline(text), "\n") {
 		line = strings.TrimRight(line, "\r")
 		num, bul := numberedItem.FindStringSubmatch(line), bulletItem.FindStringSubmatch(line)
+		rule := thematicBreak.FindStringSubmatch(line)
 		switch {
 		case learningsHeading.MatchString(strings.TrimSpace(line)):
 			in, open, indent = true, false, -1
 		case !in:
 		case strings.HasPrefix(strings.TrimSpace(line), "#"):
 			in, open = false, false
-		case thematicBreak.MatchString(line):
+		case rule != nil && (indent < 0 || len(rule[1]) <= indent):
 			open = false
 		case num != nil:
 			add(num[2], num[1], false)

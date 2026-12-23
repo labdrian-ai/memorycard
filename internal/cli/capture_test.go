@@ -241,6 +241,7 @@ func TestKeyLearningsBullets(t *testing.T) {
 		{"thematic break closes an item", h + "1. one\n\n* * *\nprose\n", []string{"one"}},
 		{"thematic break right under an item", h + "- one\n- - -\nprose\n", []string{"one"}},
 		{"thematic break before the first item", h + "* * *\n\n1. one\n- detail\n", []string{"one - detail"}},
+		{"deeper break is detail of its item", h + "1. one\n   ---\n   more\n   * * *\n   end\n", []string{"one --- more * * * end"}},
 		{"numbered item after a bullet", h + "- one\n1. two\n- three\n", []string{"one", "two", "three"}},
 		{"marker without a space", h + "-one\n**two** is bold\n---\n", nil},
 		{"each block has its own first item", h + "- one\n\n" + h + "1. two\n- detail\n", []string{"one", "two - detail"}},
