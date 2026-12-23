@@ -51,13 +51,13 @@ func newServer(svc *memory.Service, defaultProject string, notice *updateNotice)
 	no := false
 	write := &mcp.ToolAnnotations{DestructiveHint: &no, OpenWorldHint: &no}
 	mcp.AddTool(srv, &mcp.Tool{Name: "mem_save", Annotations: write,
-		Description: "Save a memory. Same topic_key updates it in place, restoring it if archived; supersedes marks an older id replaced. A body over 64 KB is stored as numbered parts. The result names similar active memories to supersede if outdated."}, h.save)
+		Description: "Save a memory. Same topic_key updates it in place, restoring it if archived; supersedes marks an older id replaced, with every part of its document. A body over 64 KB is stored as numbered parts. The result names similar active memories to supersede if outdated."}, h.save)
 	mcp.AddTool(srv, &mcp.Tool{Name: "mem_search", Annotations: read,
 		Description: "Find memories by meaning. Returns titles with a short excerpt; detail=title drops the excerpt. Results are related memories: check that they hold the fact asked for."}, h.search)
 	mcp.AddTool(srv, &mcp.Tool{Name: "mem_get", Annotations: read,
 		Description: "Read one memory in full. Earlier versions only with history=true."}, h.get)
 	mcp.AddTool(srv, &mcp.Tool{Name: "mem_update", Annotations: write,
-		Description: "Edit a memory by id, or pin, archive or mark it reviewed."}, h.update)
+		Description: "Edit a memory by id, or pin, archive or mark it reviewed. Archiving or restoring one part of a document does all its parts."}, h.update)
 	mcp.AddTool(srv, &mcp.Tool{Name: "mem_context", Annotations: read,
 		Description: "Short digest of a project: pinned, stale, then recent memories, one line per document. query adds the top hits for a task."}, h.context)
 	mcp.AddTool(srv, &mcp.Tool{Name: "mem_session", Annotations: write,

@@ -123,6 +123,10 @@ type SaveResult struct {
 	ReplacedBy int64   // with ActionDuplicate, what replaced the superseded memory this save repeats
 	// ReplacementGone is set when the memory of ReplacedBy is not active either.
 	ReplacementGone bool
+	// Whole holds the ids of a document in parts that were superseded, archived or
+	// restored together (WholeDone says which), when they were more than one.
+	Whole     []int64
+	WholeDone string
 }
 
 // Save stores a memory following the write rules: redaction, size caps,
@@ -152,6 +156,8 @@ func (s *Service) Save(ctx context.Context, in SaveInput) (SaveResult, error) {
 	}
 	defer tx.Rollback()
 
+	var old []int64 // what this save supersedes: the target and the rest of its document
+	var oldWhy string
 	if in.Supersedes != 0 {
 		var project string
 		err := tx.QueryRowContext(ctx, `select project from memories where id = ?`, in.Supersedes).Scan(&project)
@@ -159,6 +165,10 @@ func (s *Service) Save(ctx context.Context, in SaveInput) (SaveResult, error) {
 			return SaveResult{}, ErrSupersedeTarget
 		}
 		if err != nil {
+			return SaveResult{}, err
+		}
+		// Before anything is written: the save may retitle a part, or leave it over.
+		if old, oldWhy, err = whole(ctx, tx, in.Supersedes, "active"); err != nil {
 			return SaveResult{}, err
 		}
 	}
@@ -176,8 +186,8 @@ func (s *Service) Save(ctx context.Context, in SaveInput) (SaveResult, error) {
 	var back []int64   // the superseded memories stored again
 	for i, p := range pieces {
 		var restored bool
-		var old int64
-		if ids[i], actions[i], restored, old, err = s.write(ctx, tx, p, contentHash(p.Title, p.Body), stamp); err != nil {
+		var repeats int64
+		if ids[i], actions[i], restored, repeats, err = s.write(ctx, tx, p, contentHash(p.Title, p.Body), stamp); err != nil {
 			var near *nearDuplicate
 			if errors.As(err, &near) {
 				return SaveResult{ID: near.match.ID, Action: ActionNearDuplicate, Hint: &near.match}, nil
@@ -185,12 +195,12 @@ func (s *Service) Save(ctx context.Context, in SaveInput) (SaveResult, error) {
 			return SaveResult{}, err
 		}
 		switch {
-		case old == 0:
+		case repeats == 0:
 			fresh = fresh || actions[i] == ActionCreated || actions[i] == ActionUpdated
 		case in.Supersedes == 0:
 			outdated = append(outdated, i)
 		default:
-			back = append(back, old)
+			back = append(back, repeats)
 		}
 		if restored {
 			actions[i] = ActionUpdated
@@ -205,7 +215,7 @@ func (s *Service) Save(ctx context.Context, in SaveInput) (SaveResult, error) {
 		}
 	}
 	if len(back) > 0 && !fresh {
-		if err := checkGoBack(ctx, tx, back, ids, in.Supersedes); err != nil {
+		if err := checkGoBack(ctx, tx, back, ids, old); err != nil {
 			return SaveResult{}, err
 		}
 	}
@@ -253,17 +263,23 @@ func (s *Service) Save(ctx context.Context, in SaveInput) (SaveResult, error) {
 	if in.Supersedes != 0 {
 		// KeepExisting can land on a memory that stays archived. The target then
 		// stays as it is: with both out of search, neither would be found.
-		r, err := tx.ExecContext(ctx,
-			`update memories set status='superseded', superseded_by=?, updated_at=?
-			 where id=? and exists (select 1 from memories where id=? and status='active')`,
-			ids[0], stamp, in.Supersedes, ids[0])
+		active, err := isActive(ctx, tx, ids[0])
 		if err != nil {
 			return SaveResult{}, err
 		}
-		if n, err := r.RowsAffected(); err != nil {
-			return SaveResult{}, err
-		} else if n == 0 {
+		if !active {
 			res.Warnings = append(res.Warnings, fmt.Sprintf("#%d was not superseded: #%d is not active", in.Supersedes, ids[0]))
+		} else {
+			// A part the new version shares with the old one belongs to both.
+			old = slices.DeleteFunc(old, func(id int64) bool { return slices.Contains(ids, id) })
+			for _, id := range old {
+				if _, err := tx.ExecContext(ctx,
+					`update memories set status='superseded', superseded_by=?, updated_at=? where id=?`,
+					ids[0], stamp, id); err != nil {
+					return SaveResult{}, err
+				}
+			}
+			res.whole("superseded", in.Supersedes, old, oldWhy)
 		}
 	}
 	if err := tx.Commit(); err != nil {
@@ -500,18 +516,19 @@ func isActive(ctx context.Context, tx *sql.Tx, id int64) (bool, error) {
 }
 
 // checkGoBack rejects a save that stores the superseded memories back again but
-// names a target other than what replaced them: that one would stay active
-// beside the content it replaced. The parts of a body may have been replaced by
+// names targets other than what replaced them: that one would stay active
+// beside the content it replaced. targets are the memories the save supersedes,
+// a whole document when it is one. The parts of a body may have been replaced by
 // different memories; naming one of them is enough. saved are the memories this
 // save wrote: one of them holds the content, so it is not beside it.
-func checkGoBack(ctx context.Context, tx *sql.Tx, back, saved []int64, target int64) error {
+func checkGoBack(ctx context.Context, tx *sql.Tx, back, saved, targets []int64) error {
 	var holds int64
 	for _, id := range back {
 		by, err := replacement(ctx, tx, id)
 		if err != nil {
 			return err
 		}
-		if by == target {
+		if slices.Contains(targets, by) {
 			return nil
 		}
 		active, err := isActive(ctx, tx, by)

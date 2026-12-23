@@ -1,6 +1,6 @@
 # wait-and-leftovers
 
-Status: Accepted on 2026-12-23 ([wait-and-leftovers-4](decisions.md)); U1, U3 and U4 are built; next, U2. Branch: `feat/wait-and-leftovers`.
+Status: Accepted on 2026-12-23 ([wait-and-leftovers-4](decisions.md)); the four units are built; next, the fixes of their reviews. Branch: `feat/wait-and-leftovers`.
 
 Delivery: one branch and one pull request per work.
 
@@ -40,13 +40,14 @@ Check:
 - A document is the set of memories of one project and scope whose titles, now or in the version history, are the same but for `(part i/N)` with the same N, and whose keys derive from one base key, moved keys of the importer included. The base key and N come from the named part, whichever it is. Without a topic key, the parts also share their creation time.
 - `supersedes` marks the named part whatever its status, as today, and every other active part, as superseded by the first part of the new memory. A memory the save wrote or reused is never marked: when the named part is one of them, the save is refused, as today.
 - `mem_update` with `archive` archives every active part, or restores every archived one. Parts left over from a longer version have another N, so they do not come back. Parts archived by hand one at a time do.
+- With N known only from the version history, restoring brings back only the parts archived at the same moment.
 - When two memories claim the same part, or a part is missing, only the named part changes and the answer says why.
 - The answer lists the ids it acted on.
 - Going back to an earlier fact ([recall-and-loss](../recall-and-loss/spec.md), U4) holds with documents in parts on either side.
 
 Measured in the review: superseding part 1 of 4 left 3 parts active, and the outdated part 2 ranked first. The store has 167 documents in parts, 126 of them active; one was superseded and its other parts had been archived by hand.
 
-Check: tests for each action from the first and from a later part; with a key, a moved key and none; with an edited title; with two documents of the same title; for a new version that reuses old parts; and for restoring after the document shrank. On a store copy, how many documents are found whole, with 20 compared by hand.
+Check: tests for each action from the first and from a later part; with a key, a moved key and none; with an edited title; with two documents of the same title; for a new version that reuses old parts; and for restoring after the document shrank. On a store copy, how many documents are found whole, with 20 compared by hand. Result on 2026-12-23: 166 documents whole, 20 of 20 as expected; the 7 parts found uncertain are archived leftovers of longer versions; 5 ms for each lookup.
 
 ### U3. Credential redaction
 
@@ -69,6 +70,7 @@ Check: tests for the save, the update, the title, space at the end of a line, a 
 
 ## Out of scope
 
+- Links that `import engram` brings (a replaced document in parts): they still mark only its first part.
 - One `embed` process at a time: three at once embed the same texts three times, but no effect in use was shown, and U1 takes away the long waits.
 - A deadline for the embedding inside `mem_save`.
 - Redacting what other save paths store ([episodic-capture-5](../episodic-capture/decisions.md)), and cleaning what is stored already.

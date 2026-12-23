@@ -428,6 +428,13 @@ is an error that says which to pass.
 `mem_update` with `archive` answers `unchanged` when the memory was already in
 that state, or is superseded.
 
+A document stored in parts is retired whole: `supersedes` or `archive` with the
+id of any part acts on all of them, restoring included, and the answer lists
+them (`superseded as one document: #12 #13 #14`). One part cannot be archived
+alone. The parts are found by title, part number and topic key; when one is
+missing or two memories claim the same one, only the memory named changes and a
+warning says why. Parts left over from a longer version are not restored.
+
 Case and white space do not count when looking for a duplicate. They do in a
 save under a `topic_key` that exists and in a `mem_update`: a text that differs
 only in them updates the memory, with a version. Only a difference in the white
