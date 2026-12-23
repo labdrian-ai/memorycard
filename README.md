@@ -749,6 +749,11 @@ weight, never moving the dense winner. Choices were made on a private set of
 CPU only, `bge-m3` through a local ollama, search p50 about 230 ms on a store
 of 3,600 memories, query embedding included.
 
+The default-search figures in this section, end-to-end QA and LoCoMo included,
+are from v0.2.0, with a rank fusion constant of 60. After v0.9.0 the constant is
+5, chosen on 249 private questions: hit@5 went from 209 to 216, with none lost.
+The figures were not rerun.
+
 Reproduce (embeddings are cached by content, so reruns and resumed runs are
 cheap):
 
