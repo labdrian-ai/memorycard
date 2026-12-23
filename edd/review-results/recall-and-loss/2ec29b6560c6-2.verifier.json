@@ -1,0 +1,39 @@
+{
+  "verdicts": [
+    {
+      "id": "F1",
+      "result": "reproduced",
+      "command": "go test ./internal/memory -run TestGoingBackByTheKeyOfTheReplacementRewritesIt (test of the next fix commit)",
+      "output": "FAIL before the fix",
+      "base_result": "not-run"
+    },
+    {
+      "id": "F2",
+      "result": "reproduced",
+      "command": "go test ./internal/memory -run TestGoingBackToASplitBodyNamesTheMemoryThatHoldsNow (test of the next fix commit)",
+      "output": "FAIL before the fix",
+      "base_result": "not-run"
+    },
+    {
+      "id": "F3",
+      "result": "reproduced",
+      "command": "go test ./internal/memory -run TestGoingBackIgnoresAnArchivedCopyOfAnotherKey (test of the next fix commit)",
+      "output": "FAIL before the fix",
+      "base_result": "not-run"
+    },
+    {
+      "id": "F4",
+      "result": "reproduced",
+      "command": "go test ./internal/memory -run TestGoingBackWithNoReplacementRecorded (test of the next fix commit)",
+      "output": "FAIL before the fix",
+      "base_result": "not-run"
+    },
+    {
+      "id": "F5",
+      "result": "reproduced",
+      "command": "go test ./internal/memory -run TestGoingBackNamesTheMemoryThatHoldsNow (test of the next fix commit)",
+      "output": "FAIL before the fix",
+      "base_result": "not-run"
+    }
+  ]
+}

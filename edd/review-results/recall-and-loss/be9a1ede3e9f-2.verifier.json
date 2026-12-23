@@ -1,0 +1,46 @@
+{
+  "verdicts": [
+    {
+      "id": "F1",
+      "result": "not-run",
+      "command": "",
+      "output": "agreed by reading; kept, it errs on the safe side; recorded in README and spec",
+      "base_result": "not-run"
+    },
+    {
+      "id": "F2",
+      "result": "reproduced",
+      "command": "go test ./internal/cli -run KeyLearningsBullets (case added in the next fix commit)",
+      "output": "FAIL: deeper break is detail of its item",
+      "base_result": "not-run"
+    },
+    {
+      "id": "F3",
+      "result": "not-run",
+      "command": "",
+      "output": "agreed by reading; README corrected",
+      "base_result": "not-run"
+    },
+    {
+      "id": "F4",
+      "result": "not-run",
+      "command": "",
+      "output": "suggestion, not run",
+      "base_result": "not-run"
+    },
+    {
+      "id": "F5",
+      "result": "not-run",
+      "command": "",
+      "output": "suggestion, not run",
+      "base_result": "not-run"
+    },
+    {
+      "id": "F6",
+      "result": "not-run",
+      "command": "",
+      "output": "older than the change, not run",
+      "base_result": "not-run"
+    }
+  ]
+}
