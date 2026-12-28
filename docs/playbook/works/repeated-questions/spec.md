@@ -110,6 +110,6 @@ Every unit also updates the usage text and `README.md`, and passes `go vet ./...
 
 ## Left
 
-- Open, the owner's call: a time window for `repeats`. It reads every event of the log and chains questions for good. The 0.4 was measured on logs of 5 to 15 days, so what months of log do to the topics is not measured, and there is no `--since`.
-- Open, the owner's call: whether `repeats` cuts the text of a question as it cuts that of a skipped learning, at 120 characters. It prints each question in full, and only closed `<private>` blocks are kept out of the log (`redaction.Private`), so a credential pasted into a search is printed as it is. `usage` already prints the text of skipped learnings in full.
+- `repeats` has no time window ([repeated-questions-10](decisions.md)). Measured on 2026-12-28 on a copy of the owner's store, 21 days of log and 121 questions: 6 question topics, the largest of 14, which had 13 on 2026-12-17; the last 14 days alone give 3 topics and the last 7 give 1. What several months do is not measured; look again if a topic starts to mix subjects.
+- `repeats` redacts credentials in the questions and skipped learnings it prints, with `redaction.Redact`, and does not cut a question ([repeated-questions-9](decisions.md)). On the same copy a question has a median of 58 characters and 122 at most, and the redaction changed none. Questions are linked by their text as it was asked, since the redaction hides ordinary words when in doubt and a topic could be lost. The log keeps the text as it was, and `usage` still prints skipped learnings in full.
 - To measure when a store has the events: the counting of skipped learnings and the cut at 120 characters need `capture` events, and the owner's store has 2.

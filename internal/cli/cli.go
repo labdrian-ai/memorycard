@@ -105,6 +105,7 @@ commands:
                            times (memories and skips) on 2 or more UTC days, an
                            id (f and its oldest memory's), its memories and its
                            skips, most times first, N shown of each list;
+                           credentials in questions and skips are redacted;
                            read-only, never calls the embedder
   names  [--project P]     count the names the active memories of a project hold
                            (code in backticks and identifiers, in the title, the

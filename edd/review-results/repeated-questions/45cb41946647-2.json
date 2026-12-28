@@ -1,0 +1,96 @@
+{
+  "version": 1,
+  "binding": {
+    "base": "721757fa1a02ea70b9cfe6d84d7dbbb81a5b58f7",
+    "head": "45cb4194664781d138e18f1ae6490ea504244081",
+    "diff_sha256": "bb4f07a3b34124858acc9f80ad421579960a05ca473653d1cd4171a256007c3f",
+    "paths": [
+      "README.md",
+      "docs/playbook/README.md",
+      "docs/playbook/product.md",
+      "docs/playbook/works/repeated-questions/decisions.md",
+      "docs/playbook/works/repeated-questions/spec.md",
+      "internal/cli/cli.go",
+      "internal/memory/repeats.go",
+      "internal/memory/repeats_test.go"
+    ]
+  },
+  "rows": [
+    "recall",
+    "readability"
+  ],
+  "reply": {
+    "candidate": {
+      "base": "721757fa1a02ea70b9cfe6d84d7dbbb81a5b58f7",
+      "head": "45cb4194664781d138e18f1ae6490ea504244081",
+      "diff_sha256": "bb4f07a3b34124858acc9f80ad421579960a05ca473653d1cd4171a256007c3f"
+    },
+    "inspection": {
+      "status": "completed",
+      "paths": [
+        "README.md",
+        "docs/playbook/README.md",
+        "docs/playbook/product.md",
+        "docs/playbook/works/repeated-questions/decisions.md",
+        "docs/playbook/works/repeated-questions/spec.md",
+        "internal/cli/cli.go",
+        "internal/memory/repeats.go",
+        "internal/memory/repeats_test.go"
+      ],
+      "reason": ""
+    },
+    "findings": [
+      {
+        "id": "F1",
+        "location": "internal/memory/repeats.go:180-184",
+        "severity": "WARNING",
+        "claim": "Topic words are now computed from the redacted text, and the redactor deliberately over-redacts ordinary prose, so real question words can be lost. For a name ending in password or passwd followed by a colon, the rest of the line goes. For key, token or secret with a colon, the next word goes. Three questions such as 'password: rotate deploy runner' on 2 days formed a topic at base. At head each keeps only the word 'password', which is under the 2-word minimum, so the topic disappears with no notice. Removing words also shrinks the shorter set, so two questions that shared 2 of 6 words (not linked) can become 2 of 5 or fewer (linked). The recorded measurement found no question changed on the owner's 121 questions, so no realistic input is shown to reach this. The new README paragraph speaks only of credentials and does not say that ordinary words after such a name are also hidden and stop counting.",
+        "evidence_class": "inferential",
+        "causal_disposition": "introduced",
+        "proof_refs": [
+          "internal/memory/repeats.go:180-184 (words taken from the redacted text)",
+          "internal/memory/repeats.go:128-134 (minimum of 2 shared words and 0.4 of the shorter set)",
+          "internal/redaction/redaction.go:118-121 and 137-139 (in doubt the value is redacted; a password takes the rest of the line)",
+          "README.md:256-257",
+          "docs/playbook/works/repeated-questions/spec.md:114 (redaction changed none on the measured copy)"
+        ]
+      },
+      {
+        "id": "F2",
+        "location": "README.md:256-257",
+        "severity": "SUGGESTION",
+        "claim": "The new paragraph makes another README statement stale. Lines 529-530 still say that secrets are replaced by [REDACTED] on `session ingest` and `session backfill` only. The doc comment of redaction.Redact, which lists its callers, does not name `repeats` either. A reader of the session section would conclude that `repeats` prints credentials.",
+        "evidence_class": "deterministic",
+        "causal_disposition": "worsened",
+        "proof_refs": [
+          "README.md:529-530",
+          "README.md:256-257",
+          "internal/redaction/redaction.go:258-260"
+        ]
+      },
+      {
+        "id": "F3",
+        "location": "internal/memory/repeats_test.go:119-140",
+        "severity": "SUGGESTION",
+        "claim": "Two accepted criteria have no assertion: that the stored log keeps the original text, and that a long question is not cut. The new tests check only the returned report, with short questions. The existing CLI tests compare only the number of events before and after, not their query text. A later change that redacted the events in place, or cut questions in the renderer as skipped learnings are cut at 120 characters, would not be caught by the tests read. The code at head does meet both criteria.",
+        "evidence_class": "inferential",
+        "causal_disposition": "introduced",
+        "proof_refs": [
+          "internal/memory/repeats_test.go:119-151",
+          "internal/cli/repeats_test.go:46-48 and 91-93 (event count only)",
+          "internal/render/repeats.go:36-38 (question printed whole)"
+        ]
+      }
+    ],
+    "evidence": [
+      "Read the complete diff and, at head, internal/memory/repeats.go, internal/redaction/redaction.go, internal/render/repeats.go, internal/cli/repeats_test.go, the repeated-questions spec, and the Repeats section of README.md. internal/memory/repeats_test.go was read at lines 1-250 plus the added tests in the diff.",
+      "The changes to docs/playbook/README.md, product.md, decisions.md and cli.go were read as diff hunks.",
+      "Traced both printed log texts: questions (repeats.go:180) and skipped learnings (repeats.go:387) are redacted before rendering. Whitespace collapsing and the 120-character cut of skips happen after redaction, so neither can split a credential before it is matched.",
+      "Checked that the marker is replaced by a space before the words are taken, so neither the credential nor the word 'redacted' can link questions or appear in the shared words.",
+      "Checked that Repeats issues only select statements, so the stored log does not change, and that no time window was added.",
+      "Checked by reading that TestRepeatsRedactionLinksNothing would fail if the marker counted as a word, and that TestRepeatsRedactsCredentials would fail without the redaction.",
+      "Titles of memories were left out, as the criterion says.",
+      "Tests, build and vet: not run. The measurements quoted in the spec were not reproduced."
+    ]
+  }
+}

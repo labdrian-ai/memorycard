@@ -7,7 +7,7 @@ Owner: Adrian Labrador (labdrian-ai).
 
 - [wait-and-leftovers](works/wait-and-leftovers/spec.md): merged on 2026-12-23 in pull request [#66](https://github.com/labdrian-ai/memorycard/pull/66), for `v0.11.0`; what it leaves out is in its spec.
 - [recall-and-loss](works/recall-and-loss/spec.md): merged on 2026-12-23 in pull request [#64](https://github.com/labdrian-ai/memorycard/pull/64), for `v0.10.0`; what is left is in its spec.
-- [repeated-questions](works/repeated-questions/spec.md): closed on 2026-12-17; pull request [#55](https://github.com/labdrian-ai/memorycard/pull/55), with the fixes of its review of 2026-12-21, merged that day and installed as `v0.9.0`; two decisions are left in its spec. U3, closing a topic, is defined again only if `repeats`, run by hand, fills with topics already seen ([repeated-questions-7](works/repeated-questions/decisions.md)).
+- [repeated-questions](works/repeated-questions/spec.md): closed on 2026-12-17; pull request [#55](https://github.com/labdrian-ai/memorycard/pull/55), with the fixes of its review of 2026-12-21, merged that day and installed as `v0.9.0`; the two decisions left were taken on 2026-12-28. U3, closing a topic, is defined again only if `repeats`, run by hand, fills with topics already seen ([repeated-questions-7](works/repeated-questions/decisions.md)).
 - [session-episode](works/session-episode/spec.md): installed as `v0.8.0`; its last check was met on 2026-12-28, and what is left is running the backfill again for the sessions its last run left out.
 - [embed-providers](works/embed-providers/spec.md): U6b and two faults in stored titles are left in its spec.
 - [topic-index](works/topic-index/spec.md): the hook, on the local branch `feat/topic-index-hook`, waits for Adrian Labrador (issue #41).

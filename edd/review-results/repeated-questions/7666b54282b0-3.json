@@ -1,0 +1,42 @@
+{
+  "version": 1,
+  "binding": {
+    "base": "af50d23d2f75173ce8199fbf4fd360b924eaf703",
+    "head": "7666b54282b0098acb2d1ad4ccffaff5f27c7c82",
+    "diff_sha256": "4ea4fafafaab856c6a30eceab78d7e33b3c7b8c1faff0b775c96345970839924",
+    "paths": [
+      "docs/playbook/works/repeated-questions/learned.md",
+      "internal/memory/repeats.go",
+      "internal/memory/repeats_test.go"
+    ]
+  },
+  "rows": [
+    "risk-line",
+    "hunt"
+  ],
+  "reply": {
+    "candidate": {
+      "base": "af50d23d2f75173ce8199fbf4fd360b924eaf703",
+      "head": "7666b54282b0098acb2d1ad4ccffaff5f27c7c82",
+      "diff_sha256": "4ea4fafafaab856c6a30eceab78d7e33b3c7b8c1faff0b775c96345970839924"
+    },
+    "inspection": {
+      "status": "completed",
+      "paths": [
+        "docs/playbook/works/repeated-questions/learned.md",
+        "internal/memory/repeats.go",
+        "internal/memory/repeats_test.go"
+      ],
+      "reason": ""
+    },
+    "findings": [],
+    "evidence": [
+      "Read the complete diff and internal/memory/repeats.go at head. Shared is now counted per question from the redacted text with the marker removed, so a word hidden in a question no longer counts for that question. The majority denominator is still the topic size. Grouping still uses the words of the text as asked (q.words), and Repeats issues only select statements.",
+      "Read internal/redaction/redaction.go. The words in Shared come only from text that is already printed as the question, so the change exposes nothing that the question lines do not show.",
+      "Traced the empty cases: a question that is empty after marker removal adds no held word, and an empty Shared list is omitted by internal/render/repeats.go. The changed hunk adds no new error path, write or delete.",
+      "Read internal/memory/repeats_test.go from line 390. By reading the code, the new test expects token at 2 of 3 to be shared and hunter2 at 1 of 3 not to be; the previous held-and-visible logic would have named hunter2.",
+      "Read learned.md and checked its statement about usage against internal/memory/usage.go and internal/render/usage.go: usage prints the skipped text from the log without redaction. That behaviour is unchanged by this diff and the document states it.",
+      "Tests, build and vet: not run (read-only review with no execution tool)."
+    ]
+  }
+}

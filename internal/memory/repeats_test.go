@@ -409,3 +409,72 @@ func TestRepeatsFactsOrder(t *testing.T) {
 		t.Fatalf("most times first: %+v", f)
 	}
 }
+
+// repeats prints what it reads from the log, so a credential pasted into a
+// search is redacted there, and is not one of the shared words either.
+func TestRepeatsRedactsCredentials(t *testing.T) {
+	const token = "glpat-AbCdEfGhIjKlMnOpQrSt"
+	s := newSvc(t)
+	at(s, 12, 1)
+	m := learn(t, s, "p", "alpha beta gamma one")
+	logAll(t, s, ask("p", "deploy runner "+token), ask("p", "deploy runner fails "+token))
+	at(s, 12, 2)
+	logAll(t, s, ask("p", "deploy runner again "+token), skipped("p", "the runner uses "+token, m), skipped("p", "plain text", m))
+	r := repeatsOf(t, s, "p")
+	if len(r.Topics) != 1 || len(r.Facts) != 1 {
+		t.Fatalf("topics %+v, facts %+v", r.Topics, r.Facts)
+	}
+	if got := r.Topics[0].Questions[0].Text; got != "deploy runner [REDACTED]" {
+		t.Errorf("question: %q", got)
+	}
+	if got := r.Topics[0].Shared; !reflect.DeepEqual(got, []string{"deploy", "runner"}) {
+		t.Errorf("shared words: %v", got)
+	}
+	if k := r.Facts[0].Skipped; len(k) != 2 || k[0].Text != "the runner uses [REDACTED]" || k[1].Text != "plain text" {
+		t.Errorf("skipped: %+v", k)
+	}
+}
+
+// The redaction hides ordinary words too when in doubt, so the topics are those
+// of the text as it was asked; only what is printed is redacted.
+func TestRepeatsRedactionKeepsTheTopics(t *testing.T) {
+	s := newSvc(t)
+	at(s, 12, 1)
+	logAll(t, s, ask("p", "password: rotate deploy runner"), ask("p", "password: rotate deploy runner now"))
+	at(s, 12, 2)
+	logAll(t, s, ask("p", "password: rotate deploy runner again"))
+	r := repeatsOf(t, s, "p")
+	if len(r.Topics) != 1 || len(r.Topics[0].Questions) != 3 {
+		t.Fatalf("topics: %+v", r.Topics)
+	}
+	if got := r.Topics[0].Questions[0].Text; got != "password: [REDACTED]" {
+		t.Errorf("question: %q", got)
+	}
+	if got := r.Topics[0].Shared; !reflect.DeepEqual(got, []string{"password"}) {
+		t.Errorf("shared words: %v", got)
+	}
+	var stored string
+	if err := s.db.SQL().QueryRow(`select query from events order by id limit 1`).Scan(&stored); err != nil {
+		t.Fatal(err)
+	}
+	if stored != "password: rotate deploy runner" {
+		t.Errorf("the log changed: %q", stored)
+	}
+}
+
+// A word is shared when more than half of the questions show it: one that is
+// redacted in most is not named, though another question holds it in sight.
+func TestRepeatsSharedWordsCountOnlyWhereTheyShow(t *testing.T) {
+	s := newSvc(t)
+	at(s, 12, 1)
+	logAll(t, s, ask("p", "deploy runner token: hunter2"), ask("p", "deploy runner fails token: hunter2"))
+	at(s, 12, 2)
+	logAll(t, s, ask("p", "deploy runner hunter2"))
+	r := repeatsOf(t, s, "p")
+	if len(r.Topics) != 1 {
+		t.Fatalf("topics: %+v", r.Topics)
+	}
+	if got := r.Topics[0].Shared; !reflect.DeepEqual(got, []string{"deploy", "runner", "token"}) {
+		t.Errorf("shared words: %v", got)
+	}
+}

@@ -1,0 +1,78 @@
+{
+  "version": 1,
+  "binding": {
+    "base": "45cb4194664781d138e18f1ae6490ea504244081",
+    "head": "af50d23d2f75173ce8199fbf4fd360b924eaf703",
+    "diff_sha256": "ed696c42e7b4837dc7e10771d23fb10adccbba3c245bcbce9cfa7f96ee104bd2",
+    "paths": [
+      "README.md",
+      "docs/playbook/works/repeated-questions/spec.md",
+      "internal/memory/repeats.go",
+      "internal/memory/repeats_test.go",
+      "internal/redaction/redaction.go",
+      "internal/render/repeats_test.go"
+    ]
+  },
+  "rows": [
+    "recall",
+    "readability"
+  ],
+  "reply": {
+    "candidate": {
+      "base": "45cb4194664781d138e18f1ae6490ea504244081",
+      "head": "af50d23d2f75173ce8199fbf4fd360b924eaf703",
+      "diff_sha256": "ed696c42e7b4837dc7e10771d23fb10adccbba3c245bcbce9cfa7f96ee104bd2"
+    },
+    "inspection": {
+      "status": "completed",
+      "paths": [
+        "README.md",
+        "docs/playbook/works/repeated-questions/spec.md",
+        "internal/memory/repeats.go",
+        "internal/memory/repeats_test.go",
+        "internal/redaction/redaction.go",
+        "internal/render/repeats_test.go"
+      ],
+      "reason": ""
+    },
+    "findings": [
+      {
+        "id": "F1",
+        "location": "internal/memory/repeats.go:211-233",
+        "severity": "SUGGESTION",
+        "claim": "A word counts as visible if any one question of the topic still shows it, but `held` counts it in the questions where it is redacted too. If a credential is redacted in most questions and appears once in a form no rule recognises, it is listed under `most share`, which marks it as the value behind the [REDACTED] markers. Example: two questions 'password: hunter2' with other linking words, and a third with the bare word 'hunter2'. The added text is small, because the bare word is already printed in the third question, and the comment on the Shared field documents the rule ('hides in every question'). No test covers a word hidden in some questions and visible in others: both redaction tests hide the same words in every question. Counting only the questions that show the word, or adding a test that fixes the intended result, would settle it.",
+        "evidence_class": "inferential",
+        "causal_disposition": "introduced",
+        "proof_refs": [
+          "internal/memory/repeats.go:215-220 (held from q.words of the raw text, visible is the union over the redacted questions)",
+          "internal/memory/repeats.go:230-233 (2*n > len(g) && visible[w])",
+          "before: at base q.words came from the redacted text, so hidden occurrences were not counted",
+          "internal/memory/repeats_test.go:415-463 (no mixed case)"
+        ]
+      },
+      {
+        "id": "F2",
+        "location": "docs/playbook/works/repeated-questions/learned.md:4",
+        "severity": "SUGGESTION",
+        "claim": "The work's learned.md still says that `repeats` prints the text of searches and of skipped learnings as the log holds them. That contradicts the redaction described in README.md and in the spec.md of the same directory, so a later reader may take the report to be unredacted. The file is not in this diff, and the statement was already out of date at base, where the redaction existed.",
+        "evidence_class": "deterministic",
+        "causal_disposition": "pre-existing",
+        "proof_refs": [
+          "docs/playbook/works/repeated-questions/learned.md:4",
+          "docs/playbook/works/repeated-questions/spec.md:114",
+          "internal/memory/repeats.go:183",
+          "internal/memory/repeats.go:393"
+        ]
+      }
+    ],
+    "evidence": [
+      "Read the complete diff, and at head all of internal/memory/repeats.go, internal/redaction/redaction.go, internal/memory/secrets.go, internal/render/repeats.go and internal/render/repeats_test.go, and internal/memory/repeats_test.go from line 400. README.md and spec.md were inspected through their diff hunks and a search for repeats/redact.",
+      "Linking: q.words is computed from the raw query before q.Text is redacted, and repeatComponents uses only q.words, so topic membership follows the text as asked. The skip of questions with no words also uses the raw words.",
+      "Printed text: question text and skipped learnings go through RedactSecrets before they enter the report. A shared word is printed only if some redacted question still shows it, and a marker word never counts as visible.",
+      "Stored log: Repeats and repeatFacts issue only SELECT statements, and the new test checks that the stored query is unchanged.",
+      "Question length: render.Repeats joins white space and does not cut a question, and the new render test covers it. Skipped learnings are redacted before their cut at 120 characters.",
+      "By reading, TestRepeatsRedactionKeepsTheTopics would fail at base: the redacted questions keep only the word 'password', below the minimum of 2 shared words.",
+      "Tests, build and vet: not run (read-only review)."
+    ]
+  }
+}

@@ -35,8 +35,8 @@ type RepeatTopic struct {
 	Project   string
 	Questions []RepeatQuestion // oldest first
 	Days      int              // distinct UTC days
-	// Shared are the words held by more than half of the questions, the most
-	// held first, ties alphabetical.
+	// Shared are the words that more than half of the questions show, the most
+	// shown first, ties alphabetical. One the redaction hides does not count.
 	Shared []string
 	// Returned are the active memories the questions returned, most first,
 	// ties by id. A context digest line is not a returned memory.
@@ -145,6 +145,9 @@ type repeatQ struct {
 //
 // A question is a search event, or a context event with a query, made for a
 // project; an event with no project searched every project and is of none.
+// Credentials in the text of a question or a skipped learning are redacted in
+// the report. The questions are linked by their text as it was asked, since the
+// redaction hides ordinary words too when in doubt.
 func (s *Service) Repeats(ctx context.Context, in RepeatsInput) (RepeatsReport, error) {
 	var r RepeatsReport
 	rows, err := s.db.SQL().QueryContext(ctx,
@@ -176,6 +179,7 @@ func (s *Service) Repeats(ctx context.Context, in RepeatsInput) (RepeatsReport, 
 		}
 		q.ids = all[digest:]
 		q.words = repeatWords(q.Text)
+		q.Text = RedactSecrets(q.Text)
 		if len(q.words) == 0 {
 			continue
 		}
@@ -206,7 +210,7 @@ func (s *Service) Repeats(ctx context.Context, in RepeatsInput) (RepeatsReport, 
 		returned := map[int64]int{}
 		for _, q := range g {
 			t.Questions = append(t.Questions, q.RepeatQuestion)
-			for w := range q.words {
+			for w := range repeatWords(strings.ReplaceAll(q.Text, redactionMarker, " ")) {
 				held[w]++
 			}
 			seen := map[int64]bool{}
@@ -381,7 +385,7 @@ func (s *Service) repeatFacts(ctx context.Context, in RepeatsInput, r *RepeatsRe
 		if m == nil || m.project != project {
 			continue
 		}
-		k := RepeatSkip{Text: query}
+		k := RepeatSkip{Text: RedactSecrets(query)}
 		if len(at) >= 10 {
 			k.Day = at[:10]
 		}
