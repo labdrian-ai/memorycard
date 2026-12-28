@@ -199,9 +199,11 @@ and the learnings `capture` skipped as near-duplicates.
   `--send-stored` is needed).
 - A skipped learning is listed newest first with its day, the memory it matched,
   the cosine and its text, not cut, with credentials printed as `[REDACTED]` by
-  the rules of `session ingest` below. The log holds the only copy, as it was
-  captured. Compare it with `memorycard get <id>`; if it said something new, save
-  it.
+  the rules of `session ingest` below, which when in doubt hide ordinary words
+  too. The log holds the only copy, with only `<private>` blocks redacted; to read
+  it: `sqlite3 -readonly ~/.memorycard/memory.db "select at, query from events
+  where tool = 'capture' order by id desc"`. Compare it with `memorycard get
+  <id>`; if it said something new, save it.
 - Each of the three lists shows 20 lines; `--limit 0` shows them whole.
 - Read-only: it adds no event and leaves `use_count` as it is.
 
