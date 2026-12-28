@@ -253,6 +253,9 @@ more than half of them, and the active memories its questions returned, most
 returned first. The digest lines of a `context` event are not returned memories,
 and a memory counts once per question.
 
+Credentials in the text of a question or a skipped learning are printed as
+`[REDACTED]`, and link nothing. The log keeps the text as it was.
+
 After the question topics, the report lists the fact topics: what the store
 keeps learning again. A fact is an active memory of type `learning` (decisions,
 session summaries and the rest are left out), and its words are those of its

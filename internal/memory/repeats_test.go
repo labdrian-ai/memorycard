@@ -409,3 +409,39 @@ func TestRepeatsFactsOrder(t *testing.T) {
 		t.Fatalf("most times first: %+v", f)
 	}
 }
+
+// repeats prints what it reads from the log, so a credential pasted into a
+// search is redacted there, and neither it nor the marker is a word of a topic.
+func TestRepeatsRedactsCredentials(t *testing.T) {
+	const token = "glpat-AbCdEfGhIjKlMnOpQrSt"
+	s := newSvc(t)
+	at(s, 12, 1)
+	m := learn(t, s, "p", "alpha beta gamma one")
+	logAll(t, s, ask("p", "deploy runner "+token), ask("p", "deploy runner fails "+token))
+	at(s, 12, 2)
+	logAll(t, s, ask("p", "deploy runner again "+token), skipped("p", "the runner uses "+token, m), skipped("p", "plain text", m))
+	r := repeatsOf(t, s, "p")
+	if len(r.Topics) != 1 || len(r.Facts) != 1 {
+		t.Fatalf("topics %+v, facts %+v", r.Topics, r.Facts)
+	}
+	if got := r.Topics[0].Questions[0].Text; got != "deploy runner [REDACTED]" {
+		t.Errorf("question: %q", got)
+	}
+	if got := r.Topics[0].Shared; !reflect.DeepEqual(got, []string{"deploy", "runner"}) {
+		t.Errorf("shared words: %v", got)
+	}
+	if k := r.Facts[0].Skipped; len(k) != 2 || k[0].Text != "the runner uses [REDACTED]" || k[1].Text != "plain text" {
+		t.Errorf("skipped: %+v", k)
+	}
+}
+
+func TestRepeatsRedactionLinksNothing(t *testing.T) {
+	s := newSvc(t)
+	at(s, 12, 1)
+	logAll(t, s, ask("p", "alpha glpat-AbCdEfGhIjKlMnOpQrSt"), ask("p", "alpha glpat-ZyXwVuTsRqPoNmLkJiHg"))
+	at(s, 12, 2)
+	logAll(t, s, ask("p", "alpha glpat-QwErTyUiOpAsDfGhJkLz"), ask("p", "glpat-QwErTyUiOpAsDfGhJkLz"))
+	if r := repeatsOf(t, s, "p"); len(r.Topics) != 0 {
+		t.Errorf("questions that share one word and a redaction: %+v", r.Topics)
+	}
+}

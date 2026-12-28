@@ -145,6 +145,8 @@ type repeatQ struct {
 //
 // A question is a search event, or a context event with a query, made for a
 // project; an event with no project searched every project and is of none.
+// Credentials in the text of a question or a skipped learning are redacted, and
+// neither they nor the marker are words.
 func (s *Service) Repeats(ctx context.Context, in RepeatsInput) (RepeatsReport, error) {
 	var r RepeatsReport
 	rows, err := s.db.SQL().QueryContext(ctx,
@@ -175,7 +177,8 @@ func (s *Service) Repeats(ctx context.Context, in RepeatsInput) (RepeatsReport, 
 			digest = len(all)
 		}
 		q.ids = all[digest:]
-		q.words = repeatWords(q.Text)
+		q.Text = RedactSecrets(q.Text)
+		q.words = repeatWords(strings.ReplaceAll(q.Text, redactionMarker, " "))
 		if len(q.words) == 0 {
 			continue
 		}
@@ -381,7 +384,7 @@ func (s *Service) repeatFacts(ctx context.Context, in RepeatsInput, r *RepeatsRe
 		if m == nil || m.project != project {
 			continue
 		}
-		k := RepeatSkip{Text: query}
+		k := RepeatSkip{Text: RedactSecrets(query)}
 		if len(at) >= 10 {
 			k.Day = at[:10]
 		}
