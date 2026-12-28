@@ -36,7 +36,8 @@ type RepeatTopic struct {
 	Questions []RepeatQuestion // oldest first
 	Days      int              // distinct UTC days
 	// Shared are the words held by more than half of the questions, the most
-	// held first, ties alphabetical.
+	// held first, ties alphabetical. A word the redaction hides in every
+	// question is left out.
 	Shared []string
 	// Returned are the active memories the questions returned, most first,
 	// ties by id. A context digest line is not a returned memory.
@@ -145,8 +146,9 @@ type repeatQ struct {
 //
 // A question is a search event, or a context event with a query, made for a
 // project; an event with no project searched every project and is of none.
-// Credentials in the text of a question or a skipped learning are redacted, and
-// neither they nor the marker are words.
+// Credentials in the text of a question or a skipped learning are redacted in
+// the report. The questions are linked by their text as it was asked, since the
+// redaction hides ordinary words too when in doubt.
 func (s *Service) Repeats(ctx context.Context, in RepeatsInput) (RepeatsReport, error) {
 	var r RepeatsReport
 	rows, err := s.db.SQL().QueryContext(ctx,
@@ -177,8 +179,8 @@ func (s *Service) Repeats(ctx context.Context, in RepeatsInput) (RepeatsReport, 
 			digest = len(all)
 		}
 		q.ids = all[digest:]
+		q.words = repeatWords(q.Text)
 		q.Text = RedactSecrets(q.Text)
-		q.words = repeatWords(strings.ReplaceAll(q.Text, redactionMarker, " "))
 		if len(q.words) == 0 {
 			continue
 		}
@@ -206,11 +208,15 @@ func (s *Service) Repeats(ctx context.Context, in RepeatsInput) (RepeatsReport, 
 		}
 		t := RepeatTopic{ID: g[0].ID, Project: g[0].project, Days: len(days)}
 		held := map[string]int{}
+		visible := map[string]bool{} // words the redacted questions still show
 		returned := map[int64]int{}
 		for _, q := range g {
 			t.Questions = append(t.Questions, q.RepeatQuestion)
 			for w := range q.words {
 				held[w]++
+			}
+			for w := range repeatWords(strings.ReplaceAll(q.Text, redactionMarker, " ")) {
+				visible[w] = true
 			}
 			seen := map[int64]bool{}
 			for _, id := range q.ids {
@@ -222,7 +228,7 @@ func (s *Service) Repeats(ctx context.Context, in RepeatsInput) (RepeatsReport, 
 			}
 		}
 		for w, n := range held {
-			if 2*n > len(g) {
+			if 2*n > len(g) && visible[w] {
 				t.Shared = append(t.Shared, w)
 			}
 		}

@@ -254,7 +254,9 @@ returned first. The digest lines of a `context` event are not returned memories,
 and a memory counts once per question.
 
 Credentials in the text of a question or a skipped learning are printed as
-`[REDACTED]`, and link nothing. The log keeps the text as it was.
+`[REDACTED]`, by the rules of `session ingest` below, which when in doubt hide
+ordinary words too. The log keeps the text as it was, and questions are linked by
+that text.
 
 After the question topics, the report lists the fact topics: what the store
 keeps learning again. A fact is an active memory of type `learning` (decisions,
@@ -527,7 +529,7 @@ ignored. Only a bad `--from` or a missing verb exits 2.
 - Project: resolved from `cwd`; inside a git worktree it is the main checkout's
   project. `MEMORYCARD_PROJECT` still wins.
 - Secrets are replaced by `[REDACTED]` on `session ingest` and `session
-  backfill` only: values of
+  backfill`, and in what `repeats` prints from the log: values of
   KEY/PASSWORD/SECRET/TOKEN assignments (`NAME=value`), `Bearer` tokens, the
   tokens of GitHub, GitLab, Slack, Stripe and Google, `sk-` and AWS `AKIA` keys,
   JWTs, PEM blocks and `user:pass@` in URLs. So is `name: value` on one line, in

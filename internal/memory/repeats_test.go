@@ -411,7 +411,7 @@ func TestRepeatsFactsOrder(t *testing.T) {
 }
 
 // repeats prints what it reads from the log, so a credential pasted into a
-// search is redacted there, and neither it nor the marker is a word of a topic.
+// search is redacted there, and is not one of the shared words either.
 func TestRepeatsRedactsCredentials(t *testing.T) {
 	const token = "glpat-AbCdEfGhIjKlMnOpQrSt"
 	s := newSvc(t)
@@ -435,13 +435,29 @@ func TestRepeatsRedactsCredentials(t *testing.T) {
 	}
 }
 
-func TestRepeatsRedactionLinksNothing(t *testing.T) {
+// The redaction hides ordinary words too when in doubt, so the topics are those
+// of the text as it was asked; only what is printed is redacted.
+func TestRepeatsRedactionKeepsTheTopics(t *testing.T) {
 	s := newSvc(t)
 	at(s, 12, 1)
-	logAll(t, s, ask("p", "alpha glpat-AbCdEfGhIjKlMnOpQrSt"), ask("p", "alpha glpat-ZyXwVuTsRqPoNmLkJiHg"))
+	logAll(t, s, ask("p", "password: rotate deploy runner"), ask("p", "password: rotate deploy runner now"))
 	at(s, 12, 2)
-	logAll(t, s, ask("p", "alpha glpat-QwErTyUiOpAsDfGhJkLz"), ask("p", "glpat-QwErTyUiOpAsDfGhJkLz"))
-	if r := repeatsOf(t, s, "p"); len(r.Topics) != 0 {
-		t.Errorf("questions that share one word and a redaction: %+v", r.Topics)
+	logAll(t, s, ask("p", "password: rotate deploy runner again"))
+	r := repeatsOf(t, s, "p")
+	if len(r.Topics) != 1 || len(r.Topics[0].Questions) != 3 {
+		t.Fatalf("topics: %+v", r.Topics)
+	}
+	if got := r.Topics[0].Questions[0].Text; got != "password: [REDACTED]" {
+		t.Errorf("question: %q", got)
+	}
+	if got := r.Topics[0].Shared; !reflect.DeepEqual(got, []string{"password"}) {
+		t.Errorf("shared words: %v", got)
+	}
+	var stored string
+	if err := s.db.SQL().QueryRow(`select query from events order by id limit 1`).Scan(&stored); err != nil {
+		t.Fatal(err)
+	}
+	if stored != "password: rotate deploy runner" {
+		t.Errorf("the log changed: %q", stored)
 	}
 }

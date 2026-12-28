@@ -135,3 +135,11 @@ func TestRepeatsSkipTextIsCut(t *testing.T) {
 		t.Errorf("got:\n%s", got)
 	}
 }
+
+func TestRepeatsQuestionTextIsNotCut(t *testing.T) {
+	long := strings.Repeat("word ", 60) + "end"
+	r := memory.RepeatsReport{Topics: []memory.RepeatTopic{{ID: 1, Project: "p", Days: 2, Questions: []memory.RepeatQuestion{{ID: 1, Day: "2026-12-01", Text: long}}}}}
+	if got := Repeats("p", r, 0); !strings.Contains(got, long+"\n") {
+		t.Errorf("the question was cut:\n%s", got)
+	}
+}
