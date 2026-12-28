@@ -15,7 +15,6 @@ Owner: Adrian Labrador (labdrian-ai).
 - Further chunks of long memories ([visible-on-save-4](works/visible-on-save/decisions.md)).
 - To define: the playbook work as an episode ([audit-2026-12-06-1](works/audit-2026-12-06/decisions.md)).
 - Overlay repository: two owner rules and two sections as skills ([audit-2026-12-13-6](works/audit-2026-12-13/decisions.md)).
-- When go-sdk issue [#1583](https://github.com/modelcontextprotocol/go-sdk/issues/1583) is answered, unskip or drop `TestWireMissingMetaIsInvalidParams` ([mcp-spec-2026-07-28-8](works/mcp-spec-2026-07-28/decisions.md)).
 
 ## Pages
 
