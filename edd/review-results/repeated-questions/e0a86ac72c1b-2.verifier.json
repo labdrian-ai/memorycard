@@ -1,0 +1,18 @@
+{
+  "verdicts": [
+    {
+      "id": "F1",
+      "result": "reproduced",
+      "command": "sed -n 198,206p README.md",
+      "output": "no warning about ordinary words and no way to read the original; corrected in the next commit",
+      "base_result": "not-run"
+    },
+    {
+      "id": "F2",
+      "result": "reproduced",
+      "command": "sed -n 198,206p README.md",
+      "output": "says 'as it was captured'; corrected in the next commit",
+      "base_result": "not-run"
+    }
+  ]
+}
