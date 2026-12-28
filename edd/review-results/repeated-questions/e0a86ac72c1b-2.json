@@ -1,0 +1,85 @@
+{
+  "version": 1,
+  "binding": {
+    "base": "c9ad0352b883beb62c637ff0ae2905b1915e677d",
+    "head": "e0a86ac72c1be67ae68be056d0f93cf8a8750a52",
+    "diff_sha256": "ed03453d39d0f82fcd6e2fcd716d8bc570bbd04569dd8894834b570fcd48ebc0",
+    "paths": [
+      "README.md",
+      "docs/playbook/product.md",
+      "docs/playbook/works/repeated-questions/learned.md",
+      "docs/playbook/works/repeated-questions/spec.md",
+      "internal/cli/cli.go",
+      "internal/memory/usage.go",
+      "internal/memory/usage_test.go",
+      "internal/redaction/redaction.go",
+      "internal/render/usage.go"
+    ]
+  },
+  "rows": [
+    "recall",
+    "readability"
+  ],
+  "reply": {
+    "candidate": {
+      "base": "c9ad0352b883beb62c637ff0ae2905b1915e677d",
+      "head": "e0a86ac72c1be67ae68be056d0f93cf8a8750a52",
+      "diff_sha256": "ed03453d39d0f82fcd6e2fcd716d8bc570bbd04569dd8894834b570fcd48ebc0"
+    },
+    "inspection": {
+      "status": "completed",
+      "paths": [
+        "README.md",
+        "docs/playbook/product.md",
+        "docs/playbook/works/repeated-questions/learned.md",
+        "docs/playbook/works/repeated-questions/spec.md",
+        "internal/cli/cli.go",
+        "internal/memory/usage.go",
+        "internal/memory/usage_test.go",
+        "internal/redaction/redaction.go",
+        "internal/render/usage.go"
+      ],
+      "reason": ""
+    },
+    "findings": [
+      {
+        "id": "F1",
+        "location": "README.md:200-204",
+        "severity": "SUGGESTION",
+        "claim": "The Usage section tells the reader to save a skipped learning if it said something new, but does not warn that the printed text may lack ordinary words, nor say how to read the original. The redactor hides ordinary text when in doubt: for a learning such as 'the topic key: session/<id> is updated on each compaction', the word after 'key:' is printed as [REDACTED]. A reader who follows the instruction would save a memory with that fact missing. The Repeats section does carry the warning ('which when in doubt hide ordinary words too'); this one only refers to the session ingest rules. The section says the log holds the only copy, but names no command or query that reads it (the events table, tool 'capture', column query). The comment at internal/render/usage.go:12 ('this is the only place to read it') has the same gap, since the report no longer shows the original text.",
+        "evidence_class": "inferential",
+        "causal_disposition": "introduced",
+        "proof_refs": [
+          "README.md:200-204",
+          "README.md:258-261",
+          "README.md:539-540",
+          "internal/redaction/redaction.go:139",
+          "internal/memory/usage.go:204",
+          "internal/render/usage.go:11-12"
+        ]
+      },
+      {
+        "id": "F2",
+        "location": "README.md:202-203",
+        "severity": "SUGGESTION",
+        "claim": "The new sentence 'The log holds the only copy, as it was captured' is not exact. <private> blocks are replaced before the log row is written, so a skipped learning that held one is not stored as it was captured. The same section says so at line 177 ('with <private> blocks redacted'), so the two sentences disagree. A reader could look in the log for text that is not there, or believe that private text was kept.",
+        "evidence_class": "inferential",
+        "causal_disposition": "introduced",
+        "proof_refs": [
+          "README.md:202-203",
+          "README.md:176-177",
+          "docs/playbook/works/repeated-questions/learned.md:4"
+        ]
+      }
+    ],
+    "evidence": [
+      "Read the complete diff, covering all nine changed paths. No tests, build or vet were run: the reviewer has read-only tools.",
+      "internal/memory/usage.go: RedactSecrets is applied to each scanned skipped row before it is appended. The query, order, filters and other report fields are unchanged, and there is no write to events.",
+      "internal/memory/secrets.go:12: RedactSecrets calls redaction.Redact, the same function used by session ingest (internal/cli/session.go:317,329,339) and repeats (internal/memory/repeats.go:182,388).",
+      "internal/render/usage.go: redaction happens before white space is collapsed, so line-based and PEM rules see the original line breaks. The text is not cut. The only non-test consumer of UsageReport.Skipped found under internal is this renderer.",
+      "internal/memory/usage_test.go: the new test checks the redacted report text and the unchanged stored query. By reading, it would fail without the change. Its helper skipped() exists in internal/memory/repeats_test.go:271.",
+      "internal/cli/cli.go: the help text matches the behaviour. In internal/redaction/redaction.go only a comment changed.",
+      "README.md sections Usage, Repeats, capture, Session ingest and Database schema, and the changed wiki lines, were compared with the code."
+    ]
+  }
+}

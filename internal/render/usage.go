@@ -9,7 +9,7 @@ import (
 
 // Usage formats a usage report. limit cuts each of the three lists to that
 // many lines; 0 prints them whole. The counts are of the whole lists. A
-// skipped learning is printed whole: this is the only place to read it.
+// skipped learning is not cut: no other command lists its whole text.
 func Usage(project string, r memory.UsageReport, limit int) string {
 	var b strings.Builder
 	if project == "" {

@@ -284,3 +284,23 @@ func TestUsageDoesNotCountAboutAsReturnedOrOpened(t *testing.T) {
 		t.Errorf("never returned = %v, want %v", unreturnedIDs(r), want)
 	}
 }
+
+// usage prints the skipped learnings from the log, which holds a credential as
+// it was captured: the report redacts it and the log keeps it.
+func TestUsageRedactsCredentialsInSkippedLearnings(t *testing.T) {
+	const text = "the runner uses glpat-AbCdEfGhIjKlMnOpQrSt to deploy"
+	s := newSvc(t)
+	at(s, 12, 1)
+	logAll(t, s, skipped("p", text, 7))
+	got := usageOf(t, s, UsageInput{Project: "p"}).Skipped
+	if len(got) != 1 || got[0].Text != "the runner uses [REDACTED] to deploy" {
+		t.Errorf("skipped = %+v", got)
+	}
+	var stored string
+	if err := s.db.SQL().QueryRow(`select query from events`).Scan(&stored); err != nil {
+		t.Fatal(err)
+	}
+	if stored != text {
+		t.Errorf("the log changed: %q", stored)
+	}
+}

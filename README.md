@@ -198,8 +198,12 @@ and the learnings `capture` skipped as near-duplicates.
   `MEMORYCARD_EMBED_MODEL`, then run `memorycard embed`, which says when
   `--send-stored` is needed).
 - A skipped learning is listed newest first with its day, the memory it matched,
-  the cosine and its whole text, which is its only copy. Compare it with
-  `memorycard get <id>`; if it said something new, save it.
+  the cosine and its text, not cut, with credentials printed as `[REDACTED]` by
+  the rules of `session ingest` below, which when in doubt hide ordinary words
+  too. The log holds the only copy, with only `<private>` blocks redacted; to read
+  it: `sqlite3 -readonly ~/.memorycard/memory.db "select at, query from events
+  where tool = 'capture' order by id desc"`. Compare it with `memorycard get
+  <id>`; if it said something new, save it.
 - Each of the three lists shows 20 lines; `--limit 0` shows them whole.
 - Read-only: it adds no event and leaves `use_count` as it is.
 
@@ -455,7 +459,7 @@ skipped too: one that changes none, swaps two, or uses a number found there for
 something else. The
 line names the memory (`skipped (near-duplicate of #N): <title>`) and the item's
 text is kept in the usage log (tool `capture`), its only copy, which
-`memorycard usage` lists; if the log cannot be written the item is saved
+`memorycard usage` lists with credentials redacted; if the log cannot be written the item is saved
 instead. The
 title is the item's first sentence, cut at 100 characters on a word boundary.
 The items, every chunk included, are embedded together before they are saved,
@@ -529,7 +533,7 @@ ignored. Only a bad `--from` or a missing verb exits 2.
 - Project: resolved from `cwd`; inside a git worktree it is the main checkout's
   project. `MEMORYCARD_PROJECT` still wins.
 - Secrets are replaced by `[REDACTED]` on `session ingest` and `session
-  backfill`, and in what `repeats` prints from the log: values of
+  backfill`, and in what `repeats` and `usage` print from the log: values of
   KEY/PASSWORD/SECRET/TOKEN assignments (`NAME=value`), `Bearer` tokens, the
   tokens of GitHub, GitLab, Slack, Stripe and Google, `sk-` and AWS `AKIA` keys,
   JWTs, PEM blocks and `user:pass@` in URLs. So is `name: value` on one line, in

@@ -38,7 +38,7 @@ type Unreturned struct {
 }
 
 // Skip is a learning capture did not save as a near-duplicate. The log holds
-// the only copy of its Text.
+// the only copy of its text; Text is that copy with credentials redacted.
 type Skip struct {
 	At    string
 	Match int64 // the memory it repeats
@@ -201,6 +201,7 @@ func (s *Service) Usage(ctx context.Context, in UsageInput) (UsageReport, error)
 		if err := skipped.Scan(&k.At, &k.Match, &k.Score, &k.Text); err != nil {
 			return r, err
 		}
+		k.Text = RedactSecrets(k.Text)
 		r.Skipped = append(r.Skipped, k)
 	}
 	return r, skipped.Err()

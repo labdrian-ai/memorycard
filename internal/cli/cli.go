@@ -71,9 +71,11 @@ commands:
   usage  [--project P] [--since YYYY-MM-DD] [--until YYYY-MM-DD] [--limit N]
                            summarise the log of searches, contexts, gets and abouts:
                            events per tool, times each memory was returned or
-                           opened, and the active learnings no search returned in
-                           the period; --project "" covers every project, each
-                           list shows N lines (default 20, 0 for all); read-only
+                           opened, the active learnings no search returned in
+                           the period, and the learnings capture skipped, with
+                           credentials redacted; --project "" covers every
+                           project, each list shows N lines (default 20, 0 for
+                           all); read-only
   duplicates [--project P] [--min C] [--limit N]
                            group the near-duplicate learnings of a project: each
                            repeat has a cosine of C or more to the older learning

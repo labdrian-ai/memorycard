@@ -1,0 +1,69 @@
+{
+  "version": 1,
+  "binding": {
+    "base": "c9ad0352b883beb62c637ff0ae2905b1915e677d",
+    "head": "e0a86ac72c1be67ae68be056d0f93cf8a8750a52",
+    "diff_sha256": "ed03453d39d0f82fcd6e2fcd716d8bc570bbd04569dd8894834b570fcd48ebc0",
+    "paths": [
+      "README.md",
+      "docs/playbook/product.md",
+      "docs/playbook/works/repeated-questions/learned.md",
+      "docs/playbook/works/repeated-questions/spec.md",
+      "internal/cli/cli.go",
+      "internal/memory/usage.go",
+      "internal/memory/usage_test.go",
+      "internal/redaction/redaction.go",
+      "internal/render/usage.go"
+    ]
+  },
+  "rows": [
+    "risk-line",
+    "hunt"
+  ],
+  "reply": {
+    "candidate": {
+      "base": "c9ad0352b883beb62c637ff0ae2905b1915e677d",
+      "head": "e0a86ac72c1be67ae68be056d0f93cf8a8750a52",
+      "diff_sha256": "ed03453d39d0f82fcd6e2fcd716d8bc570bbd04569dd8894834b570fcd48ebc0"
+    },
+    "inspection": {
+      "status": "completed",
+      "paths": [
+        "README.md",
+        "docs/playbook/product.md",
+        "docs/playbook/works/repeated-questions/learned.md",
+        "docs/playbook/works/repeated-questions/spec.md",
+        "internal/cli/cli.go",
+        "internal/memory/usage.go",
+        "internal/memory/usage_test.go",
+        "internal/redaction/redaction.go",
+        "internal/render/usage.go"
+      ],
+      "reason": ""
+    },
+    "findings": [
+      {
+        "id": "F1",
+        "location": "docs/playbook/works/measure-and-clean/decisions.md:14",
+        "severity": "SUGGESTION",
+        "claim": "The wiki's decision measure-and-clean-10 still says `usage` lists each skipped learning with its 'whole text', so the gate can be audited without SQL. After this change the listed text has credential-shaped spans replaced by [REDACTED], including ordinary words the redactor takes when in doubt. No new or superseding decision row records this for `usage`: repeated-questions-9 names only `repeats`.",
+        "evidence_class": "deterministic",
+        "causal_disposition": "introduced",
+        "proof_refs": [
+          "internal/memory/usage.go:204 applies RedactSecrets to every skipped text",
+          "docs/playbook/works/measure-and-clean/decisions.md:14 says 'whole text' and 'without SQL'",
+          "docs/playbook/works/repeated-questions/decisions.md:13 records redaction for `repeats` only",
+          "docs/playbook/product.md:21 cites measure-and-clean-10 beside the new 'with credentials redacted' wording"
+        ]
+      }
+    ],
+    "evidence": [
+      "Read the complete diff file /tmp/claude-1000/s/412750138196/scratchpad/d4.diff.",
+      "Read internal/memory/usage.go, internal/render/usage.go and internal/redaction/redaction.go at head. Redaction runs on the scanned copy before render flattens whitespace, an empty text stays empty, scan and rows errors are still returned, and the path writes nothing.",
+      "Searched for consumers of the usage report: the CLI `usage` command (internal/cli/cli.go) is the only caller of Service.Usage outside tests, so no other output path receives Skip.Text.",
+      "Read internal/cli/capture.go: the capture event logs the item itself, and the change does not alter what is stored.",
+      "Searched README and the wiki for other statements about the listed text ('whole text', 'in full', 'printed whole', redaction of `usage` and `repeats`).",
+      "Tests, go vet and build: not run (read-only review)."
+    ]
+  }
+}

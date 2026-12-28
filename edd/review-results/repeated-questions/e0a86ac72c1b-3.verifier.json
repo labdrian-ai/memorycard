@@ -1,0 +1,11 @@
+{
+  "verdicts": [
+    {
+      "id": "F1",
+      "result": "reproduced",
+      "command": "sed -n 14p docs/playbook/works/measure-and-clean/decisions.md",
+      "output": "the row says whole text; recorded in the next commit",
+      "base_result": "not-run"
+    }
+  ]
+}
