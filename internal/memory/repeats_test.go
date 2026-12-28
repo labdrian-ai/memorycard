@@ -461,3 +461,20 @@ func TestRepeatsRedactionKeepsTheTopics(t *testing.T) {
 		t.Errorf("the log changed: %q", stored)
 	}
 }
+
+// A word is shared when more than half of the questions show it: one that is
+// redacted in most is not named, though another question holds it in sight.
+func TestRepeatsSharedWordsCountOnlyWhereTheyShow(t *testing.T) {
+	s := newSvc(t)
+	at(s, 12, 1)
+	logAll(t, s, ask("p", "deploy runner token: hunter2"), ask("p", "deploy runner fails token: hunter2"))
+	at(s, 12, 2)
+	logAll(t, s, ask("p", "deploy runner hunter2"))
+	r := repeatsOf(t, s, "p")
+	if len(r.Topics) != 1 {
+		t.Fatalf("topics: %+v", r.Topics)
+	}
+	if got := r.Topics[0].Shared; !reflect.DeepEqual(got, []string{"deploy", "runner", "token"}) {
+		t.Errorf("shared words: %v", got)
+	}
+}

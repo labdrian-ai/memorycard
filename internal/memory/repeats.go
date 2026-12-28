@@ -35,9 +35,8 @@ type RepeatTopic struct {
 	Project   string
 	Questions []RepeatQuestion // oldest first
 	Days      int              // distinct UTC days
-	// Shared are the words held by more than half of the questions, the most
-	// held first, ties alphabetical. A word the redaction hides in every
-	// question is left out.
+	// Shared are the words that more than half of the questions show, the most
+	// shown first, ties alphabetical. One the redaction hides does not count.
 	Shared []string
 	// Returned are the active memories the questions returned, most first,
 	// ties by id. A context digest line is not a returned memory.
@@ -208,15 +207,11 @@ func (s *Service) Repeats(ctx context.Context, in RepeatsInput) (RepeatsReport, 
 		}
 		t := RepeatTopic{ID: g[0].ID, Project: g[0].project, Days: len(days)}
 		held := map[string]int{}
-		visible := map[string]bool{} // words the redacted questions still show
 		returned := map[int64]int{}
 		for _, q := range g {
 			t.Questions = append(t.Questions, q.RepeatQuestion)
-			for w := range q.words {
-				held[w]++
-			}
 			for w := range repeatWords(strings.ReplaceAll(q.Text, redactionMarker, " ")) {
-				visible[w] = true
+				held[w]++
 			}
 			seen := map[int64]bool{}
 			for _, id := range q.ids {
@@ -228,7 +223,7 @@ func (s *Service) Repeats(ctx context.Context, in RepeatsInput) (RepeatsReport, 
 			}
 		}
 		for w, n := range held {
-			if 2*n > len(g) && visible[w] {
+			if 2*n > len(g) {
 				t.Shared = append(t.Shared, w)
 			}
 		}
