@@ -60,7 +60,7 @@ Check: a test for each rule, with a topic key and without, and for a body stored
 
 ## Left
 
-- A `supersedes` that names one part of a memory stored in parts retires only that part; the others stay active.
+- Done in [wait-and-leftovers](../wait-and-leftovers/spec.md), U2: a `supersedes` that names one part of a memory stored in parts retires the whole document.
 - A keyed save can still bring back superseded content without `supersedes` when another active memory holds that key: refusing it would also block ordinary updates. With `supersedes`, such a save is not held to name what replaced the content, nor is a body in parts one of whose parts is archived under another key.
 - After going back to an earlier fact, importing it again maps its key to the superseded copy.
 - A learning whose topic key and title make it a workflow mirror is counted with the mirrors, so the digest can show a fourth learning line.
