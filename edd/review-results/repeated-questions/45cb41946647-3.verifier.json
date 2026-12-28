@@ -1,0 +1,11 @@
+{
+  "verdicts": [
+    {
+      "id": "F1",
+      "result": "reproduced",
+      "command": "go test ./internal/memory -run TestRepeatsRedactionKeepsTheTopics (test of the next fix commit)",
+      "output": "FAIL before the fix: repeats_test.go:448: topics: []",
+      "base_result": "not-run"
+    }
+  ]
+}

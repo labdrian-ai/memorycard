@@ -1,0 +1,11 @@
+{
+  "verdicts": [
+    {
+      "id": "F1",
+      "result": "reproduced",
+      "command": "sed -n 251,259p README.md",
+      "output": "says 'the words held by more than half of them'; corrected in the next commit",
+      "base_result": "not-run"
+    }
+  ]
+}

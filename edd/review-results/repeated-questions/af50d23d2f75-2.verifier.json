@@ -1,0 +1,18 @@
+{
+  "verdicts": [
+    {
+      "id": "F1",
+      "result": "reproduced",
+      "command": "go test ./internal/memory -run TestRepeatsSharedWordsCountOnlyWhereTheyShow (test of the next fix commit)",
+      "output": "--- FAIL: TestRepeatsSharedWordsCountOnlyWhereTheyShow (0.01s)\n    repeats_test.go:478: shared words: [deploy hunter2 runner token]\nFAIL\nFAIL\tgithub.com/labdrian-ai/memorycard/internal/memory\t0.042s\nFAIL\n",
+      "base_result": "not-run"
+    },
+    {
+      "id": "F2",
+      "result": "reproduced",
+      "command": "cat docs/playbook/works/repeated-questions/learned.md",
+      "output": "the line is there; corrected in the next fix commit",
+      "base_result": "not-run"
+    }
+  ]
+}

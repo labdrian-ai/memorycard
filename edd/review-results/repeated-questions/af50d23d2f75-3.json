@@ -1,0 +1,50 @@
+{
+  "version": 1,
+  "binding": {
+    "base": "45cb4194664781d138e18f1ae6490ea504244081",
+    "head": "af50d23d2f75173ce8199fbf4fd360b924eaf703",
+    "diff_sha256": "ed696c42e7b4837dc7e10771d23fb10adccbba3c245bcbce9cfa7f96ee104bd2",
+    "paths": [
+      "README.md",
+      "docs/playbook/works/repeated-questions/spec.md",
+      "internal/memory/repeats.go",
+      "internal/memory/repeats_test.go",
+      "internal/redaction/redaction.go",
+      "internal/render/repeats_test.go"
+    ]
+  },
+  "rows": [
+    "risk-line",
+    "hunt"
+  ],
+  "reply": {
+    "candidate": {
+      "base": "45cb4194664781d138e18f1ae6490ea504244081",
+      "head": "af50d23d2f75173ce8199fbf4fd360b924eaf703",
+      "diff_sha256": "ed696c42e7b4837dc7e10771d23fb10adccbba3c245bcbce9cfa7f96ee104bd2"
+    },
+    "inspection": {
+      "status": "completed",
+      "paths": [
+        "README.md",
+        "docs/playbook/works/repeated-questions/spec.md",
+        "internal/memory/repeats.go",
+        "internal/memory/repeats_test.go",
+        "internal/redaction/redaction.go",
+        "internal/render/repeats_test.go"
+      ],
+      "reason": ""
+    },
+    "findings": [],
+    "evidence": [
+      "Read the complete diff at /tmp/claude-1000/s/412750138196/scratchpad/d2.diff, which covers all six changed paths.",
+      "Read internal/memory/repeats.go at head. Word sets are now built from the raw query before redaction, so linking and the empty-word skip use the text as asked. Question text and skipped-learning text pass through RedactSecrets before entering the report.",
+      "Traced the Shared list. A word is listed only if more than half of the raw word sets hold it and at least one redacted question of the topic still shows it, so no word absent from all printed questions can appear in the list.",
+      "Checked edge inputs: a question with no words is skipped as before; a fully redacted question stays in its topic; an empty Shared list is guarded by len(t.Shared) > 0 in internal/render/repeats.go (seen through a search match).",
+      "Read internal/redaction/redaction.go at head. Its change in this diff is a doc comment only.",
+      "Searched the worktree Go files for Repeats, RedactSecrets and Shared use; internal/cli/cli.go is the only caller of Service.Repeats outside tests that the search showed. The report code only reads from the store and the diff adds no write or delete.",
+      "Checked the README redaction statements against the code by searching README.md and reading the diff hunks.",
+      "Tests, go vet and build: not run (read-only review)."
+    ]
+  }
+}

@@ -1,0 +1,67 @@
+{
+  "version": 1,
+  "binding": {
+    "base": "721757fa1a02ea70b9cfe6d84d7dbbb81a5b58f7",
+    "head": "45cb4194664781d138e18f1ae6490ea504244081",
+    "diff_sha256": "bb4f07a3b34124858acc9f80ad421579960a05ca473653d1cd4171a256007c3f",
+    "paths": [
+      "README.md",
+      "docs/playbook/README.md",
+      "docs/playbook/product.md",
+      "docs/playbook/works/repeated-questions/decisions.md",
+      "docs/playbook/works/repeated-questions/spec.md",
+      "internal/cli/cli.go",
+      "internal/memory/repeats.go",
+      "internal/memory/repeats_test.go"
+    ]
+  },
+  "rows": [
+    "risk-line",
+    "hunt"
+  ],
+  "reply": {
+    "candidate": {
+      "base": "721757fa1a02ea70b9cfe6d84d7dbbb81a5b58f7",
+      "head": "45cb4194664781d138e18f1ae6490ea504244081",
+      "diff_sha256": "bb4f07a3b34124858acc9f80ad421579960a05ca473653d1cd4171a256007c3f"
+    },
+    "inspection": {
+      "status": "completed",
+      "paths": [
+        "README.md",
+        "docs/playbook/README.md",
+        "docs/playbook/product.md",
+        "docs/playbook/works/repeated-questions/decisions.md",
+        "docs/playbook/works/repeated-questions/spec.md",
+        "internal/cli/cli.go",
+        "internal/memory/repeats.go",
+        "internal/memory/repeats_test.go"
+      ],
+      "reason": ""
+    },
+    "findings": [
+      {
+        "id": "F1",
+        "location": "internal/memory/repeats.go:180-181",
+        "severity": "SUGGESTION",
+        "claim": "A question that holds no credential can still lose text in `repeats`. For example, 'reset password: email never arrives' prints as 'reset password: [REDACTED]', so the rest of the line is hidden and no longer counts as words. Such questions may stop linking, and a topic can fall below 3 and disappear from the report. The README paragraph speaks only of credentials.",
+        "evidence_class": "inferential",
+        "causal_disposition": "introduced",
+        "proof_refs": [
+          "internal/redaction/redaction.go:137-138 colonLine takes the rest of the line after a password name and colon",
+          "internal/redaction/redaction.go:139,220 colonWord redacts the word after 'key:', 'token:' or 'secret:' in ordinary text",
+          "internal/memory/repeats.go:180-181 words are built from the redacted text; before this change the raw text was used",
+          "docs/playbook/works/repeated-questions/spec.md:62 reports that redaction changed none of the 121 measured questions, so the measured store shows no effect"
+        ]
+      }
+    ],
+    "evidence": [
+      "Read the full diff, covering all 8 changed paths.",
+      "Read internal/memory/repeats.go at head. Both places that return logged text, the question text (line 180) and the skipped learning text (line 387), are redacted, and shared words come from the redacted text with the marker removed.",
+      "Read internal/render/repeats.go. It prints only that redacted text for questions and skips, and cuts skipped text at 120 runes after redaction. Memory titles are outside the criterion.",
+      "Read internal/redaction/redaction.go, internal/memory/events.go and the capture logging path in internal/cli/capture.go. The change only reads the log, so the stored log does not change, and it adds no time window.",
+      "Read the added tests statically. TestRepeatsRedactionLinksNothing would link its questions through the word 'redacted' if the marker were not removed.",
+      "Tests, go vet and the measurements the documents cite: not run."
+    ]
+  }
+}

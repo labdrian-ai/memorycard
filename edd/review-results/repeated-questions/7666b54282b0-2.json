@@ -1,0 +1,59 @@
+{
+  "version": 1,
+  "binding": {
+    "base": "af50d23d2f75173ce8199fbf4fd360b924eaf703",
+    "head": "7666b54282b0098acb2d1ad4ccffaff5f27c7c82",
+    "diff_sha256": "4ea4fafafaab856c6a30eceab78d7e33b3c7b8c1faff0b775c96345970839924",
+    "paths": [
+      "docs/playbook/works/repeated-questions/learned.md",
+      "internal/memory/repeats.go",
+      "internal/memory/repeats_test.go"
+    ]
+  },
+  "rows": [
+    "recall",
+    "readability"
+  ],
+  "reply": {
+    "candidate": {
+      "base": "af50d23d2f75173ce8199fbf4fd360b924eaf703",
+      "head": "7666b54282b0098acb2d1ad4ccffaff5f27c7c82",
+      "diff_sha256": "4ea4fafafaab856c6a30eceab78d7e33b3c7b8c1faff0b775c96345970839924"
+    },
+    "inspection": {
+      "status": "completed",
+      "paths": [
+        "docs/playbook/works/repeated-questions/learned.md",
+        "internal/memory/repeats.go",
+        "internal/memory/repeats_test.go"
+      ],
+      "reason": ""
+    },
+    "findings": [
+      {
+        "id": "F1",
+        "location": "README.md:251-259",
+        "severity": "SUGGESTION",
+        "claim": "The README still says a topic lists \"the words held by more than half of them\", and that questions are linked by the unredacted text. The code now counts only the words the redacted questions show. A reader cannot tell why a word held by every question as asked (such as \"deploy\" in \"password: rotate deploy runner\") is missing from \"most share\". The Go comment on RepeatTopic.Shared was updated for this rule, but the user-facing description was not.",
+        "evidence_class": "inferential",
+        "causal_disposition": "worsened",
+        "proof_refs": [
+          "internal/memory/repeats.go:38-40",
+          "internal/memory/repeats.go:213-215",
+          "internal/memory/repeats.go:225-229",
+          "README.md:251-259"
+        ]
+      }
+    ],
+    "evidence": [
+      "Read the complete diff and all three changed files at head. No command or test was run.",
+      "internal/memory/repeats.go: the shared-word count now comes only from the redacted text with the marker blanked, and the threshold stays 2*n > len(g). repeatWords returns a set, so each question counts a word once. Output order stays deterministic (count, then alphabetical).",
+      "internal/memory/repeats.go: topic linking still uses q.words, computed from the raw text before q.Text is redacted. Skipped learnings still go through RedactSecrets. Repeats issues only select statements, so the stored log is not changed.",
+      "internal/memory/repeats_test.go: traced the new test by hand against the redaction rules. hunter2 is visible in 1 of 3 questions and is left out; token is visible in 2 of 3 and is named. The base code would have named hunter2 (held by 3 and visible in one), so the test separates the two behaviours.",
+      "internal/redaction/redaction.go: read the colon, assignment and token-shape rules that the tests rely on.",
+      "internal/render/repeats.go: shared words, questions and skipped learnings are printed from the already redacted report fields.",
+      "docs/playbook/works/repeated-questions/learned.md: the statement that usage does not redact agrees with internal/memory/usage.go:190-205, which returns the capture query text as stored, and with a search of internal/render that found no Redact call.",
+      "README.md:240-264: compared the documented shared-word rule with the new code."
+    ]
+  }
+}

@@ -1,0 +1,25 @@
+{
+  "verdicts": [
+    {
+      "id": "F1",
+      "result": "reproduced",
+      "command": "go test ./internal/memory -run TestRepeatsRedactionKeepsTheTopics (test of the next fix commit)",
+      "output": "FAIL before the fix: repeats_test.go:448: topics: []",
+      "base_result": "not-run"
+    },
+    {
+      "id": "F2",
+      "result": "not-run",
+      "command": "none: read only; addressed in the next fix commit",
+      "output": "not run",
+      "base_result": "not-run"
+    },
+    {
+      "id": "F3",
+      "result": "not-run",
+      "command": "none: read only; addressed in the next fix commit",
+      "output": "not run",
+      "base_result": "not-run"
+    }
+  ]
+}
