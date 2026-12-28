@@ -257,7 +257,7 @@ func Blank(s string) bool {
 // Stripe, Google, AWS and OpenAI, and the values that a name with KEY, PASSWORD,
 // SECRET or TOKEN gives with = or a colon. When in doubt it redacts. The save
 // path does not call it; commands that ingest untrusted text, such as
-// "session ingest", the hosted embedders and the report of "repeats" do.
+// "session ingest", the hosted embedders and the reports of "repeats" and "usage" do.
 // <private> blocks go too.
 func Redact(s string) string {
 	// <private> goes first: a rule could take its opening tag as a value. The
