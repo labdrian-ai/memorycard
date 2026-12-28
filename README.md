@@ -248,7 +248,7 @@ links C.
 
 A topic is shown only with 3 or more questions on 2 or more UTC days, so the
 burst of one session is not one. It is of one project, and has an id (`q` and the
-event id of its oldest question), its questions oldest first, the words held by
+event id of its oldest question), its questions oldest first, the words shown by
 more than half of them, and the active memories its questions returned, most
 returned first. The digest lines of a `context` event are not returned memories,
 and a memory counts once per question.
@@ -256,7 +256,7 @@ and a memory counts once per question.
 Credentials in the text of a question or a skipped learning are printed as
 `[REDACTED]`, by the rules of `session ingest` below, which when in doubt hide
 ordinary words too. The log keeps the text as it was, and questions are linked by
-that text.
+that text; a word hidden in a question does not count as shown there.
 
 After the question topics, the report lists the fact topics: what the store
 keeps learning again. A fact is an active memory of type `learning` (decisions,
